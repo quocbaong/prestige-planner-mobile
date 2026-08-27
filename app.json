@@ -1,0 +1,17 @@
+{
+  "expo": {
+    "name": "Prestige Planner Mobile",
+    "slug": "prestige-planner-mobile",
+    "version": "0.0.0",
+    "orientation": "default",
+    "userInterfaceStyle": "automatic",
+    "plugins": ["expo-router"],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "static"
+    }
+  }
+}
