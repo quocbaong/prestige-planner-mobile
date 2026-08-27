@@ -54,10 +54,14 @@ npm ci
 npm run lint
 npm run typecheck
 npm run check:boundary
+npm run audit:policy
 npx expo-doctor
 npm run export
-npm audit --omit=dev
 ```
+
+`audit:policy` permits only the two temporary upstream `image-size` advisories
+`GHSA-w3rx-r6r6-pgpr` and `GHSA-5p2g-fcmc-qvqq`; any new advisory or any
+critical finding fails the gate.
 
 For a local bundle check in PowerShell:
 

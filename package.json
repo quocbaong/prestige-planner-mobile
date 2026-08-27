@@ -11,6 +11,7 @@
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
     "check:boundary": "node scripts/verify-boundary.mjs",
+    "audit:policy": "node scripts/audit-policy.mjs",
     "export": "expo export"
   },
   "dependencies": {
