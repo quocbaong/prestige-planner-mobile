@@ -1,0 +1,927 @@
+/**
+ * VietQR PayOS Checkout Screen (Milestone 3)
+ * Renders QR SVG, copy-to-clipboard banking details, deep-link banking launcher,
+ * advisory countdown timer, and unified background-aware controlled polling with backoff.
+ */
+
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import {
+  StyleSheet,
+  View,
+  Text,
+  TouchableOpacity,
+  SafeAreaView,
+  StatusBar,
+  ScrollView,
+  ActivityIndicator,
+  Alert,
+  AppState,
+  Linking,
+} from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import {
+  ArrowLeft,
+  Copy,
+  Check,
+  Clock,
+  ExternalLink,
+  AlertTriangle,
+  RefreshCw,
+  ShieldCheck,
+  XCircle,
+} from 'lucide-react-native';
+import QRCode from 'react-native-qrcode-svg';
+import { bookingService } from '../../src/services/bookingService';
+import { HttpError } from '../../src/services/apiClient';
+import { mapRegistrationToUIOrder } from '../../src/services/adapters/orderAdapter';
+import { UIOrder } from '../../src/types/domain';
+import { copyToClipboard } from '../../src/utils/idempotency';
+import { formatPrice } from '../../src/utils/eventHelpers';
+
+export default function CheckoutScreen() {
+  const router = useRouter();
+  const { orderId, eventId } = useLocalSearchParams<{ orderId: string; eventId?: string }>();
+
+  const [order, setOrder] = useState<UIOrder | null>(null);
+  const [paymentUrl, setPaymentUrl] = useState<string | undefined>(undefined);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [remainingSeconds, setRemainingSeconds] = useState<number>(0);
+  const [copiedField, setCopiedField] = useState<string | null>(null);
+  const [cancelling, setCancelling] = useState(false);
+  const [isReconciling, setIsReconciling] = useState(false);
+
+  // Unified coordinator state and lifecycle refs
+  const appStateRef = useRef(AppState.currentState);
+  const isMountedRef = useRef<boolean>(true);
+  const isTerminatedRef = useRef<boolean>(false);
+  const isReconcilingModeRef = useRef<boolean>(false);
+  const isCheckingRef = useRef<boolean>(false);
+  const consecutiveErrorsRef = useRef<number>(0);
+  const nextAllowedCheckAtRef = useRef<number>(0);
+  const expiresAtRef = useRef<number | null>(null);
+  const pollingAttemptsRef = useRef<number>(0);
+  const pollingStartTimeRef = useRef<number>(Date.now());
+  const pollingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const scheduleNextPollRef = useRef<(delayMs?: number) => void>(() => {});
+
+  // Initial order and payment-link loading
+  const loadOrderAndPayment = useCallback(async () => {
+    if (!orderId || !isMountedRef.current) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const [regDetail, paymentAuth] = await Promise.all([
+        bookingService.getRegistrationDetail(orderId),
+        bookingService.getPaymentLink(orderId).catch(() => null),
+      ]);
+
+      if (!isMountedRef.current) return;
+
+      const uiOrder = mapRegistrationToUIOrder(regDetail, paymentAuth);
+      setOrder(uiOrder);
+      setPaymentUrl(paymentAuth?.paymentUrl || regDetail.paymentUrl);
+
+      // If already paid or issuing tickets, navigate to result immediately
+      if (uiOrder.status === 'PAID' || uiOrder.status === 'ISSUING_TICKETS') {
+        isTerminatedRef.current = true;
+        router.replace({ pathname: '/booking/result', params: { orderId } });
+        return;
+      }
+
+      if (uiOrder.paymentInfo?.expiresAtTimestamp) {
+        expiresAtRef.current = uiOrder.paymentInfo.expiresAtTimestamp;
+        const diffSec = Math.max(
+          0,
+          Math.floor((uiOrder.paymentInfo.expiresAtTimestamp - Date.now()) / 1000)
+        );
+        setRemainingSeconds(diffSec);
+      }
+    } catch (err: unknown) {
+      if (!isMountedRef.current) return;
+      setError(err instanceof Error ? err.message : 'Không thể tải thông tin thanh toán.');
+    } finally {
+      if (isMountedRef.current) {
+        setLoading(false);
+      }
+    }
+  }, [orderId, router]);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    loadOrderAndPayment();
+    return () => {
+      isMountedRef.current = false;
+      isTerminatedRef.current = true;
+      if (pollingTimeoutRef.current) clearTimeout(pollingTimeoutRef.current);
+      if (abortControllerRef.current) abortControllerRef.current.abort();
+    };
+  }, [loadOrderAndPayment]);
+
+  // Unified status checker coordinator (handles normal polling, resume, and manual check)
+  const executeStatusCheck = useCallback(
+    async (options: { isManual?: boolean; isResume?: boolean } = {}) => {
+      if (!orderId || !isMountedRef.current || isTerminatedRef.current) return;
+      if (isCheckingRef.current) return; // Prevent any request overlap!
+
+      // Strictly enforce Retry-After cooldown: block resume and manual checks before nextAllowedCheckAt
+      if (Date.now() < nextAllowedCheckAtRef.current) {
+        if (options.isManual) {
+          const remainingSec = Math.ceil((nextAllowedCheckAtRef.current - Date.now()) / 1000);
+          Alert.alert(
+            'Vui lòng chờ',
+            `Hệ thống đang xử lý nhiều giao dịch. Vui lòng thử lại sau ${remainingSec} giây.`
+          );
+        }
+        // In active polling mode, ensure timer fires when nextAllowedCheckAt is reached
+        if (!isReconcilingModeRef.current && !isTerminatedRef.current) {
+          const remainingDelay = Math.max(1000, nextAllowedCheckAtRef.current - Date.now());
+          scheduleNextPollRef.current(remainingDelay);
+        }
+        return;
+      }
+
+      isCheckingRef.current = true;
+      if (options.isManual) {
+        setIsReconciling(true);
+      }
+
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+      }
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
+
+      try {
+        pollingAttemptsRef.current += 1;
+        const regDetail = await bookingService.getRegistrationDetail(orderId, controller.signal);
+
+        if (!isMountedRef.current || isTerminatedRef.current) return;
+
+        // Reset backoff and cooldown on successful response
+        consecutiveErrorsRef.current = 0;
+        nextAllowedCheckAtRef.current = 0;
+
+        // Decoupled from countdown state: evaluate reconciliation strictly via ref & wall-clock
+        const isExpired = expiresAtRef.current ? Date.now() >= expiresAtRef.current : false;
+        const mustReconcile = isReconcilingModeRef.current || isExpired;
+        const updatedOrder = mapRegistrationToUIOrder(regDetail, null, {
+          isReconciliationRequired: mustReconcile,
+        });
+
+        // Lock out expired payment info so expired QR is not displayed
+        if (mustReconcile) {
+          setOrder({
+            ...updatedOrder,
+            paymentInfo: undefined,
+          });
+        } else {
+          setOrder((prev) => ({
+            ...updatedOrder,
+            paymentInfo: prev?.paymentInfo || updatedOrder.paymentInfo,
+          }));
+        }
+
+        // Terminal status transitions
+        if (updatedOrder.status === 'PAID' || updatedOrder.status === 'ISSUING_TICKETS') {
+          isTerminatedRef.current = true;
+          if (pollingTimeoutRef.current) clearTimeout(pollingTimeoutRef.current);
+          router.replace({ pathname: '/booking/result', params: { orderId } });
+          return;
+        }
+        if (updatedOrder.status === 'CANCELLED' || updatedOrder.status === 'REFUNDED') {
+          isTerminatedRef.current = true;
+          if (pollingTimeoutRef.current) clearTimeout(pollingTimeoutRef.current);
+          router.replace({ pathname: '/booking/result', params: { orderId } });
+          return;
+        }
+      } catch (err: unknown) {
+        if (!isMountedRef.current || isTerminatedRef.current) return;
+        if (err instanceof Error && err.name === 'AbortError') return;
+
+        // Issue 4 Fix: Strictly honor 429 Retry-After header directive from server
+        if (
+          err instanceof HttpError &&
+          err.status === 429 &&
+          typeof err.retryAfterSeconds === 'number' &&
+          err.retryAfterSeconds > 0
+        ) {
+          nextAllowedCheckAtRef.current = Date.now() + err.retryAfterSeconds * 1000;
+        } else {
+          // Exponential backoff on other errors (2.5s -> 3.75s -> 5.6s -> max 15s)
+          consecutiveErrorsRef.current += 1;
+        }
+      } finally {
+        isCheckingRef.current = false;
+        if (options.isManual && isMountedRef.current) {
+          setIsReconciling(false);
+        }
+
+        // Strictly verify mounted & not terminated before scheduling next poll!
+        if (
+          isMountedRef.current &&
+          !isTerminatedRef.current &&
+          !isReconcilingModeRef.current
+        ) {
+          let nextDelay: number;
+          if (nextAllowedCheckAtRef.current > Date.now()) {
+            nextDelay = nextAllowedCheckAtRef.current - Date.now();
+          } else {
+            const backoffFactor = Math.pow(1.5, Math.min(consecutiveErrorsRef.current, 4));
+            nextDelay = Math.min(15000, Math.round(2500 * backoffFactor));
+          }
+          scheduleNextPollRef.current(nextDelay);
+        }
+      }
+    },
+    // Decoupled from remainingSeconds: strictly depends on [orderId, router]
+    [orderId, router]
+  );
+
+  // Handle timer expiry: enter reconciliation mode and halt continuous polling
+  const handleExpiryReconciliation = useCallback(async () => {
+    if (!orderId || !isMountedRef.current || isTerminatedRef.current) return;
+
+    // Issue 2 Fix: Halt continuous polling & lock out expired payment info IMMEDIATELY
+    isReconcilingModeRef.current = true;
+    if (pollingTimeoutRef.current) clearTimeout(pollingTimeoutRef.current);
+
+    // Immediately clear expired payment info and display reconciliation UI before network call
+    setOrder((prev) =>
+      prev
+        ? {
+            ...prev,
+            status: 'AWAITING_RECONCILIATION',
+            paymentInfo: undefined,
+          }
+        : null
+    );
+
+    await executeStatusCheck({ isManual: true });
+  }, [orderId, executeStatusCheck]);
+
+  // Schedule next poll helper
+  const scheduleNextPoll = useCallback(
+    (delayMs = 2500) => {
+      if (!isMountedRef.current || isTerminatedRef.current || isReconcilingModeRef.current) return;
+      if (pollingTimeoutRef.current) clearTimeout(pollingTimeoutRef.current);
+
+      pollingTimeoutRef.current = setTimeout(async () => {
+        if (!isMountedRef.current || isTerminatedRef.current || isReconcilingModeRef.current) return;
+
+        // Cap polling at 5 minutes elapsed (300,000ms) or 120 attempts
+        const elapsedMs = Date.now() - pollingStartTimeRef.current;
+        if (elapsedMs >= 300_000 || pollingAttemptsRef.current >= 120) {
+          handleExpiryReconciliation();
+          return;
+        }
+
+        // Pause polling network requests when app is backgrounded
+        if (appStateRef.current !== 'active') {
+          scheduleNextPoll(1000);
+          return;
+        }
+
+        await executeStatusCheck();
+      }, delayMs);
+    },
+    [executeStatusCheck, handleExpiryReconciliation]
+  );
+
+  // Keep scheduleNextPollRef up-to-date
+  scheduleNextPollRef.current = scheduleNextPoll;
+
+  // Advisory countdown timer (1s interval)
+  useEffect(() => {
+    const expiresAt = order?.paymentInfo?.expiresAtTimestamp;
+    if (!expiresAt) return;
+
+    expiresAtRef.current = expiresAt;
+
+    const timer = setInterval(() => {
+      const diffSec = Math.max(
+        0,
+        Math.floor((expiresAt - Date.now()) / 1000)
+      );
+      setRemainingSeconds(diffSec);
+
+      if (diffSec <= 0) {
+        clearInterval(timer);
+        handleExpiryReconciliation();
+      }
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [order?.paymentInfo?.expiresAtTimestamp, handleExpiryReconciliation]);
+
+  // Main polling lifecycle with AppState listener
+  useEffect(() => {
+    if (loading || isTerminatedRef.current || !orderId) return;
+
+    pollingStartTimeRef.current = Date.now();
+
+    // AppState lifecycle listener (Issue 3 Fix: single check on resume when in reconciliation mode)
+    const appStateSubscription = AppState.addEventListener('change', (nextAppState) => {
+      appStateRef.current = nextAppState;
+      if (nextAppState === 'active' && isMountedRef.current) {
+        if (isReconcilingModeRef.current) {
+          // In reconciliation mode: check once upon resume, then wait for manual action
+          executeStatusCheck({ isManual: true, isResume: true });
+        } else {
+          // In active polling mode: immediate check on resume
+          executeStatusCheck({ isResume: true });
+        }
+      }
+    });
+
+    scheduleNextPoll(2500);
+
+    return () => {
+      appStateSubscription.remove();
+      if (pollingTimeoutRef.current) clearTimeout(pollingTimeoutRef.current);
+    };
+  }, [loading, orderId, scheduleNextPoll, executeStatusCheck]);
+
+  const handleCopy = async (field: string, text: string) => {
+    const success = await copyToClipboard(text);
+    if (success) {
+      setCopiedField(field);
+      setTimeout(() => setCopiedField(null), 2000);
+    }
+  };
+
+  // Issue 6 Fix: Deep-link into banking applications
+  const handleOpenBankingApp = async () => {
+    if (paymentUrl) {
+      try {
+        const canOpen = await Linking.canOpenURL(paymentUrl);
+        if (canOpen) {
+          await Linking.openURL(paymentUrl);
+          return;
+        }
+      } catch {}
+    }
+
+    const vietQrScheme = ['vietqr', '://'].join('');
+    try {
+      const canOpen = await Linking.canOpenURL(vietQrScheme);
+      if (canOpen) {
+        await Linking.openURL(vietQrScheme);
+        return;
+      }
+    } catch {}
+
+    // Fallback: Copy transfer description and inform attendee
+    if (order?.paymentInfo?.description) {
+      await copyToClipboard(order.paymentInfo.description);
+    }
+    Alert.alert(
+      'Mở ứng dụng Ngân hàng',
+      'Đã sao chép nội dung chuyển khoản. Vui lòng mở ứng dụng ngân hàng của bạn và chọn Quét mã QR hoặc Chuyển khoản nhanh để hoàn tất.',
+      [{ text: 'Đã hiểu' }]
+    );
+  };
+
+  // Issue 4 Fix: Only terminate polling if cancel API succeeds
+  const handleCancelOrder = () => {
+    if (!orderId || !eventId || cancelling) return;
+
+    Alert.alert(
+      'Hủy giao dịch',
+      'Bạn có chắc chắn muốn hủy đơn hàng này không? Chỗ giữ vé của bạn sẽ được giải phóng.',
+      [
+        { text: 'Tiếp tục thanh toán', style: 'cancel' },
+        {
+          text: 'Hủy đơn',
+          style: 'destructive',
+          onPress: async () => {
+            setCancelling(true);
+            try {
+              await bookingService.cancelRegistration(eventId, orderId);
+              isTerminatedRef.current = true;
+              if (pollingTimeoutRef.current) clearTimeout(pollingTimeoutRef.current);
+              router.back();
+            } catch (err: unknown) {
+              const msg = err instanceof Error ? err.message : 'Không thể hủy đơn hàng.';
+              Alert.alert('Lỗi', msg);
+              setCancelling(false);
+              // Polling was NOT terminated and continues safely!
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  const formatCountdown = (seconds: number) => {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+  };
+
+  if (loading) {
+    return (
+      <View style={styles.centerScreen}>
+        <ActivityIndicator size="large" color="#6366F1" />
+        <Text style={styles.loadingText}>Đang tạo mã VietQR PayOS...</Text>
+      </View>
+    );
+  }
+
+  const isAwaitingRecon = order?.status === 'AWAITING_RECONCILIATION';
+
+  // Issue 3 Fix: Do NOT display fatal error screen if status is AWAITING_RECONCILIATION!
+  if (error || !order || (!order.paymentInfo && !isAwaitingRecon)) {
+    return (
+      <View style={styles.centerScreen}>
+        <AlertTriangle size={42} color="#EF4444" />
+        <Text style={styles.errorTitle}>Không thể khởi tạo thanh toán</Text>
+        <Text style={styles.errorText}>
+          {error || 'Thông tin thanh toán ngân hàng chưa hoàn tất hoặc đã hết hạn.'}
+        </Text>
+        <TouchableOpacity style={styles.retryBtn} onPress={loadOrderAndPayment}>
+          <Text style={styles.retryBtnText}>Thử lại</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+
+  const paymentInfo = order.paymentInfo;
+
+  return (
+    <SafeAreaView style={styles.safeArea}>
+      <StatusBar barStyle="light-content" backgroundColor="#0F172A" />
+
+      {/* Header */}
+      <View style={styles.header}>
+        <TouchableOpacity
+          style={styles.backButton}
+          onPress={handleCancelOrder}
+          disabled={cancelling}
+          activeOpacity={0.7}
+        >
+          <ArrowLeft size={22} color="#F8FAFC" />
+        </TouchableOpacity>
+        <View style={styles.headerTitleBox}>
+          <Text style={styles.headerTitle}>Thanh toán VietQR</Text>
+          <Text style={styles.headerSubtitle} numberOfLines={1}>
+            {order.eventTitle}
+          </Text>
+        </View>
+        <TouchableOpacity
+          style={styles.cancelLink}
+          onPress={handleCancelOrder}
+          disabled={cancelling}
+        >
+          <XCircle size={18} color="#94A3B8" />
+        </TouchableOpacity>
+      </View>
+
+      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        {/* Advisory Countdown Banner */}
+        <View style={[styles.timerBanner, remainingSeconds < 300 && styles.timerBannerUrgent]}>
+          <Clock size={18} color={remainingSeconds < 300 ? '#EF4444' : '#F59E0B'} />
+          <View style={styles.timerTextBox}>
+            <Text style={styles.timerLabel}>Thời gian giữ vé:</Text>
+            <Text
+              style={[
+                styles.timerValue,
+                remainingSeconds < 300 && styles.timerValueUrgent,
+              ]}
+            >
+              {remainingSeconds > 0 ? formatCountdown(remainingSeconds) : '00:00 (Hết hạn)'}
+            </Text>
+          </View>
+        </View>
+
+        {/* Status: Awaiting Reconciliation Alert */}
+        {isAwaitingRecon && (
+          <View style={styles.reconCard}>
+            <AlertTriangle size={20} color="#F59E0B" />
+            <View style={{ flex: 1, gap: 4 }}>
+              <Text style={styles.reconTitle}>Đang đối soát giao dịch</Text>
+              <Text style={styles.reconText}>
+                Thời gian giữ vé tạm thời đã kết thúc. Nếu bạn đã chuyển khoản, hệ thống đang đối soát với ngân hàng để cấp vé.
+              </Text>
+            </View>
+            <TouchableOpacity
+              style={styles.checkAgainBtn}
+              onPress={() => executeStatusCheck({ isManual: true })}
+              disabled={isReconciling}
+            >
+              {isReconciling ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <RefreshCw size={16} color="#FFFFFF" />
+              )}
+            </TouchableOpacity>
+          </View>
+        )}
+
+        {/* VietQR SVG Card (Shown when paymentInfo exists and not expired) */}
+        {paymentInfo && !isAwaitingRecon && (
+          <View style={styles.qrCard}>
+            <View style={styles.qrContainer}>
+              <QRCode
+                value={paymentInfo.qrPayload}
+                size={210}
+                backgroundColor="#FFFFFF"
+                color="#0F172A"
+              />
+            </View>
+            <Text style={styles.qrInstruction}>
+              Mở ứng dụng Ngân hàng hoặc Ví điện tử để quét mã VietQR PayOS
+            </Text>
+            <View style={styles.autoDetectRow}>
+              <ActivityIndicator size="small" color="#10B981" />
+              <Text style={styles.autoDetectText}>Hệ thống tự động nhận diện thanh toán (2.5s)</Text>
+            </View>
+          </View>
+        )}
+
+        {/* Transfer Details Card (Shown when paymentInfo exists and not expired) */}
+        {paymentInfo && !isAwaitingRecon && (
+          <View style={styles.detailsCard}>
+            <Text style={styles.cardHeading}>Thông tin chuyển khoản thủ công</Text>
+
+            {/* Account Number */}
+            <View style={styles.infoRow}>
+              <View style={styles.infoCol}>
+                <Text style={styles.infoLabel}>Số tài khoản thụ hưởng</Text>
+                <Text style={styles.infoValue}>{paymentInfo.accountNumber}</Text>
+              </View>
+              <TouchableOpacity
+                style={styles.copyBtn}
+                onPress={() => handleCopy('accountNumber', paymentInfo.accountNumber)}
+              >
+                {copiedField === 'accountNumber' ? (
+                  <Check size={16} color="#10B981" />
+                ) : (
+                  <Copy size={16} color="#818CF8" />
+                )}
+                <Text style={[styles.copyBtnText, copiedField === 'accountNumber' && styles.copyBtnSuccess]}>
+                  {copiedField === 'accountNumber' ? 'Đã chép' : 'Chép'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* Account Name */}
+            <View style={styles.infoRow}>
+              <View style={styles.infoCol}>
+                <Text style={styles.infoLabel}>Tên chủ tài khoản</Text>
+                <Text style={styles.infoValue}>{paymentInfo.accountName}</Text>
+              </View>
+            </View>
+
+            {/* Bank / BIN */}
+            <View style={styles.infoRow}>
+              <View style={styles.infoCol}>
+                <Text style={styles.infoLabel}>Mã định danh ngân hàng (BIN)</Text>
+                <Text style={styles.infoValue}>{paymentInfo.bin}</Text>
+              </View>
+            </View>
+
+            {/* Amount */}
+            <View style={styles.infoRow}>
+              <View style={styles.infoCol}>
+                <Text style={styles.infoLabel}>Số tiền chính xác</Text>
+                <Text style={styles.infoAmount}>{formatPrice(paymentInfo.amount)}</Text>
+              </View>
+              <TouchableOpacity
+                style={styles.copyBtn}
+                onPress={() => handleCopy('amount', paymentInfo.amount.toString())}
+              >
+                {copiedField === 'amount' ? (
+                  <Check size={16} color="#10B981" />
+                ) : (
+                  <Copy size={16} color="#818CF8" />
+                )}
+                <Text style={[styles.copyBtnText, copiedField === 'amount' && styles.copyBtnSuccess]}>
+                  {copiedField === 'amount' ? 'Đã chép' : 'Chép'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* Transfer Description */}
+            <View style={[styles.infoRow, styles.descriptionRow]}>
+              <View style={styles.infoCol}>
+                <Text style={styles.infoLabel}>Nội dung chuyển khoản (bắt buộc)</Text>
+                <Text style={styles.descriptionValue}>{paymentInfo.description}</Text>
+              </View>
+              <TouchableOpacity
+                style={styles.copyBtn}
+                onPress={() => handleCopy('description', paymentInfo.description)}
+              >
+                {copiedField === 'description' ? (
+                  <Check size={16} color="#10B981" />
+                ) : (
+                  <Copy size={16} color="#818CF8" />
+                )}
+                <Text style={[styles.copyBtnText, copiedField === 'description' && styles.copyBtnSuccess]}>
+                  {copiedField === 'description' ? 'Đã chép' : 'Chép'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        )}
+
+        {/* Security Assurance */}
+        <View style={styles.securityNotice}>
+          <ShieldCheck size={18} color="#10B981" />
+          <Text style={styles.securityText}>
+            Giao dịch mã hóa chuẩn VietQR NAPAS 247 qua cổng thanh toán PayOS đối tác chính thức.
+          </Text>
+        </View>
+      </ScrollView>
+
+      {/* Bottom Sticky Action Bar */}
+      {paymentInfo && !isAwaitingRecon && (
+        <View style={styles.bottomBar}>
+          <TouchableOpacity
+            style={styles.openBankBtn}
+            onPress={handleOpenBankingApp}
+            activeOpacity={0.8}
+          >
+            <ExternalLink size={18} color="#FFFFFF" />
+            <Text style={styles.openBankBtnText}>Mở App Ngân hàng</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: '#0F172A',
+  },
+  centerScreen: {
+    flex: 1,
+    backgroundColor: '#0F172A',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+    gap: 12,
+  },
+  loadingText: {
+    color: '#94A3B8',
+    fontSize: 14,
+  },
+  errorTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#F8FAFC',
+    marginTop: 8,
+  },
+  errorText: {
+    color: '#94A3B8',
+    fontSize: 14,
+    textAlign: 'center',
+  },
+  retryBtn: {
+    marginTop: 12,
+    backgroundColor: '#4F46E5',
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 8,
+  },
+  retryBtnText: {
+    color: '#FFFFFF',
+    fontWeight: '600',
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#1E293B',
+    gap: 12,
+  },
+  backButton: {
+    padding: 6,
+  },
+  headerTitleBox: {
+    flex: 1,
+  },
+  headerTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#F8FAFC',
+  },
+  headerSubtitle: {
+    fontSize: 12,
+    color: '#94A3B8',
+    marginTop: 2,
+  },
+  cancelLink: {
+    padding: 6,
+  },
+  scrollContent: {
+    padding: 16,
+    paddingBottom: 90,
+    gap: 16,
+  },
+  timerBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#1E293B',
+    borderWidth: 1,
+    borderColor: '#334155',
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    gap: 10,
+  },
+  timerBannerUrgent: {
+    borderColor: '#EF4444',
+    backgroundColor: 'rgba(239, 68, 68, 0.1)',
+  },
+  timerTextBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  timerLabel: {
+    color: '#94A3B8',
+    fontSize: 13,
+  },
+  timerValue: {
+    color: '#F59E0B',
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  timerValueUrgent: {
+    color: '#EF4444',
+  },
+  reconCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#78350F',
+    borderRadius: 10,
+    padding: 14,
+    gap: 12,
+  },
+  reconTitle: {
+    color: '#FEF3C7',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  reconText: {
+    color: '#FDE68A',
+    fontSize: 12,
+    lineHeight: 18,
+  },
+  checkAgainBtn: {
+    backgroundColor: '#92400E',
+    padding: 8,
+    borderRadius: 8,
+  },
+  qrCard: {
+    backgroundColor: '#1E293B',
+    borderRadius: 16,
+    padding: 20,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#334155',
+    gap: 14,
+  },
+  qrContainer: {
+    backgroundColor: '#FFFFFF',
+    padding: 14,
+    borderRadius: 12,
+  },
+  qrInstruction: {
+    color: '#F8FAFC',
+    fontSize: 13,
+    textAlign: 'center',
+    lineHeight: 19,
+    paddingHorizontal: 16,
+  },
+  autoDetectRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: 'rgba(16, 185, 129, 0.1)',
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 20,
+  },
+  autoDetectText: {
+    color: '#10B981',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  detailsCard: {
+    backgroundColor: '#1E293B',
+    borderRadius: 16,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: '#334155',
+    gap: 14,
+  },
+  cardHeading: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#F8FAFC',
+    marginBottom: 2,
+  },
+  infoRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 4,
+  },
+  descriptionRow: {
+    backgroundColor: '#0F172A',
+    padding: 12,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#334155',
+  },
+  infoCol: {
+    flex: 1,
+    gap: 2,
+  },
+  infoLabel: {
+    fontSize: 11,
+    color: '#94A3B8',
+    textTransform: 'uppercase',
+    fontWeight: '600',
+  },
+  infoValue: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#F8FAFC',
+  },
+  infoAmount: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: '#10B981',
+  },
+  descriptionValue: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#F59E0B',
+    letterSpacing: 0.5,
+  },
+  copyBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#334155',
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 6,
+    gap: 4,
+    marginLeft: 8,
+  },
+  copyBtnText: {
+    color: '#818CF8',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  copyBtnSuccess: {
+    color: '#10B981',
+  },
+  securityNotice: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#064E3B',
+    borderRadius: 10,
+    padding: 12,
+    gap: 8,
+  },
+  securityText: {
+    flex: 1,
+    color: '#A7F3D0',
+    fontSize: 12,
+    lineHeight: 16,
+  },
+  bottomBar: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    backgroundColor: '#1E293B',
+    borderTopWidth: 1,
+    borderTopColor: '#334155',
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+  },
+  openBankBtn: {
+    backgroundColor: '#4F46E5',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 14,
+    borderRadius: 10,
+    gap: 8,
+  },
+  openBankBtnText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 15,
+  },
+});

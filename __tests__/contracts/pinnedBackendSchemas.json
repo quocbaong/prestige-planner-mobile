@@ -1,0 +1,431 @@
+{
+  "$schema": "https://spec.openapis.org/oas/3.0/schema/2021-09-28",
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Prestige Planner API Gateway Contract",
+    "version": "1.0.0-R1-freeze",
+    "description": "DTO shapes derived from backend Java sources; reviewed business overlays and endpoint registry. Not a Springdoc OpenAPI export. DynamicQrResponse is a proposed Release 2 contract."
+  },
+  "_metadata": {
+    "contractVersion": "1.0.0-R1-freeze",
+    "backendSourceCommit": "9670860e8288c2732a395777b79da20a721ca424",
+    "sourceFiles": {
+      "TicketSelectionRequest": {
+        "file": "TicketSelectionRequest.java",
+        "sha256": "9857e6b08821db001c1462c3aa6c54a9072b4ef29ca1267654f7711bea3eabc3"
+      },
+      "RegisterEventRequest": {
+        "file": "RegisterEventRequest.java",
+        "sha256": "2e440aecbdfcc519fde5a01ee00cb84a8a87361020ab2ed050c3cc049cb984d9"
+      },
+      "OrderTicketItemResponse": {
+        "file": "OrderTicketItemResponse.java",
+        "sha256": "b5dd135c1aea1de3d7844105fe0440529d1c2129a7e960f2ef836d79fa9ab1c4"
+      },
+      "RegistrationDetailResponse": {
+        "file": "RegistrationDetailResponse.java",
+        "sha256": "f4e6cf44b52be8fc60c3be91b652d521fe3729d4fe3233b0f91b257897e55b8c"
+      },
+      "PaymentAuthorizationResponse": {
+        "file": "PaymentAuthorizationResponse.java",
+        "sha256": "38818918dbc4e7d840503ac6579b7a4388764c09a97000180d09221196e2a66d"
+      },
+      "TokenRefreshResponse": {
+        "file": "AuthResponse.java",
+        "sha256": "c082d7cf3d5755cc1c5e6eca4791de6a5149d99d67d36fd210c739d9cf2ae309"
+      }
+    },
+    "proposedSchemas": [
+      "DynamicQrResponse"
+    ],
+    "canonicalSchemaHash": "c18448a56bad72bb6964e1e1c4cbe821bed15bbc47f9aba97df7f0a3d272cd18",
+    "pinnedDate": "2026-11-10"
+  },
+  "endpoints": {
+    "AUTH_LOGIN": {
+      "path": "/api/v1/auth/login",
+      "method": "POST",
+      "ownerService": "Auth Service",
+      "requiredHeaders": [
+        "X-Client-Platform"
+      ],
+      "responseSchema": "AuthResponse",
+      "targetRelease": "RELEASE_1"
+    },
+    "AUTH_REFRESH": {
+      "path": "/api/v1/auth/refresh",
+      "method": "POST",
+      "ownerService": "Auth Service",
+      "responseSchema": "TokenRefreshResponse",
+      "targetRelease": "RELEASE_1"
+    },
+    "AUTH_LOGOUT": {
+      "path": "/api/v1/auth/logout",
+      "method": "POST",
+      "ownerService": "Auth Service",
+      "responseSchema": "String",
+      "targetRelease": "RELEASE_1"
+    },
+    "REGISTER_EVENT": {
+      "path": "/api/v1/events/{eventId}/registrations/register",
+      "method": "POST",
+      "ownerService": "Order Service",
+      "requiredHeaders": [
+        "Idempotency-Key"
+      ],
+      "pathParameters": [
+        "eventId"
+      ],
+      "requestBodySchema": "RegisterEventRequest",
+      "responseSchema": "RegistrationDetailResponse",
+      "targetRelease": "RELEASE_1"
+    },
+    "PAYMENT_LINK": {
+      "path": "/api/v1/attendee/registrations/{registrationId}/payment-link",
+      "method": "POST",
+      "ownerService": "Order Service",
+      "pathParameters": [
+        "registrationId"
+      ],
+      "responseSchema": "PaymentAuthorizationResponse",
+      "targetRelease": "RELEASE_1"
+    },
+    "MINE_REGISTRATIONS": {
+      "path": "/api/v1/attendee/registrations",
+      "method": "GET",
+      "ownerService": "Order Service",
+      "responseSchema": "RegistrationDetailResponse",
+      "isCollection": true,
+      "targetRelease": "RELEASE_1"
+    },
+    "REGISTRATION_DETAIL": {
+      "path": "/api/v1/attendee/registrations/{registrationId}",
+      "method": "GET",
+      "ownerService": "Order Service",
+      "pathParameters": [
+        "registrationId"
+      ],
+      "responseSchema": "RegistrationDetailResponse",
+      "targetRelease": "RELEASE_1"
+    },
+    "CANCEL_REGISTRATION": {
+      "path": "/api/v1/events/{eventId}/registrations/{registrationId}/cancel",
+      "method": "POST",
+      "ownerService": "Order Service",
+      "pathParameters": [
+        "eventId",
+        "registrationId"
+      ],
+      "responseSchema": "RegistrationDetailResponse",
+      "targetRelease": "RELEASE_1"
+    }
+  },
+  "schemas": {
+    "TicketSelectionRequest": {
+      "type": "object",
+      "required": [
+        "quantity",
+        "ticketTypeId"
+      ],
+      "properties": {
+        "ticketTypeId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "quantity": {
+          "minimum": 1,
+          "type": "integer"
+        }
+      }
+    },
+    "RegisterEventRequest": {
+      "type": "object",
+      "required": [
+        "tickets"
+      ],
+      "properties": {
+        "tickets": {
+          "type": "array",
+          "items": {
+            "$ref": "TicketSelectionRequest"
+          }
+        },
+        "couponCode": {
+          "nullable": true,
+          "type": "string"
+        },
+        "notes": {
+          "nullable": true,
+          "type": "string"
+        }
+      }
+    },
+    "OrderTicketItemResponse": {
+      "type": "object",
+      "required": [
+        "id",
+        "status",
+        "ticketCode",
+        "ticketPrice",
+        "ticketTypeName"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "ticketCode": {
+          "type": "string"
+        },
+        "ticketTypeName": {
+          "type": "string"
+        },
+        "ticketPrice": {
+          "type": "number"
+        },
+        "status": {
+          "enum": [
+            "ACTIVE",
+            "CANCELLED",
+            "PENDING",
+            "REFUNDED",
+            "USED"
+          ],
+          "type": "string"
+        },
+        "qrCodeToken": {
+          "nullable": true,
+          "type": "string"
+        },
+        "qrImageUrl": {
+          "nullable": true,
+          "type": "string"
+        },
+        "checkedInAt": {
+          "nullable": true,
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "RegistrationDetailResponse": {
+      "type": "object",
+      "required": [
+        "attendeeEmail",
+        "attendeeId",
+        "attendeeName",
+        "createdAt",
+        "eventId",
+        "eventTitle",
+        "finalAmount",
+        "id",
+        "status",
+        "tickets",
+        "totalAmount"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "orderNumber": {
+          "nullable": true,
+          "type": "string"
+        },
+        "eventId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "eventTitle": {
+          "type": "string"
+        },
+        "eventStartDate": {
+          "nullable": true,
+          "type": "string",
+          "format": "date-time"
+        },
+        "eventEndDate": {
+          "nullable": true,
+          "type": "string",
+          "format": "date-time"
+        },
+        "eventVenue": {
+          "nullable": true,
+          "type": "string"
+        },
+        "eventCategory": {
+          "nullable": true,
+          "type": "string"
+        },
+        "eventBannerUrl": {
+          "nullable": true,
+          "type": "string"
+        },
+        "attendeeId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "attendeeName": {
+          "type": "string"
+        },
+        "attendeeEmail": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "CANCELLED",
+            "CONFIRMED",
+            "PENDING",
+            "REFUNDED"
+          ],
+          "type": "string"
+        },
+        "totalAmount": {
+          "type": "number"
+        },
+        "discountAmount": {
+          "nullable": true,
+          "type": "number"
+        },
+        "finalAmount": {
+          "type": "number"
+        },
+        "couponCode": {
+          "nullable": true,
+          "type": "string"
+        },
+        "notes": {
+          "nullable": true,
+          "type": "string"
+        },
+        "confirmedAt": {
+          "nullable": true,
+          "type": "string",
+          "format": "date-time"
+        },
+        "cancelledAt": {
+          "nullable": true,
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "tickets": {
+          "type": "array",
+          "items": {
+            "$ref": "OrderTicketItemResponse"
+          }
+        },
+        "paymentUrl": {
+          "nullable": true,
+          "type": "string"
+        },
+        "eventSlug": {
+          "nullable": true,
+          "type": "string"
+        }
+      }
+    },
+    "PaymentAuthorizationResponse": {
+      "type": "object",
+      "required": [
+        "status"
+      ],
+      "properties": {
+        "paymentId": {
+          "nullable": true,
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "paymentUrl": {
+          "nullable": true,
+          "type": "string"
+        },
+        "message": {
+          "nullable": true,
+          "type": "string"
+        },
+        "qrCode": {
+          "nullable": true,
+          "type": "string"
+        },
+        "accountNumber": {
+          "nullable": true,
+          "type": "string"
+        },
+        "accountName": {
+          "nullable": true,
+          "type": "string"
+        },
+        "bin": {
+          "nullable": true,
+          "type": "string"
+        },
+        "amount": {
+          "nullable": true,
+          "type": "integer"
+        },
+        "description": {
+          "nullable": true,
+          "type": "string"
+        },
+        "orderCode": {
+          "nullable": true,
+          "type": "integer"
+        },
+        "expiredAt": {
+          "nullable": true,
+          "type": "integer"
+        }
+      }
+    },
+    "TokenRefreshResponse": {
+      "type": "object",
+      "required": [
+        "accessToken"
+      ],
+      "properties": {
+        "accessToken": {
+          "type": "string"
+        },
+        "refreshToken": {
+          "nullable": true,
+          "type": "string"
+        },
+        "user": {
+          "nullable": true,
+          "type": "object"
+        }
+      }
+    },
+    "DynamicQrResponse": {
+      "type": "object",
+      "required": [
+        "expiresAt",
+        "qrToken",
+        "ticketId",
+        "ttlSeconds"
+      ],
+      "properties": {
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "qrToken": {
+          "type": "string"
+        },
+        "ticketId": {
+          "type": "string"
+        },
+        "ttlSeconds": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    }
+  }
+}

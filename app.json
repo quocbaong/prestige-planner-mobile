@@ -2,12 +2,35 @@
   "expo": {
     "name": "Prestige Planner Mobile",
     "slug": "prestige-planner-mobile",
+    "scheme": "prestigeplanner",
     "version": "0.0.0",
     "orientation": "default",
     "userInterfaceStyle": "automatic",
     "plugins": ["expo-router"],
     "experiments": {
       "typedRoutes": true
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "vn.prestigeplanner.mobile",
+      "associatedDomains": ["applinks:prestigeplanner.vn"]
+    },
+    "android": {
+      "package": "vn.prestigeplanner.mobile",
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "prestigeplanner.vn",
+              "pathPrefix": "/invitations"
+            }
+          ],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ]
     },
     "web": {
       "bundler": "metro",
