@@ -10,6 +10,8 @@ export interface UserProfile {
   avatarUrl?: string;
   role: 'ATTENDEE';
   isVerified?: boolean;
+  address?: string;
+  website?: string;
 }
 
 export interface LoginRequest {

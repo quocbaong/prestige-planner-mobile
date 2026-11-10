@@ -46,7 +46,14 @@ export const API_ENDPOINTS = {
   // Attendee Reviews
   REVIEWS: {
     SUBMIT: '/attendee/reviews',
+    MY_REVIEWS: '/attendee/reviews',
     REVIEWABLE: '/attendee/reviews/reviewable',
+    EVENT_REVIEWS: (eventId: string) => `/attendee/reviews/events?eventId=${eventId}`,
+  },
+
+  // User Profile & Settings
+  USERS: {
+    UPDATE_PROFILE: '/users/profile',
   },
 
   // Push Notifications

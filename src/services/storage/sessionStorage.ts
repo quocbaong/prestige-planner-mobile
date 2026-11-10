@@ -73,6 +73,35 @@ export async function saveAuthenticatedSession(
 }
 
 /**
+ * Updates authenticated session profile cache sequentially under the storage lock.
+ * Aborts if session generation is invalidated before or during the write.
+ */
+export async function updateAuthenticatedProfile(
+  generation: number,
+  userId: string,
+  updatedProfile: UserProfile
+): Promise<boolean> {
+  return await runWithStorageLock(async () => {
+    if (generation !== getCurrentSessionGeneration()) {
+      return false;
+    }
+
+    const activeId = await getActiveAccountId();
+    if (!activeId || activeId !== userId) {
+      return false;
+    }
+
+    await saveAccountCache(userId, { profile: updatedProfile });
+
+    if (generation !== getCurrentSessionGeneration()) {
+      return false;
+    }
+
+    return true;
+  });
+}
+
+/**
  * Clears authenticated session credentials sequentially under the storage lock.
  */
 export async function clearAuthenticatedSession(userId?: string): Promise<void> {

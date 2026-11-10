@@ -74,3 +74,54 @@ export interface DynamicQrResponse {
   expiresAt: string;        // Thời điểm hết hạn ISO 8601
 }
 
+// ==========================================
+// Milestone 5: Reviews & User Profile DTOs
+// ==========================================
+
+export interface ReviewRequest {
+  eventId: string;
+  rating: number;           // 1.0 đến 5.0
+  comment?: string;
+}
+
+export interface ReviewResponse {
+  id: string;
+  eventId: string;
+  userId: string;
+  eventTitle?: string;
+  eventBannerUrl?: string;
+  userName?: string;
+  comment?: string;
+  rating: number;
+  createdAt: string;
+}
+
+export interface ReviewableEvent {
+  eventId: string;
+  eventTitle: string;
+  eventBannerUrl?: string;
+  eventDate?: string;
+  eventVenue?: string;
+  orderId?: string;
+  attendedAt?: string;
+  hasReviewed?: boolean;
+}
+
+export interface UpdateProfileRequest {
+  fullName?: string;
+  phone?: string;
+  address?: string;
+}
+
+export interface UserProfileResponse {
+  id: string;
+  email: string;
+  fullName: string;
+  role: string;
+  isVerified?: boolean;
+  phone?: string;
+  address?: string;
+  website?: string;
+}
+
+
