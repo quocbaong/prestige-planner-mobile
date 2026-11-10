@@ -21,6 +21,7 @@ const testEntries = [
   resolve(__dirname, '../__tests__/unit/auth-stack.test.ts'),
   resolve(__dirname, '../__tests__/unit/event-discovery.test.ts'),
   resolve(__dirname, '../__tests__/unit/booking-payment.test.ts'),
+  resolve(__dirname, '../__tests__/unit/my-tickets-wallet.test.ts'),
 ];
 
 // In-memory mocks plugin for React Native & Expo modules
@@ -48,7 +49,32 @@ const reactNativeMockPlugin = {
           currentState: 'active',
           addEventListener: (type, handler) => ({ remove: () => {} }),
         };
-        export default { Platform, Linking, Clipboard, AppState };
+        export const TurboModuleRegistry = {
+          get: () => null,
+          getEnforcing: () => null,
+        };
+        export class NativeEventEmitter {
+          addListener() { return { remove: () => {} }; }
+          removeListeners() {}
+          removeAllListeners() {}
+          emit() {}
+        }
+        export default { Platform, Linking, Clipboard, AppState, TurboModuleRegistry, NativeEventEmitter };
+      `,
+      loader: 'js',
+    }));
+
+    build.onResolve({ filter: /^expo-brightness$/ }, () => ({
+      path: 'expo-brightness',
+      namespace: 'expo-brightness-mock',
+    }));
+    build.onLoad({ filter: /.*/, namespace: 'expo-brightness-mock' }, () => ({
+      contents: `
+        export const isAvailableAsync = async () => true;
+        export const getBrightnessAsync = async () => 0.5;
+        export const setBrightnessAsync = async () => {};
+        export const requestPermissionsAsync = async () => ({ status: 'granted' });
+        export default { isAvailableAsync, getBrightnessAsync, setBrightnessAsync, requestPermissionsAsync };
       `,
       loader: 'js',
     }));

@@ -500,25 +500,25 @@ Hiện thực hóa chu trình mua vé an toàn tuyệt đối: Kiểm tra trần
 Xây dựng ví vé điện tử dạng cuống vé nghệ thuật (Ticket Stub), màn hình xuất mã QR check-in, và phân định minh bạch chế độ xem vé an toàn khi mất sóng mạng (Safe Offline Pass).
 
 #### 2. Công việc thực hiện
-- [ ] Xây dựng Màn hình Vé của tôi (`app/(tabs)/tickets.tsx`):
+- [x] Xây dựng Màn hình Vé của tôi (`app/(tabs)/tickets.tsx`):
   - Phân tách 2 Tab: *Sắp tới* & *Lịch sử*.
   - Thẻ cuống vé điện tử (Ticket Stub): Mã vé, tên sự kiện, thời gian, cửa vào.
   - Badge trạng thái: `ACTIVE`, `USED`, `PENDING`, `CANCELLED`.
   - Bộ lướt vé Carousel hỗ trợ các đơn hàng có nhiều vé.
   - Nút "Tiếp tục thanh toán" cho các đơn hàng đang ở trạng thái `PENDING_PAYMENT`.
-- [ ] Xây dựng Màn hình Check-in QR (`app/tickets/[id]/qr.tsx`):
+- [x] Xây dựng Màn hình Check-in QR (`app/tickets/[id]/qr.tsx`):
   - **Release 1 (As-Is)**: Render mã QR tĩnh từ `qrCodeToken` do backend cấp.
   - **Release 2 (Dynamic QR §5.5)**: Gọi `GET /api/v1/tickets/{id}/dynamic-qr`, lấy `ttlSeconds` từ response làm chu kỳ tự động refresh mã QR (tự refresh trước 5 giây).
   - Tự động tăng sáng màn hình tối đa hỗ trợ máy quét cổng.
   - Vé đã quét (`USED`): Làm mờ mã QR, đóng dấu chìm lớn *"ĐÃ CHECK-IN"*.
-- [ ] Xây dựng Cơ chế Safe Offline Ticket Pass:
+- [x] Xây dựng Cơ chế Safe Offline Ticket Pass:
   - Tự động lưu snapshot danh sách vé hợp lệ vào `AsyncStorage` khi có mạng.
   - Khi mất sóng hoàn toàn (Offline / Flight Mode): Mở màn hình cuống vé kèm thanh thông báo màu vàng: **"Thông tin vé đã lưu — Chưa xác minh trạng thái trực tuyến"** (tuyệt đối không kết luận "Vé hợp lệ" khi offline).
 
 #### 3. Cổng nghiệm thu (Definition of Done)
-- [ ] Vé hợp lệ hiển thị rõ ràng mã QR và thông tin sự kiện.
-- [ ] Vé đã quét chuyển trạng thái `USED` ngay lập tức khi load lại danh sách.
-- [ ] Bật chế độ máy bay ngắt mạng: Mở app vẫn xem được danh sách vé và thông tin cuống vé đã cache kèm nhãn cảnh báo offline chuẩn xác.
+- [x] Vé hợp lệ hiển thị rõ ràng mã QR và thông tin sự kiện.
+- [x] Vé đã quét chuyển trạng thái `USED` ngay lập tức khi load lại danh sách.
+- [x] Bật chế độ máy bay ngắt mạng: Mở app vẫn xem được danh sách vé và thông tin cuống vé đã cache kèm nhãn cảnh báo offline chuẩn xác.
 
 ---
 
