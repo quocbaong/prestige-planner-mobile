@@ -85,6 +85,7 @@ export async function clearAccountCache(accountId: string): Promise<void> {
   if (!accountId) return;
   try {
     await AsyncStorage.removeItem(getAccountCacheKey(accountId));
+    await AsyncStorage.removeItem(`prestige_notifications_v1_${accountId}`);
   } catch (error) {
     console.warn('clearAccountCache warning:', error);
   }

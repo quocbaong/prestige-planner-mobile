@@ -124,4 +124,61 @@ export interface UserProfileResponse {
   website?: string;
 }
 
+export interface NotificationItem {
+  id: string;
+  type: 'approval' | 'reminder' | 'update' | 'location' | string;
+  title: string;
+  description: string;
+  time?: string;
+  date?: string;
+  location?: string;
+  actionLabel?: string;
+  unread: boolean;
+  isNew?: boolean;
+  createdAt?: string;
+}
+
+export interface InvitationResponse {
+  id: string;
+  eventId: string;
+  eventTitle?: string;
+  email: string;
+  token: string;
+  status: 'PENDING' | 'ACCEPTED' | 'EXPIRED' | 'DECLINED' | string;
+  sentAt?: string;
+  respondedAt?: string;
+  createdAt?: string;
+}
+
+export interface ChatMessage {
+  id: string;
+  clientMessageId?: string;
+  conversationId?: string;
+  senderId?: string;
+  senderName?: string;
+  senderRole?: 'ATTENDEE' | 'ORGANIZER' | 'ADMIN' | string;
+  body: string;
+  kind?: 'TEXT' | 'IMAGE' | 'ATTACHMENT';
+  createdAt: string;
+  seq?: string | number;
+  status?: 'sending' | 'sent' | 'error';
+}
+
+export interface ChatConversation {
+  id: string;
+  contextType: 'EVENT' | 'SERVICE' | 'BOOKING';
+  contextId: string;
+  topic?: 'TICKET_INFO' | 'EVENT_PROGRAM' | 'REFUND_SUPPORT' | 'OTHER' | string;
+  organizerId?: string;
+  lastReadSeq?: string;
+  unreadCount?: number;
+  participants?: {
+    userId: string;
+    role: string;
+    displayName?: string;
+    avatarUrl?: string;
+  }[];
+  updatedAt?: string;
+}
+
 

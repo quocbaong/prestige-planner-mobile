@@ -60,16 +60,22 @@ export const API_ENDPOINTS = {
   NOTIFICATIONS: {
     LIST: '/notifications',
     MARK_READ: (id: string) => `/notifications/${id}/read`,
+    READ_ALL: '/notifications/read-all',
   },
 
   // VIP Invitations Deep Link
   INVITATIONS: {
+    PREVIEW: (token: string) => `/invitations/${token}`,
     ACCEPT: (token: string) => `/invitations/${token}/accept`,
   },
 
-  // Real-time WebSocket
-  WEBSOCKET: {
-    CHAT: '/ws/chat',
+  // Real-time Chat Service (Organizer <-> Attendee via Gateway /chat)
+  CHAT: {
+    CONVERSATIONS: '/chat/conversations',
+    CONVERSATION_DETAIL: (id: string) => `/chat/conversations/${id}`,
+    MESSAGES: (conversationId: string) => `/chat/conversations/${conversationId}/messages`,
+    READ: (conversationId: string) => `/chat/conversations/${conversationId}/read`,
+    SOCKET_PATH: '/api/v1/chat/socket',
   },
 } as const;
 
