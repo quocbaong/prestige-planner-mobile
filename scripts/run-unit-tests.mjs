@@ -20,6 +20,7 @@ process.env.EXPO_PUBLIC_GATEWAY_URL = process.env.EXPO_PUBLIC_GATEWAY_URL || 'ht
 const testEntries = [
   resolve(__dirname, '../__tests__/unit/auth-stack.test.ts'),
   resolve(__dirname, '../__tests__/unit/event-discovery.test.ts'),
+  resolve(__dirname, '../__tests__/unit/booking-payment.test.ts'),
 ];
 
 // In-memory mocks plugin for React Native & Expo modules
@@ -38,7 +39,16 @@ const reactNativeMockPlugin = {
           canOpenURL: async (url) => true,
           openURL: async (url) => { Linking._lastUrl = url; return true; },
         };
-        export default { Platform, Linking };
+        export const Clipboard = {
+          _text: '',
+          setString: (text) => { Clipboard._text = text; },
+          getString: async () => Clipboard._text,
+        };
+        export const AppState = {
+          currentState: 'active',
+          addEventListener: (type, handler) => ({ remove: () => {} }),
+        };
+        export default { Platform, Linking, Clipboard, AppState };
       `,
       loader: 'js',
     }));

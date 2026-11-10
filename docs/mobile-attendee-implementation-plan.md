@@ -467,30 +467,30 @@ Xây dựng thanh điều hướng 4 Tab dưới đáy màn hình, Trang chủ K
 Hiện thực hóa chu trình mua vé an toàn tuyệt đối: Kiểm tra trần vé $\rightarrow$ Tạo đơn có `Idempotency-Key` $\rightarrow$ Lấy VietQR PayOS $\rightarrow$ Polling có kiểm soát $\rightarrow$ Xử lý chính xác vé miễn phí (0đ).
 
 #### 2. Công việc thực hiện
-- [ ] Xây dựng Modal Chọn vé (`app/booking/select-ticket.tsx`):
+- [x] Xây dựng Modal Chọn vé (`app/booking/select-ticket.tsx`):
   - Kiểm tra tồn kho thực tế và ràng buộc trần `maxPerOrder`.
   - Tích hợp điều kiện mở trần cá nhân `maxPerAttendee` khi Backend Group C sẵn sàng (Release 2).
   - Sinh UUID v4 làm `Idempotency-Key` gửi trong header của `POST /api/v1/events/{eventId}/registrations/register`.
   - Quy tắc Idempotency: Giữ nguyên key khi mạng lỗi retry lại; tạo key mới khi đổi số lượng/hạng vé.
-- [ ] Xử lý phân nhánh Thanh toán trong Service:
+- [x] Xử lý phân nhánh Thanh toán trong Service (`src/services/bookingService.ts`):
   - Gửi request `POST /api/v1/events/{eventId}/registrations/register` với payload `{ tickets: [{ ticketTypeId, quantity }] }`.
   - **Vé miễn phí (`finalAmount === 0`)**: Không gọi payment-link. Chỉ mở vé sẵn sàng sau xác nhận và fulfillment đủ; nếu chưa đủ, hiển thị ISSUING_TICKETS.
   - **Nếu `finalAmount > 0`**: Gọi `POST /api/v1/attendee/registrations/{id}/payment-link` để nhận thông tin PayOS thật (`expiredAt` dạng Unix timestamp tính bằng giây).
-- [ ] Xây dựng Màn hình Thanh toán VietQR (`app/booking/checkout.tsx`):
+- [x] Xây dựng Màn hình Thanh toán VietQR (`app/booking/checkout.tsx`):
   - Render mã VietQR SVG sắc nét từ trường `qrCode` của PayOS.
   - Nút Copy 1-chạm (STK, Số tiền, Nội dung).
   - Nút Deep-link mở ứng dụng ngân hàng có sẵn trên máy.
   - Đồng hồ đếm ngược thời gian giữ chỗ (Advisory Timer dựa trên `expiredAt` Unix timestamp).
   - **Cơ chế Polling có kiểm soát**: Chu kỳ 2.5s, tạm dừng khi app xuống background, resume khi active, tối đa 120 lần. Ngay khi đơn chuyển `CONFIRMED` $\rightarrow$ chuyển sang trang kết quả.
   - Xử lý hết hạn 30 phút: Gọi server đối soát chốt; nếu server vẫn PENDING $\rightarrow$ chuyển trạng thái `AWAITING_RECONCILIATION`.
-- [ ] Xây dựng Màn hình Kết quả Đặt vé (`app/booking/result.tsx`):
+- [x] Xây dựng Màn hình Kết quả Đặt vé (`app/booking/result.tsx`):
   - Xử lý trường hợp trễ cấp vé (§17.1): Hiển thị trạng thái `ISSUING_TICKETS` (*"Đã nhận thanh toán — đang khởi tạo vé..."*) và polling ngắn trước khi mở cuống vé.
 
 #### 3. Cổng nghiệm thu (Definition of Done)
-- [ ] Đặt vé gửi đúng header `Idempotency-Key` và cấu trúc body `tickets: [...]`.
-- [ ] Vé miễn phí không gọi payment-link; cấp vé chậm dùng ISSUING_TICKETS, không giả đã sẵn sàng.
-- [ ] Quét/chuyển khoản VietQR trong Sandbox $\rightarrow$ Màn hình tự động hoàn tất trong 3-5 giây.
-- [ ] App chuyển xuống background khi đang thanh toán: Không tiêu tốn tài nguyên polling; mở lại app tự động đối soát trạng thái tức thì.
+- [x] Đặt vé gửi đúng header `Idempotency-Key` và cấu trúc body `tickets: [...]`.
+- [x] Vé miễn phí không gọi payment-link; cấp vé chậm dùng ISSUING_TICKETS, không giả đã sẵn sàng.
+- [x] Quét/chuyển khoản VietQR trong Sandbox $\rightarrow$ Màn hình tự động hoàn tất trong 3-5 giây.
+- [x] App chuyển xuống background khi đang thanh toán: Không tiêu tốn tài nguyên polling; mở lại app tự động đối soát trạng thái tức thì.
 
 ---
 
