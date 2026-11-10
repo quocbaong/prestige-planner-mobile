@@ -49,10 +49,19 @@ export async function saveAccountCache(
   if (!accountId) return;
   try {
     const existing = await getAccountCache(accountId);
+
+    // Security & Data Protection: Strip raw credentials from plaintext AsyncStorage
+    // Credential tokens are stored exclusively in hardware-backed SecureStore
+    const rawStubs = data.ticketStubs ?? existing?.ticketStubs ?? [];
+    const sanitizedStubs = rawStubs.map(({ qrToken: _discard, ...rest }) => ({
+      ...rest,
+      qrToken: undefined,
+    }));
+
     const updated: CachedAccountData = {
       accountId,
       profile: data.profile ?? existing?.profile,
-      ticketStubs: data.ticketStubs ?? existing?.ticketStubs ?? [],
+      ticketStubs: sanitizedStubs,
       lastSyncedAt: new Date().toISOString(),
     };
     await AsyncStorage.setItem(getAccountCacheKey(accountId), JSON.stringify(updated));

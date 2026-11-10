@@ -6,6 +6,7 @@
  */
 
 import { saveTokens, clearTokens } from './tokenStorage';
+import { clearSecureTicketTokens } from './secureTicketStorage';
 import {
   saveAccountCache,
   clearAccountCache,
@@ -80,6 +81,7 @@ export async function clearAuthenticatedSession(userId?: string): Promise<void> 
     await setActiveAccountId(null);
     if (userId) {
       await clearAccountCache(userId);
+      await clearSecureTicketTokens(userId);
     }
   });
 }
