@@ -52,6 +52,9 @@ export interface EventDetailDTO {
   venue: string;
   address: string;
   city: string;
+  timezone?: string;
+  latitude?: number;
+  longitude?: number;
   startDate: string;
   endDate: string;
   registrationDeadline?: string;
@@ -63,6 +66,34 @@ export interface EventDetailDTO {
   schedules?: EventScheduleItem[];
   organizerId?: string;
   organizerName?: string;
+}
+
+export interface EventSummaryDTO {
+  id: string;
+  title: string;
+  slug?: string;
+  shortDesc?: string;
+  category: EventCategory;
+  venue: string;
+  city: string;
+  startDate: string;
+  endDate?: string;
+  thumbnailUrl?: string;
+  bannerUrl?: string;
+  status: EventStatus;
+  isSalesActive: boolean;
+  isFeatured?: boolean;
+  minPrice?: number;
+  currentAttendees?: number;
+  maxAttendees?: number;
+}
+
+export interface EventPageDTO {
+  content: EventSummaryDTO[];
+  number: number;
+  size: number;
+  totalPages: number;
+  totalElements: number;
 }
 
 export interface EventListItemDTO {
