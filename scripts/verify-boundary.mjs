@@ -5,26 +5,6 @@ import process from 'node:process';
 const projectRoot = process.cwd();
 const runtimeRoots = ['app', 'src'];
 const configFiles = ['app.json', 'package.json', 'tsconfig.json', 'eslint.config.js', 'expo-env.d.ts', '.env.example'];
-const forbiddenFeatureSegments = new Set([
-  'ai',
-  'auth',
-  'chat',
-  'checkout',
-  'deep-link',
-  'event',
-  'events',
-  'marketplace',
-  'notification',
-  'notifications',
-  'offline',
-  'payment',
-  'profile',
-  'qr',
-  'registration',
-  'ticket',
-  'tickets',
-  'wallet',
-]);
 
 const violations = [];
 
@@ -55,13 +35,6 @@ for (const directory of ['android', 'ios']) {
   }
 }
 
-for (const file of [...runtimeRoots.flatMap(collectFiles)]) {
-  const relativeSegments = path.relative(projectRoot, file).split(path.sep).map((segment) => segment.toLowerCase());
-  if (relativeSegments.some((segment) => forbiddenFeatureSegments.has(segment.replace(/\.[^.]+$/, '')))) {
-    addViolation(`Mobile business feature directory/file is not allowed: ${path.relative(projectRoot, file)}`);
-  }
-}
-
 const sourceFiles = scannedFiles.filter((file) => /\.(?:[cm]?js|tsx?|json|env\.example)$/.test(file));
 const sourceText = sourceFiles.map((file) => fs.readFileSync(file, 'utf8')).join('\n');
 const sourceOnlyText = scannedFiles
@@ -77,8 +50,6 @@ const forbiddenPatterns = [
   { pattern: /\b(?:jdbc|postgres(?:ql)?|redis|rediss|kafka):/i, message: 'Database/message-broker connection string found' },
   { pattern: /\b(?:DATABASE_URL|POSTGRES(?:QL)?_URL|REDIS_URL|KAFKA_BROKERS|JWT_SECRET|STRIPE_SECRET|PAYMENT_SECRET|QR_SECRET|AWS_SECRET_ACCESS_KEY|SMTP_PASSWORD|SENDGRID_API_KEY|INTERNAL_SERVICE_TOKEN)\b/i, message: 'Backend/payment/QR secret pattern found' },
   { pattern: /EXPO_PUBLIC_[A-Z0-9_]*(?:SECRET|TOKEN|PASSWORD|CREDENTIAL|PRIVATE|SIGNING|KEY)/i, message: 'Secret-like EXPO_PUBLIC variable found' },
-  { pattern: /\baxios(?:\.create)?\b|from\s+['"]axios['"]/i, message: 'Axios is not allowed in Phase 12' },
-  { pattern: /\bfetch\s*\(/i, message: 'fetch() is not allowed in Phase 12' },
 ];
 
 for (const { pattern, message } of forbiddenPatterns) {
@@ -107,9 +78,9 @@ if (!sourceText.includes('EXPO_PUBLIC_GATEWAY_URL=http://localhost:8080')) {
 }
 
 if (violations.length > 0) {
-  console.error('Phase 12 boundary check FAILED');
+  console.error('Mobile boundary check FAILED');
   for (const violation of violations) console.error(`- ${violation}`);
   process.exitCode = 1;
 } else {
-  console.log('Phase 12 boundary check PASS');
+  console.log('Mobile boundary check PASS');
 }
