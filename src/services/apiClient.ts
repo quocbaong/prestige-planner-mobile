@@ -24,11 +24,13 @@ import { TokenRefreshResponse } from '../types/auth';
 export class HttpError extends Error {
   readonly status: number;
   readonly isHttpError = true;
+  readonly retryAfterSeconds?: number;
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, retryAfterSeconds?: number) {
     super(message);
     this.name = 'HttpError';
     this.status = status;
+    this.retryAfterSeconds = retryAfterSeconds;
     Object.setPrototypeOf(this, HttpError.prototype);
   }
 }
@@ -357,8 +359,19 @@ export async function apiRequest<T = unknown>(
 
     // Rate Limiting (429)
     if (response.status === 429) {
-      const retryAfter = response.headers.get('Retry-After');
-      throw new HttpError(429, `Rate limit exceeded (429). Retry-After: ${retryAfter || 'unknown'}`);
+      const retryAfterHeader = response.headers.get('Retry-After');
+      let retryAfterSeconds: number | undefined;
+      if (retryAfterHeader) {
+        const parsed = parseInt(retryAfterHeader, 10);
+        if (!isNaN(parsed) && parsed > 0) {
+          retryAfterSeconds = parsed;
+        }
+      }
+      throw new HttpError(
+        429,
+        `Rate limit exceeded (429). Retry-After: ${retryAfterHeader || 'unknown'}`,
+        retryAfterSeconds
+      );
     }
 
     // Handle error responses under timeout protection (throw HttpError without triggering onNetworkOffline)

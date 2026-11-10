@@ -93,3 +93,72 @@ export async function clearAllAppCache(): Promise<void> {
   }
 }
 
+export interface BookingAttemptRecord {
+  id: string;
+  accountId: string;
+  eventId: string;
+  payloadHash: string;
+  idempotencyKey: string;
+  orderId?: string;
+  createdAt: number;
+}
+
+function getBookingAttemptKey(accountId: string, eventId: string, payloadHash: string): string {
+  return `${CACHE_PREFIX}_booking_attempt_${accountId}_${eventId}_${payloadHash}`;
+}
+
+export async function saveBookingAttempt(attempt: BookingAttemptRecord): Promise<void> {
+  try {
+    const key = getBookingAttemptKey(attempt.accountId, attempt.eventId, attempt.payloadHash);
+    await AsyncStorage.setItem(key, JSON.stringify(attempt));
+  } catch (error) {
+    console.warn('saveBookingAttempt warning:', error);
+  }
+}
+
+export async function getBookingAttempt(
+  accountId: string,
+  eventId: string,
+  payloadHash: string
+): Promise<BookingAttemptRecord | null> {
+  try {
+    const key = getBookingAttemptKey(accountId, eventId, payloadHash);
+    const raw = await AsyncStorage.getItem(key);
+    if (!raw) return null;
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+export async function updateBookingAttemptOrderId(
+  accountId: string,
+  eventId: string,
+  payloadHash: string,
+  orderId: string
+): Promise<void> {
+  try {
+    const existing = await getBookingAttempt(accountId, eventId, payloadHash);
+    if (existing) {
+      existing.orderId = orderId;
+      await saveBookingAttempt(existing);
+    }
+  } catch (error) {
+    console.warn('updateBookingAttemptOrderId warning:', error);
+  }
+}
+
+export async function clearBookingAttempt(
+  accountId: string,
+  eventId: string,
+  payloadHash: string
+): Promise<void> {
+  try {
+    const key = getBookingAttemptKey(accountId, eventId, payloadHash);
+    await AsyncStorage.removeItem(key);
+  } catch (error) {
+    console.warn('clearBookingAttempt warning:', error);
+  }
+}
+
+
