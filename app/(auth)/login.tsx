@@ -11,12 +11,13 @@ import {
   ScrollView,
   Alert,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Mail, Lock, Eye, EyeOff, LogIn } from 'lucide-react-native';
 import { useAuth } from '../../src/features/auth/useAuth';
 
 export default function LoginScreen() {
   const router = useRouter();
+  const { redirect } = useLocalSearchParams<{ redirect?: string }>();
   const { login } = useAuth();
 
   const [email, setEmail] = useState('');
@@ -42,7 +43,11 @@ export default function LoginScreen() {
     setLoading(true);
     try {
       await login({ email: trimmedEmail, password });
-      router.replace('/(tabs)');
+      if (redirect && redirect.startsWith('/')) {
+        router.replace(redirect as any);
+      } else {
+        router.replace('/(tabs)');
+      }
     } catch (error: unknown) {
       const msg = error instanceof Error ? error.message : 'Đăng nhập không thành công.';
       setErrorMessage(msg);

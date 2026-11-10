@@ -34,6 +34,7 @@ import {
   ChevronRight,
   MapPin,
   Globe,
+  Bell,
 } from 'lucide-react-native';
 import { useAuth } from '../../src/features/auth/useAuth';
 
@@ -172,6 +173,21 @@ export default function ProfileTabScreen() {
             <View style={styles.menuTextBox}>
               <Text style={styles.menuTitle}>Đánh giá sự kiện</Text>
               <Text style={styles.menuSub}>Chia sẻ trải nghiệm các sự kiện đã tham gia</Text>
+            </View>
+            <ChevronRight size={18} color="#64748B" />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.menuItem}
+            onPress={() => router.push('/notifications')}
+            activeOpacity={0.7}
+          >
+            <View style={[styles.menuIconBox, { backgroundColor: '#1E293B' }]}>
+              <Bell size={18} color="#60A5FA" />
+            </View>
+            <View style={styles.menuTextBox}>
+              <Text style={styles.menuTitle}>Thông báo hệ thống</Text>
+              <Text style={styles.menuSub}>Nhắc lịch sự kiện và vé điện tử</Text>
             </View>
             <ChevronRight size={18} color="#64748B" />
           </TouchableOpacity>

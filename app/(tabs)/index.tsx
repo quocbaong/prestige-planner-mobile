@@ -25,7 +25,6 @@ import {
   Image,
   ActivityIndicator,
   Dimensions,
-  Alert,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import {
@@ -256,10 +255,7 @@ export default function DiscoveryHomeScreen() {
   };
 
   const handleNotificationPress = () => {
-    Alert.alert(
-      'Thông báo',
-      'Hệ thống thông báo đẩy (Push Notification) sẽ khả dụng tại Chặng 6 theo kế hoạch.'
-    );
+    router.push('/notifications');
   };
 
   return (

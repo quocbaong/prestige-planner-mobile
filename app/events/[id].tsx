@@ -39,6 +39,7 @@ import {
   User,
   ShieldCheck,
   Sparkles,
+  MessageSquare,
 } from 'lucide-react-native';
 import { eventService } from '../../src/services/eventService';
 import { favoritesStorage } from '../../src/services/storage/favoritesStorage';
@@ -162,6 +163,14 @@ export default function EventDetailScreen() {
             accessibilityLabel={isFavorited ? 'Bỏ lưu sự kiện' : 'Lưu sự kiện'}
           >
             <Heart size={20} color={isFavorited ? '#EF4444' : '#FFFFFF'} fill={isFavorited ? '#EF4444' : 'transparent'} />
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.iconButton}
+            onPress={() => router.push({ pathname: '/chat/[eventId]', params: { eventId: id } })}
+            activeOpacity={0.8}
+            accessibilityLabel="Nhắn tin với Ban tổ chức"
+          >
+            <MessageSquare size={20} color="#818CF8" />
           </TouchableOpacity>
           <TouchableOpacity style={styles.iconButton} activeOpacity={0.8}>
             <Share2 size={20} color="#FFFFFF" />
