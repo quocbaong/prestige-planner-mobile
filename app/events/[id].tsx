@@ -41,6 +41,7 @@ import {
   Sparkles,
 } from 'lucide-react-native';
 import { eventService } from '../../src/services/eventService';
+import { favoritesStorage } from '../../src/services/storage/favoritesStorage';
 import { EventDetailDTO, EventScheduleItem } from '../../src/types/events';
 import {
   getTicketTierStatus,
@@ -88,7 +89,16 @@ export default function EventDetailScreen() {
 
   useEffect(() => {
     loadEventDetail();
-  }, [loadEventDetail]);
+    if (id) {
+      favoritesStorage.isFavorite(id).then(setIsFavorited);
+    }
+  }, [id, loadEventDetail]);
+
+  const handleToggleFavorite = async () => {
+    if (!event) return;
+    const newState = await favoritesStorage.toggleFavorite(event);
+    setIsFavorited(newState);
+  };
 
   const handleOpenMap = () => {
     if (!event) return;
@@ -147,8 +157,9 @@ export default function EventDetailScreen() {
         <View style={styles.rightActions}>
           <TouchableOpacity
             style={styles.iconButton}
-            onPress={() => setIsFavorited(!isFavorited)}
+            onPress={handleToggleFavorite}
             activeOpacity={0.8}
+            accessibilityLabel={isFavorited ? 'Bỏ lưu sự kiện' : 'Lưu sự kiện'}
           >
             <Heart size={20} color={isFavorited ? '#EF4444' : '#FFFFFF'} fill={isFavorited ? '#EF4444' : 'transparent'} />
           </TouchableOpacity>
