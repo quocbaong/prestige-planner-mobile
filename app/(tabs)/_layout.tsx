@@ -1,40 +1,75 @@
 /**
- * Tabs Layout Navigator (Milestone 1 Foundation)
- * Provides authenticated Attendee screen container guarded by AuthContext state.
- * Automatically redirects unauthenticated users or expired sessions back to /(auth)/login.
+ * Bottom Tabs Navigator (Milestone 2 Architecture)
+ * Configures 4 core Attendee tabs:
+ * 1. Khám phá (Discovery Feed)
+ * 2. Vé của tôi (My Tickets)
+ * 3. Yêu thích (Saved Events)
+ * 4. Tài khoản (Profile & Settings)
+ * Guarded by AuthContext state.
  */
 
 import React from 'react';
 import { StyleSheet, View, ActivityIndicator } from 'react-native';
-import { Stack, Redirect } from 'expo-router';
+import { Tabs, Redirect } from 'expo-router';
+import { Compass, Ticket, Heart, User } from 'lucide-react-native';
 import { useAuth } from '../../src/features/auth/useAuth';
 
 export default function TabsLayout() {
   const { isAuthenticated, isLoading } = useAuth();
 
-  // Wait for session bootstrap (token & cached profile)
+  // Wait for session bootstrap
   if (isLoading) {
     return (
       <View style={styles.centerContainer}>
-        <ActivityIndicator size="large" color="#4F46E5" />
+        <ActivityIndicator size="large" color="#6366F1" />
       </View>
     );
   }
 
-  // Auth Guard: If not authenticated (or session expired), bounce immediately to login
+  // Auth Guard: Redirect unauthenticated sessions back to login
   if (!isAuthenticated) {
     return <Redirect href="/(auth)/login" />;
   }
 
   return (
-    <Stack
+    <Tabs
       screenOptions={{
         headerShown: false,
-        contentStyle: { backgroundColor: '#0F172A' },
+        tabBarStyle: styles.tabBar,
+        tabBarActiveTintColor: '#6366F1',
+        tabBarInactiveTintColor: '#64748B',
+        tabBarLabelStyle: styles.tabBarLabel,
       }}
     >
-      <Stack.Screen name="index" />
-    </Stack>
+      <Tabs.Screen
+        name="index"
+        options={{
+          title: 'Khám phá',
+          tabBarIcon: ({ color, size }) => <Compass color={color} size={size ?? 22} />,
+        }}
+      />
+      <Tabs.Screen
+        name="tickets"
+        options={{
+          title: 'Vé của tôi',
+          tabBarIcon: ({ color, size }) => <Ticket color={color} size={size ?? 22} />,
+        }}
+      />
+      <Tabs.Screen
+        name="favorites"
+        options={{
+          title: 'Yêu thích',
+          tabBarIcon: ({ color, size }) => <Heart color={color} size={size ?? 22} />,
+        }}
+      />
+      <Tabs.Screen
+        name="profile"
+        options={{
+          title: 'Tài khoản',
+          tabBarIcon: ({ color, size }) => <User color={color} size={size ?? 22} />,
+        }}
+      />
+    </Tabs>
   );
 }
 
@@ -44,5 +79,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: '#0F172A',
+  },
+  tabBar: {
+    backgroundColor: '#1E293B',
+    borderTopColor: '#334155',
+    borderTopWidth: 1,
+    height: 64,
+    paddingBottom: 10,
+    paddingTop: 8,
+  },
+  tabBarLabel: {
+    fontSize: 12,
+    fontWeight: '600',
   },
 });
