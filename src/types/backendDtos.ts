@@ -1,0 +1,76 @@
+/**
+ * Authoritative Backend DTO Contracts (Release 1 As-Is & Target Release 2)
+ * Aligned with Spring Boot backend: OrderService, TicketService, PaymentService
+ */
+
+export interface TicketSelectionRequest {
+  ticketTypeId: string;
+  quantity: number;
+}
+
+export interface RegisterEventRequest {
+  tickets: TicketSelectionRequest[];
+  couponCode?: string;
+  notes?: string;
+}
+
+export interface OrderTicketItemResponse {
+  id: string;
+  ticketCode: string;
+  ticketTypeName: string;
+  ticketPrice: number;
+  status: 'ACTIVE' | 'USED' | 'CANCELLED' | 'REFUNDED' | 'PENDING';
+  qrCodeToken?: string;
+  qrImageUrl?: string;
+  checkedInAt?: string;
+}
+
+export interface RegistrationDetailResponse {
+  id: string;
+  orderNumber?: string;
+  eventId: string;
+  eventTitle: string;
+  eventStartDate: string;
+  eventEndDate: string;
+  eventVenue: string;
+  eventCategory: string;
+  eventBannerUrl?: string;
+  attendeeId: string;
+  attendeeName: string;
+  attendeeEmail: string;
+  status: 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'REFUNDED';
+  totalAmount: number;
+  discountAmount?: number;
+  finalAmount: number;
+  couponCode?: string;
+  notes?: string;
+  confirmedAt?: string;
+  cancelledAt?: string;
+  createdAt: string;
+  tickets: OrderTicketItemResponse[];
+  paymentUrl?: string;
+  eventSlug?: string;
+}
+
+export interface PaymentAuthorizationResponse {
+  paymentId?: string;
+  status: string;
+  paymentUrl?: string;
+  message?: string;
+  qrCode?: string;         // Chuỗi dữ liệu VietQR từ PayOS
+  accountNumber?: string;  // Số tài khoản ngân hàng thụ hưởng
+  accountName?: string;    // Tên chủ tài khoản thụ hưởng
+  bin?: string;            // Mã định danh ngân hàng (BIN)
+  amount?: number;         // Số tiền cần thanh toán
+  description?: string;    // Nội dung chuyển khoản
+  orderCode?: number;      // Mã đơn hàng PayOS
+  expiredAt?: number;      // Unix timestamp tính bằng giây (PayOS TTL)
+}
+
+export interface DynamicQrResponse {
+  ticketId: string;
+  qrToken: string;
+  ttlSeconds: number;       // Thời hạn hiệu lực của mã tính bằng giây
+  expiresAt: string;        // Thời điểm hết hạn ISO 8601
+}
+
