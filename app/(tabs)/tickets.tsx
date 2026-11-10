@@ -1,39 +1,718 @@
 /**
- * My Tickets Tab (Milestone 2 Placeholder / Milestone 4 Anchor)
- * Provides access to upcoming and historical ticket stubs.
+ * My Tickets Wallet Screen (Milestone 4)
+ * Authoritative Attendee Ticket Wallet with:
+ * - 2-Tab Navigation: "Sắp tới" (Upcoming) vs "Lịch sử" (History)
+ * - Auto-refresh on Tab Focus & AppState Resume with race-condition prevention
+ * - Safe Offline Pass mode with mandatory yellow banner (Workstream B §5.5)
+ * - Multi-ticket Carousel support for multi-attendee orders with horizontal paging & indicators
+ * - Artistic Ticket Stub rendering (perforated notches, badges, timezone date)
+ * - Navigation to Check-in QR (/tickets/[id]/qr) with verified security gates
+ * - "Tiếp tục thanh toán" & "Hủy đơn" for PENDING_PAYMENT orders
+ * - Clear error state with Retry button (never disguises server/permission errors as empty wallet)
  */
 
-import React from 'react';
-import { StyleSheet, View, Text, SafeAreaView, StatusBar } from 'react-native';
-import { Ticket, Clock } from 'lucide-react-native';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import {
+  StyleSheet,
+  View,
+  Text,
+  TouchableOpacity,
+  SafeAreaView,
+  StatusBar,
+  FlatList,
+  RefreshControl,
+  ActivityIndicator,
+  Alert,
+  AppState,
+  Dimensions,
+} from 'react-native';
+import { useRouter, useFocusEffect } from 'expo-router';
+import {
+  Ticket as TicketIcon,
+  QrCode,
+  Calendar,
+  MapPin,
+  Clock,
+  AlertTriangle,
+  CreditCard,
+  XCircle,
+  Sparkles,
+  Layers,
+  RefreshCw,
+} from 'lucide-react-native';
+import { ticketService, MyTicketsResult } from '../../src/services/ticketService';
+import { bookingService } from '../../src/services/bookingService';
+import { UIOrder, TicketStub, UITicketStatus } from '../../src/types/domain';
+import { formatDateWithTimezone, formatPrice } from '../../src/utils/eventHelpers';
+import { useAuth } from '../../src/features/auth/useAuth';
 
-export default function TicketsTabScreen() {
-  return (
-    <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle="light-content" backgroundColor="#0F172A" />
-      <View style={styles.container}>
-        <View style={styles.header}>
-          <Text style={styles.title}>Vé của tôi</Text>
-          <Text style={styles.subtitle}>Quản lý ví vé cá nhân & check-in sự kiện</Text>
-        </View>
+type TabType = 'UPCOMING' | 'HISTORY';
 
-        <View style={styles.emptyContainer}>
-          <View style={styles.iconCircle}>
-            <Ticket size={40} color="#6366F1" />
+interface OrderGroup {
+  orderId: string;
+  orderNumber?: string;
+  eventTitle: string;
+  eventDate: string;
+  eventVenue: string;
+  stubs: TicketStub[];
+}
+
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
+const CAROUSEL_CARD_WIDTH = Math.min(340, SCREEN_WIDTH - 48);
+
+export default function MyTicketsTabScreen() {
+  const router = useRouter();
+  const { user } = useAuth();
+  const accountId = user?.id;
+
+  const [activeTab, setActiveTab] = useState<TabType>('UPCOMING');
+  const [loading, setLoading] = useState<boolean>(true);
+  const [refreshing, setRefreshing] = useState<boolean>(false);
+  const [orders, setOrders] = useState<UIOrder[]>([]);
+  const [ticketStubs, setTicketStubs] = useState<TicketStub[]>([]);
+  const [isOffline, setIsOffline] = useState<boolean>(false);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | undefined>(undefined);
+  const [cancellingOrderId, setCancellingOrderId] = useState<string | null>(null);
+  const [fetchError, setFetchError] = useState<string | null>(null);
+
+  // Race condition protection
+  const requestIdRef = useRef<number>(0);
+  const isMountedRef = useRef<boolean>(true);
+
+  // Fetch Tickets with sequence validation and error differentiation
+  const fetchTickets = useCallback(
+    async (options: { isManual?: boolean; isFocus?: boolean } = {}) => {
+      const currentReqId = ++requestIdRef.current;
+
+      if (options.isManual) {
+        setRefreshing(true);
+      } else if (!options.isFocus) {
+        setLoading(true);
+      }
+      setFetchError(null);
+
+      try {
+        const result: MyTicketsResult = await ticketService.getMyTickets({ accountId });
+
+        // Discard response if request is stale
+        if (currentReqId !== requestIdRef.current || !isMountedRef.current) return;
+
+        if (result.error && !result.isOffline) {
+          // Server / permission error
+          setFetchError(result.error);
+        } else if (result.error && result.isOffline && result.ticketStubs.length === 0) {
+          // Network drop with no offline cache
+          setFetchError(result.error);
+        } else {
+          setOrders(result.orders);
+          setTicketStubs(result.ticketStubs);
+          setIsOffline(result.isOffline);
+          if (result.lastSyncedAt) {
+            setLastSyncedAt(result.lastSyncedAt);
+          }
+        }
+      } catch (err: unknown) {
+        if (currentReqId !== requestIdRef.current || !isMountedRef.current) return;
+        setFetchError(err instanceof Error ? err.message : 'Lỗi tải danh sách vé.');
+      } finally {
+        if (currentReqId === requestIdRef.current && isMountedRef.current) {
+          setLoading(false);
+          setRefreshing(false);
+        }
+      }
+    },
+    [accountId]
+  );
+
+  // Auto-refresh when tab is focused (Defect 5 Fix)
+  useFocusEffect(
+    useCallback(() => {
+      isMountedRef.current = true;
+      fetchTickets({ isFocus: true });
+      return () => {
+        isMountedRef.current = false;
+      };
+    }, [fetchTickets])
+  );
+
+  // Auto-refresh when app resumes from background
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active' && isMountedRef.current) {
+        fetchTickets({ isFocus: true });
+      }
+    });
+    return () => sub.remove();
+  }, [fetchTickets]);
+
+  // Cancel pending order
+  const handleCancelOrder = (order: UIOrder) => {
+    Alert.alert(
+      'Hủy đơn hàng',
+      `Bạn có chắc chắn muốn hủy đơn hàng #${order.orderNumber || order.id.slice(0, 8)} không?`,
+      [
+        { text: 'Không', style: 'cancel' },
+        {
+          text: 'Xác nhận hủy',
+          style: 'destructive',
+          onPress: async () => {
+            setCancellingOrderId(order.id);
+            try {
+              await bookingService.cancelRegistration(order.eventId, order.id);
+              await fetchTickets({ isManual: true });
+            } catch (err: unknown) {
+              const msg = err instanceof Error ? err.message : 'Không thể hủy đơn hàng.';
+              Alert.alert('Lỗi', msg);
+            } finally {
+              setCancellingOrderId(null);
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  // Continue payment for PENDING_PAYMENT order
+  const handleContinuePayment = (order: UIOrder) => {
+    router.push({
+      pathname: '/booking/checkout',
+      params: { orderId: order.id, eventId: order.eventId },
+    });
+  };
+
+  // Open QR check-in screen
+  const handleOpenCheckinQr = (stub: TicketStub) => {
+    router.push({
+      pathname: '/tickets/[id]/qr',
+      params: {
+        id: stub.ticketId,
+        ticketCode: stub.ticketCode,
+        ticketTypeName: stub.ticketTypeName,
+        eventTitle: stub.eventTitle,
+        eventDate: stub.eventDate,
+        eventVenue: stub.eventVenue,
+        attendeeName: stub.attendeeName,
+        qrToken: stub.qrToken,
+        status: stub.status,
+        isDynamic: stub.isDynamic ? 'true' : 'false',
+        isOffline: isOffline ? 'true' : 'false',
+        lastSyncedAt,
+      },
+    });
+  };
+
+  // Open ticket detail screen
+  const handleOpenTicketDetail = (stub: TicketStub) => {
+    router.push({
+      pathname: '/tickets/[id]',
+      params: {
+        id: stub.ticketId,
+        ticketCode: stub.ticketCode,
+        ticketTypeName: stub.ticketTypeName,
+        eventTitle: stub.eventTitle,
+        eventDate: stub.eventDate,
+        eventVenue: stub.eventVenue,
+        attendeeName: stub.attendeeName,
+        qrToken: stub.qrToken,
+        status: stub.status,
+        isDynamic: stub.isDynamic ? 'true' : 'false',
+        isOffline: isOffline ? 'true' : 'false',
+        lastSyncedAt,
+      },
+    });
+  };
+
+  // Partition and group ticket stubs (Supports multi-ticket order carousel)
+  const { upcomingItems, historyItems } = useMemo(() => {
+    const nowMs = Date.now();
+    const graceCutoffMs = nowMs - 24 * 3600 * 1000;
+
+    // Active pending/issuing orders
+    const activeOrders = orders.filter(
+      (o) =>
+        o.status === 'PENDING_PAYMENT' ||
+        o.status === 'ISSUING_TICKETS' ||
+        o.status === 'AWAITING_RECONCILIATION'
+    );
+
+    // Group stubs by orderId
+    const orderGroupsMap = new Map<string, TicketStub[]>();
+    ticketStubs.forEach((stub) => {
+      const existing = orderGroupsMap.get(stub.orderId) || [];
+      existing.push(stub);
+      orderGroupsMap.set(stub.orderId, existing);
+    });
+
+    const upcomingGroups: OrderGroup[] = [];
+    const historyGroups: OrderGroup[] = [];
+
+    orderGroupsMap.forEach((stubs, orderId) => {
+      const firstStub = stubs[0];
+      const eventTimeMs = new Date(firstStub.eventDate).getTime();
+      const isPast = !isNaN(eventTimeMs) && eventTimeMs < graceCutoffMs;
+      const allTerminal = stubs.every(
+        (s) => s.status === 'USED' || s.status === 'CANCELLED' || s.status === 'REFUNDED'
+      );
+
+      const group: OrderGroup = {
+        orderId,
+        eventTitle: firstStub.eventTitle,
+        eventDate: firstStub.eventDate,
+        eventVenue: firstStub.eventVenue,
+        stubs,
+      };
+
+      if (allTerminal || isPast) {
+        historyGroups.push(group);
+      } else {
+        upcomingGroups.push(group);
+      }
+    });
+
+    return {
+      upcomingItems: {
+        pendingOrders: activeOrders,
+        groups: upcomingGroups.sort(
+          (a, b) => new Date(a.eventDate).getTime() - new Date(b.eventDate).getTime()
+        ),
+      },
+      historyItems: {
+        groups: historyGroups.sort(
+          (a, b) => new Date(b.eventDate).getTime() - new Date(a.eventDate).getTime()
+        ),
+      },
+    };
+  }, [orders, ticketStubs]);
+
+  const upcomingCount =
+    upcomingItems.pendingOrders.length +
+    upcomingItems.groups.reduce((acc, g) => acc + g.stubs.length, 0);
+  const historyCount = historyItems.groups.reduce((acc, g) => acc + g.stubs.length, 0);
+
+  // Render Status Badge
+  const renderStatusBadge = (status: UITicketStatus) => {
+    switch (status) {
+      case 'ACTIVE':
+        return (
+          <View style={[styles.badgeBase, styles.badgeActive]}>
+            <Text style={[styles.badgeText, styles.badgeTextActive]}>
+              SẴN SÀNG CHECK-IN
+            </Text>
           </View>
-          <Text style={styles.emptyTitle}>Chưa có vé nào</Text>
-          <Text style={styles.emptyDescription}>
-            Các vé bạn đã đăng ký hoặc thanh toán sẽ xuất hiện tại đây cùng mã QR check-in tiện lợi.
+        );
+      case 'USED':
+        return (
+          <View style={[styles.badgeBase, styles.badgeUsed]}>
+            <Text style={[styles.badgeText, styles.badgeTextUsed]}>
+              ĐÃ CHECK-IN
+            </Text>
+          </View>
+        );
+      case 'CANCELLED':
+        return (
+          <View style={[styles.badgeBase, styles.badgeCancelled]}>
+            <Text style={[styles.badgeText, styles.badgeTextCancelled]}>
+              ĐÃ HỦY
+            </Text>
+          </View>
+        );
+      case 'REFUNDED':
+        return (
+          <View style={[styles.badgeBase, styles.badgeRefunded]}>
+            <Text style={[styles.badgeText, styles.badgeTextRefunded]}>
+              ĐÃ HOÀN TIỀN
+            </Text>
+          </View>
+        );
+      case 'PENDING':
+      default:
+        return (
+          <View style={[styles.badgeBase, styles.badgePending]}>
+            <Text style={[styles.badgeText, styles.badgeTextPending]}>
+              CHỜ XÁC NHẬN
+            </Text>
+          </View>
+        );
+    }
+  };
+
+  // Render Single Ticket Stub Card
+  const renderTicketStubCard = (stub: TicketStub, isCarousel = false) => {
+    const isUsed = stub.status === 'USED';
+
+    return (
+      <TouchableOpacity
+        key={stub.ticketId}
+        style={[
+          styles.stubCard,
+          isCarousel && { width: CAROUSEL_CARD_WIDTH, marginHorizontal: 4 },
+          isUsed && styles.stubCardUsed,
+        ]}
+        onPress={() => handleOpenTicketDetail(stub)}
+        activeOpacity={0.9}
+      >
+        {/* Top Part */}
+        <View style={styles.stubTopPart}>
+          <View style={styles.stubHeaderRow}>
+            {renderStatusBadge(stub.status)}
+            <View style={styles.tierPill}>
+              <TicketIcon size={12} color="#6366F1" />
+              <Text style={styles.tierPillText}>{stub.ticketTypeName}</Text>
+            </View>
+          </View>
+
+          <Text style={styles.stubEventTitle} numberOfLines={2}>
+            {stub.eventTitle}
           </Text>
 
-          <View style={styles.milestoneBadge}>
-            <Clock size={16} color="#A5B4FC" />
-            <Text style={styles.milestoneText}>
-              Ví vé & Safe Offline Pass sẽ hoàn thiện ở Chặng 4
+          <View style={styles.stubMetaRow}>
+            <Calendar size={14} color="#818CF8" />
+            <Text style={styles.stubMetaText}>
+              {formatDateWithTimezone(stub.eventDate)}
+            </Text>
+          </View>
+
+          <View style={styles.stubMetaRow}>
+            <MapPin size={14} color="#818CF8" />
+            <Text style={styles.stubMetaText} numberOfLines={1}>
+              {stub.eventVenue}
             </Text>
           </View>
         </View>
+
+        {/* Perforation Line */}
+        <View style={styles.perforationRow}>
+          <View style={styles.perforationNotchLeft} />
+          <View style={styles.perforationDashedLine} />
+          <View style={styles.perforationNotchRight} />
+        </View>
+
+        {/* Bottom Part */}
+        <View style={styles.stubBottomPart}>
+          <View style={styles.stubInfoRow}>
+            <View>
+              <Text style={styles.stubFieldLabel}>Khách mời</Text>
+              <Text style={styles.stubFieldValue}>{stub.attendeeName}</Text>
+            </View>
+            <View style={{ alignItems: 'flex-end' }}>
+              <Text style={styles.stubFieldLabel}>Mã vé</Text>
+              <Text style={styles.stubCodeValue}>{stub.ticketCode}</Text>
+            </View>
+          </View>
+
+          {/* Action Row */}
+          <View style={styles.stubActionRow}>
+            <TouchableOpacity
+              style={[styles.qrButton, isUsed && styles.qrButtonUsed]}
+              onPress={() => handleOpenCheckinQr(stub)}
+            >
+              <QrCode size={18} color="#FFFFFF" />
+              <Text style={styles.qrButtonText}>
+                {isUsed ? 'Xem mã đã quét' : 'Mở mã QR Check-in'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </TouchableOpacity>
+    );
+  };
+
+  // Render Order Group: Single Stub vs Multi-ticket Carousel (Missing Item 2 Fix)
+  const renderOrderGroup = (group: OrderGroup) => {
+    // If order has only 1 ticket: render standard single stub
+    if (group.stubs.length === 1) {
+      return renderTicketStubCard(group.stubs[0]);
+    }
+
+    // If order has multiple tickets: render Carousel container with paging indicators
+    return (
+      <View key={group.orderId} style={styles.carouselContainer}>
+        <View style={styles.carouselHeader}>
+          <View style={styles.carouselTitleRow}>
+            <Layers size={16} color="#818CF8" />
+            <Text style={styles.carouselOrderText}>
+              Đơn hàng {group.stubs.length} vé • {group.eventTitle}
+            </Text>
+          </View>
+          <View style={styles.carouselCountBadge}>
+            <Text style={styles.carouselCountText}>{group.stubs.length} vé</Text>
+          </View>
+        </View>
+
+        <FlatList
+          data={group.stubs}
+          keyExtractor={(item) => item.ticketId}
+          horizontal
+          pagingEnabled
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ paddingHorizontal: 4 }}
+          renderItem={({ item, index }) => (
+            <View style={{ alignItems: 'center' }}>
+              {renderTicketStubCard(item, true)}
+              <Text style={styles.carouselPageIndicator}>
+                Vé {index + 1} / {group.stubs.length}
+              </Text>
+            </View>
+          )}
+        />
       </View>
+    );
+  };
+
+  // Render Pending Order Card (PENDING_PAYMENT / ISSUING_TICKETS)
+  const renderPendingOrder = (order: UIOrder) => {
+    const isCancelling = cancellingOrderId === order.id;
+    const isIssuing = order.status === 'ISSUING_TICKETS';
+
+    return (
+      <View key={order.id} style={styles.pendingOrderCard}>
+        <View style={styles.pendingHeaderRow}>
+          <View style={[styles.badgeBase, isIssuing ? styles.badgeIssuing : styles.badgePending]}>
+            <Text style={[styles.badgeText, isIssuing ? styles.badgeTextIssuing : styles.badgeTextPending]}>
+              {isIssuing ? 'ĐANG KHỞI TẠO VÉ' : 'CHỜ THANH TOÁN'}
+            </Text>
+          </View>
+          <Text style={styles.pendingPrice}>{formatPrice(order.finalAmount)}</Text>
+        </View>
+
+        <Text style={styles.pendingTitle} numberOfLines={2}>
+          {order.eventTitle}
+        </Text>
+
+        <View style={styles.stubMetaRow}>
+          <Calendar size={14} color="#F59E0B" />
+          <Text style={styles.stubMetaText}>{formatDateWithTimezone(order.eventDate)}</Text>
+        </View>
+
+        <Text style={styles.pendingNote}>
+          {isIssuing
+            ? 'Hệ thống đã nhận thanh toán và đang xuất vé điện tử (§17.1). Vui lòng đợi trong giây lát...'
+            : 'Đơn hàng đang chờ thanh toán qua cổng VietQR PayOS. Vui lòng hoàn tất để giữ chỗ.'}
+        </Text>
+
+        <View style={styles.pendingBtnRow}>
+          {!isIssuing && (
+            <TouchableOpacity
+              style={styles.cancelOrderBtn}
+              onPress={() => handleCancelOrder(order)}
+              disabled={isCancelling}
+            >
+              {isCancelling ? (
+                <ActivityIndicator size="small" color="#EF4444" />
+              ) : (
+                <>
+                  <XCircle size={16} color="#EF4444" />
+                  <Text style={styles.cancelOrderBtnText}>Hủy đơn</Text>
+                </>
+              )}
+            </TouchableOpacity>
+          )}
+
+          <TouchableOpacity
+            style={styles.continuePayBtn}
+            onPress={() => handleContinuePayment(order)}
+          >
+            <CreditCard size={16} color="#FFFFFF" />
+            <Text style={styles.continuePayBtnText}>
+              {isIssuing ? 'Kiểm tra trạng thái' : 'Tiếp tục thanh toán'}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
+  };
+
+  return (
+    <SafeAreaView style={styles.safeArea}>
+      <StatusBar barStyle="light-content" backgroundColor="#0F172A" />
+
+      {/* Screen Header */}
+      <View style={styles.header}>
+        <Text style={styles.headerTitle}>Ví vé của tôi</Text>
+        <Text style={styles.headerSubtitle}>
+          Quản lý vé điện tử & check-in sự kiện thuận tiện
+        </Text>
+
+        {/* Tab Switcher */}
+        <View style={styles.tabBarContainer}>
+          <TouchableOpacity
+            style={[styles.tabButton, activeTab === 'UPCOMING' && styles.tabButtonActive]}
+            onPress={() => setActiveTab('UPCOMING')}
+          >
+            <Text
+              style={[
+                styles.tabButtonText,
+                activeTab === 'UPCOMING' && styles.tabButtonTextActive,
+              ]}
+            >
+              Sắp tới
+            </Text>
+            {upcomingCount > 0 && (
+              <View
+                style={[
+                  styles.tabCounter,
+                  activeTab === 'UPCOMING' && styles.tabCounterActive,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.tabCounterText,
+                    activeTab === 'UPCOMING' && styles.tabCounterTextActive,
+                  ]}
+                >
+                  {upcomingCount}
+                </Text>
+              </View>
+            )}
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.tabButton, activeTab === 'HISTORY' && styles.tabButtonActive]}
+            onPress={() => setActiveTab('HISTORY')}
+          >
+            <Text
+              style={[
+                styles.tabButtonText,
+                activeTab === 'HISTORY' && styles.tabButtonTextActive,
+              ]}
+            >
+              Lịch sử
+            </Text>
+            {historyCount > 0 && (
+              <View
+                style={[
+                  styles.tabCounter,
+                  activeTab === 'HISTORY' && styles.tabCounterActive,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.tabCounterText,
+                    activeTab === 'HISTORY' && styles.tabCounterTextActive,
+                  ]}
+                >
+                  {historyCount}
+                </Text>
+              </View>
+            )}
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      {/* Main Content */}
+      {loading ? (
+        <View style={styles.centerLoading}>
+          <ActivityIndicator size="large" color="#6366F1" />
+          <Text style={styles.loadingText}>Đang tải ví vé...</Text>
+        </View>
+      ) : (
+        <FlatList
+          data={[1]}
+          keyExtractor={() => 'tickets-list'}
+          contentContainerStyle={styles.listContent}
+          showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={() => fetchTickets({ isManual: true })}
+              tintColor="#6366F1"
+              colors={['#6366F1']}
+            />
+          }
+          renderItem={() => (
+            <View style={{ gap: 16 }}>
+              {/* Error State Card (Defect 6 Fix: Never disguised as empty wallet) */}
+              {fetchError && (
+                <View style={styles.errorBannerCard}>
+                  <AlertTriangle size={24} color="#EF4444" />
+                  <View style={{ flex: 1, gap: 4 }}>
+                    <Text style={styles.errorBannerTitle}>Không thể tải danh sách vé</Text>
+                    <Text style={styles.errorBannerMsg}>{fetchError}</Text>
+                  </View>
+                  <TouchableOpacity
+                    style={styles.errorRetryBtn}
+                    onPress={() => fetchTickets({ isManual: true })}
+                  >
+                    <RefreshCw size={14} color="#FFFFFF" />
+                    <Text style={styles.errorRetryText}>Thử lại</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+
+              {/* Safe Offline Pass Banner (Workstream B §5.5) */}
+              {isOffline && (
+                <View style={styles.offlineBanner}>
+                  <AlertTriangle size={20} color="#B45309" />
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={styles.offlineBannerTitle}>
+                      Thông tin vé đã lưu — Chưa xác minh trạng thái trực tuyến
+                    </Text>
+                    <Text style={styles.offlineBannerSubtitle}>
+                      Đang ở chế độ xem ngoại tuyến. Vui lòng kết nối mạng để cập nhật trạng thái mới nhất.
+                    </Text>
+                    {lastSyncedAt && (
+                      <Text style={styles.offlineSyncText}>
+                        Đồng bộ lần cuối: {formatDateWithTimezone(lastSyncedAt)}
+                      </Text>
+                    )}
+                  </View>
+                </View>
+              )}
+
+              {/* Tab 1: UPCOMING (Sắp tới) */}
+              {activeTab === 'UPCOMING' && !fetchError && (
+                <>
+                  {/* Pending Orders requiring payment */}
+                  {upcomingItems.pendingOrders.map(renderPendingOrder)}
+
+                  {/* Upcoming Ticket Groups (Single or Multi-ticket Carousel) */}
+                  {upcomingItems.groups.map(renderOrderGroup)}
+
+                  {/* Empty state for upcoming (Only shown when request succeeded with 0 items) */}
+                  {upcomingCount === 0 && (
+                    <View style={styles.emptyContainer}>
+                      <View style={styles.emptyIconCircle}>
+                        <TicketIcon size={36} color="#6366F1" />
+                      </View>
+                      <Text style={styles.emptyTitle}>Chưa có vé sắp diễn ra</Text>
+                      <Text style={styles.emptySubtitle}>
+                        Bạn chưa đăng ký sự kiện nào sắp tới. Hãy khám phá và mua vé ngay!
+                      </Text>
+                      <TouchableOpacity
+                        style={styles.exploreBtn}
+                        onPress={() => router.push('/(tabs)')}
+                      >
+                        <Sparkles size={16} color="#FFFFFF" />
+                        <Text style={styles.exploreBtnText}>Khám phá sự kiện</Text>
+                      </TouchableOpacity>
+                    </View>
+                  )}
+                </>
+              )}
+
+              {/* Tab 2: HISTORY (Lịch sử) */}
+              {activeTab === 'HISTORY' && !fetchError && (
+                <>
+                  {historyItems.groups.map(renderOrderGroup)}
+
+                  {/* Empty state for history */}
+                  {historyCount === 0 && (
+                    <View style={styles.emptyContainer}>
+                      <View style={styles.emptyIconCircle}>
+                        <Clock size={36} color="#94A3B8" />
+                      </View>
+                      <Text style={styles.emptyTitle}>Chưa có lịch sử vé</Text>
+                      <Text style={styles.emptySubtitle}>
+                        Các vé đã tham dự, check-in hoặc đã hủy sẽ được lưu trữ tại đây.
+                      </Text>
+                    </View>
+                  )}
+                </>
+              )}
+            </View>
+          )}
+        />
+      )}
     </SafeAreaView>
   );
 }
@@ -43,65 +722,462 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#0F172A',
   },
-  container: {
-    flex: 1,
-    padding: 20,
-  },
   header: {
-    marginBottom: 24,
-    marginTop: 8,
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 8,
+    backgroundColor: '#0F172A',
   },
-  title: {
+  headerTitle: {
     fontSize: 26,
     fontWeight: '800',
     color: '#F8FAFC',
   },
-  subtitle: {
-    fontSize: 14,
+  headerSubtitle: {
+    fontSize: 13,
     color: '#94A3B8',
     marginTop: 4,
   },
-  emptyContainer: {
+  tabBarContainer: {
+    flexDirection: 'row',
+    backgroundColor: '#1E293B',
+    borderRadius: 14,
+    padding: 4,
+    marginTop: 16,
+  },
+  tabButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 10,
+    borderRadius: 10,
+    gap: 8,
+  },
+  tabButtonActive: {
+    backgroundColor: '#6366F1',
+  },
+  tabButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#94A3B8',
+  },
+  tabButtonTextActive: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+  },
+  tabCounter: {
+    backgroundColor: '#334155',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 10,
+  },
+  tabCounterActive: {
+    backgroundColor: 'rgba(255, 255, 255, 0.25)',
+  },
+  tabCounterText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#94A3B8',
+  },
+  tabCounterTextActive: {
+    color: '#FFFFFF',
+  },
+  listContent: {
+    padding: 16,
+    paddingBottom: 40,
+  },
+  centerLoading: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 24,
-    gap: 16,
+    gap: 12,
   },
-  iconCircle: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
+  loadingText: {
+    fontSize: 14,
+    color: '#94A3B8',
+  },
+  errorBannerCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
     backgroundColor: '#1E293B',
     borderWidth: 1,
+    borderColor: '#EF4444',
+    borderRadius: 14,
+    padding: 14,
+    gap: 12,
+  },
+  errorBannerTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#EF4444',
+  },
+  errorBannerMsg: {
+    fontSize: 12,
+    color: '#CBD5E1',
+    lineHeight: 16,
+  },
+  errorRetryBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#EF4444',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 8,
+    gap: 6,
+  },
+  errorRetryText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  offlineBanner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    backgroundColor: '#FEF3C7',
+    borderColor: '#F59E0B',
+    borderWidth: 1,
+    borderRadius: 14,
+    padding: 14,
+    gap: 12,
+  },
+  offlineBannerTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#92400E',
+    lineHeight: 18,
+  },
+  offlineBannerSubtitle: {
+    fontSize: 12,
+    color: '#B45309',
+    lineHeight: 16,
+    marginTop: 2,
+  },
+  offlineSyncText: {
+    fontSize: 11,
+    color: '#78350F',
+    marginTop: 4,
+    fontStyle: 'italic',
+  },
+  carouselContainer: {
+    backgroundColor: '#1E293B',
+    borderRadius: 20,
+    paddingVertical: 14,
+    paddingHorizontal: 8,
+    gap: 8,
+  },
+  carouselHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 12,
+    marginBottom: 6,
+  },
+  carouselTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flex: 1,
+  },
+  carouselOrderText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#C7D2FE',
+    flex: 1,
+  },
+  carouselCountBadge: {
+    backgroundColor: '#312E81',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+  },
+  carouselCountText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#A5B4FC',
+  },
+  carouselPageIndicator: {
+    fontSize: 11,
+    color: '#94A3B8',
+    fontWeight: '600',
+    marginTop: 6,
+  },
+  stubCard: {
+    backgroundColor: '#0F172A',
+    borderRadius: 18,
+    overflow: 'hidden',
+    borderWidth: 1,
     borderColor: '#334155',
+  },
+  stubCardUsed: {
+    opacity: 0.65,
+  },
+  stubTopPart: {
+    padding: 16,
+    gap: 8,
+  },
+  stubHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 4,
+  },
+  badgeBase: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+  },
+  badgeActive: {
+    backgroundColor: 'rgba(16, 185, 129, 0.15)',
+  },
+  badgeTextActive: {
+    color: '#10B981',
+  },
+  badgeUsed: {
+    backgroundColor: 'rgba(148, 163, 184, 0.15)',
+  },
+  badgeTextUsed: {
+    color: '#94A3B8',
+  },
+  badgePending: {
+    backgroundColor: 'rgba(245, 158, 11, 0.15)',
+  },
+  badgeTextPending: {
+    color: '#F59E0B',
+  },
+  badgeIssuing: {
+    backgroundColor: 'rgba(99, 102, 241, 0.15)',
+  },
+  badgeTextIssuing: {
+    color: '#818CF8',
+  },
+  badgeCancelled: {
+    backgroundColor: 'rgba(239, 68, 68, 0.15)',
+  },
+  badgeTextCancelled: {
+    color: '#EF4444',
+  },
+  badgeRefunded: {
+    backgroundColor: 'rgba(168, 85, 247, 0.15)',
+  },
+  badgeTextRefunded: {
+    color: '#C084FC',
+  },
+  badgeText: {
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.5,
+  },
+  tierPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#312E81',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+    gap: 4,
+  },
+  tierPillText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#C7D2FE',
+  },
+  stubEventTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#F8FAFC',
+    lineHeight: 22,
+  },
+  stubMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  stubMetaText: {
+    fontSize: 12,
+    color: '#CBD5E1',
+    flex: 1,
+  },
+  perforationRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: 18,
+    overflow: 'hidden',
+  },
+  perforationNotchLeft: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: '#1E293B',
+    marginLeft: -9,
+  },
+  perforationNotchRight: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: '#1E293B',
+    marginRight: -9,
+  },
+  perforationDashedLine: {
+    flex: 1,
+    height: 1,
+    borderWidth: 1,
+    borderColor: '#334155',
+    borderStyle: 'dashed',
+  },
+  stubBottomPart: {
+    padding: 16,
+    paddingTop: 8,
+    gap: 12,
+  },
+  stubInfoRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+  },
+  stubFieldLabel: {
+    fontSize: 10,
+    color: '#94A3B8',
+    fontWeight: '500',
+  },
+  stubFieldValue: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#F8FAFC',
+    marginTop: 2,
+  },
+  stubCodeValue: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#818CF8',
+    fontFamily: 'monospace',
+    marginTop: 2,
+  },
+  stubActionRow: {
+    marginTop: 2,
+  },
+  qrButton: {
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: '#6366F1',
+    borderRadius: 12,
+    paddingVertical: 10,
+    gap: 8,
+  },
+  qrButtonUsed: {
+    backgroundColor: '#475569',
+  },
+  qrButtonText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  pendingOrderCard: {
+    backgroundColor: '#1E293B',
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: '#F59E0B',
+    padding: 16,
+    gap: 8,
+  },
+  pendingHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  pendingPrice: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#F59E0B',
+  },
+  pendingTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#F8FAFC',
+    lineHeight: 22,
+  },
+  pendingNote: {
+    fontSize: 12,
+    color: '#CBD5E1',
+    lineHeight: 18,
+    marginTop: 2,
+  },
+  pendingBtnRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: 10,
+    marginTop: 8,
+  },
+  cancelOrderBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    backgroundColor: 'rgba(239, 68, 68, 0.1)',
+    gap: 6,
+  },
+  cancelOrderBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#EF4444',
+  },
+  continuePayBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F59E0B',
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    gap: 6,
+  },
+  continuePayBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  emptyContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 48,
+    paddingHorizontal: 24,
+    gap: 12,
+  },
+  emptyIconCircle: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: '#1E293B',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
   },
   emptyTitle: {
-    fontSize: 20,
+    fontSize: 18,
     fontWeight: '700',
     color: '#F8FAFC',
   },
-  emptyDescription: {
-    fontSize: 14,
+  emptySubtitle: {
+    fontSize: 13,
     color: '#94A3B8',
     textAlign: 'center',
-    lineHeight: 22,
+    lineHeight: 20,
   },
-  milestoneBadge: {
+  exploreBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#1E1B4B',
-    paddingVertical: 8,
-    paddingHorizontal: 14,
-    borderRadius: 20,
+    backgroundColor: '#6366F1',
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    borderRadius: 14,
     gap: 8,
     marginTop: 8,
   },
-  milestoneText: {
-    color: '#A5B4FC',
-    fontSize: 13,
-    fontWeight: '500',
+  exploreBtnText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#FFFFFF',
   },
 });
