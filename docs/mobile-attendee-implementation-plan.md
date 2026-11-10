@@ -528,21 +528,21 @@ Xây dựng ví vé điện tử dạng cuống vé nghệ thuật (Ticket Stub)
 Hoàn thiện các tính năng tương tác người dùng: Lưu sự kiện yêu thích, đánh giá trải nghiệm sau sự kiện, chỉnh sửa hồ sơ và đổi mật khẩu.
 
 #### 2. Công việc thực hiện
-- [ ] Màn hình Sự kiện yêu thích (`app/(tabs)/favorites.tsx`): Danh sách sự kiện đã lưu, tìm kiếm nhanh, nút đặt vé ngay.
-- [ ] Màn hình Đánh giá Sự kiện (`app/reviews/[eventId].tsx`):
+- [x] Màn hình Sự kiện yêu thích (`app/(tabs)/favorites.tsx`): Danh sách sự kiện đã lưu, tìm kiếm nhanh, nút đặt vé ngay.
+- [x] Màn hình Đánh giá Sự kiện (`app/reviews/[eventId].tsx`):
   - Lấy danh sách sự kiện đủ điều kiện đánh giá từ `GET /api/v1/attendee/reviews/reviewable`.
   - Bộ chấm sao trải nghiệm (1 đến 5 sao).
   - Ô nhập: *Điểm thích nhất* & *Góp ý cải thiện*.
   - Gửi đánh giá lên server qua `POST /api/v1/attendee/reviews`.
-- [ ] Phân hệ Quản lý Tài khoản (`app/(tabs)/profile.tsx`):
+- [x] Phân hệ Quản lý Tài khoản (`app/(tabs)/profile.tsx`):
   - `app/profile/edit.tsx`: Cập nhật họ tên, số điện thoại, địa chỉ, sở thích.
   - `app/profile/change-password.tsx`: Đổi mật khẩu với kiểm tra độ mạnh mật khẩu.
   - `app/profile/support.tsx`: Trung tâm trợ giúp, chính sách hoàn vé & FAQ.
   - Nút Đăng xuất: Thu hồi phiên trên backend và dọn sạch dữ liệu cục bộ.
 
 #### 3. Cổng nghiệm thu (Definition of Done)
-- [ ] Đánh giá gửi thành công và lưu vào database.
-- [ ] Đổi mật khẩu thành công và cập nhật phiên an toàn.
+- [x] Đánh giá gửi thành công và lưu vào database.
+- [x] Đổi mật khẩu thành công và cập nhật phiên an toàn.
 
 ---
 
