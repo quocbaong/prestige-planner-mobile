@@ -1,9 +1,9 @@
 /**
- * Ticket Selection Screen (Booking Modal Anchor for Milestone 2 / Milestone 3)
- * Provides ticket tier selection, quota enforcement, and order preparation.
+ * Ticket Selection Screen (Milestone 3: Ticket Booking & VietQR PayOS Payment Flow)
+ * Provides ticket tier selection, quota enforcement, Idempotency-Key retention, and order creation.
  */
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   StyleSheet,
   View,
@@ -18,21 +18,41 @@ import {
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ArrowLeft, Ticket, ShieldCheck, Plus, Minus, AlertCircle } from 'lucide-react-native';
 import { eventService } from '../../src/services/eventService';
+import { bookingService } from '../../src/services/bookingService';
 import { EventDetailDTO, TicketTypeProjection } from '../../src/types/events';
+import { TicketSelectionRequest } from '../../src/types/backendDtos';
 import {
   isTicketTierAvailable,
   getTicketTierStatus,
   formatPrice,
 } from '../../src/utils/eventHelpers';
+import {
+  computeBookingPayloadHash,
+  resolveIdempotencyKey,
+} from '../../src/utils/idempotency';
+import { useAuth } from '../../src/features/auth/useAuth';
+import { mapRegistrationToUIOrder } from '../../src/services/adapters/orderAdapter';
+import {
+  saveBookingAttempt,
+  getBookingAttempt,
+  updateBookingAttemptOrderId,
+  getActiveAccountId,
+} from '../../src/services/storage/cacheStorage';
 
 export default function SelectTicketScreen() {
   const router = useRouter();
+  const { user } = useAuth();
   const { eventId } = useLocalSearchParams<{ eventId: string }>();
 
   const [event, setEvent] = useState<EventDetailDTO | null>(null);
   const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedQuantities, setSelectedQuantities] = useState<Record<string, number>>({});
+
+  // Idempotency tracking: retains key across retries if payload hasn't changed
+  const idempotencyKeyRef = useRef<string>('');
+  const lastHashRef = useRef<string>('');
 
   const loadDetail = useCallback(async () => {
     if (!eventId) return;
@@ -87,17 +107,96 @@ export default function SelectTicketScreen() {
     return sum + qty * (tier.price || 0);
   }, 0);
 
-  const handleProceedToPayment = () => {
-    if (totalTickets === 0) {
+  const handleProceedToPayment = async () => {
+    if (!eventId || totalTickets === 0 || submitting) return;
+
+    const tickets: TicketSelectionRequest[] = Object.entries(selectedQuantities)
+      .filter(([, qty]) => qty > 0)
+      .map(([ticketTypeId, quantity]) => ({ ticketTypeId, quantity }));
+
+    if (tickets.length === 0) {
       Alert.alert('Chưa chọn vé', 'Vui lòng chọn ít nhất 1 vé để tiếp tục đặt vé.');
       return;
     }
 
-    Alert.alert(
-      'Xác nhận đặt vé',
-      `Bạn đã chọn ${totalTickets} vé với tổng tiền ${formatPrice(totalPrice)}. Luồng thanh toán VietQR PayOS thật sẽ kết nối ở Chặng 3.`,
-      [{ text: 'Đồng ý' }]
+    // Determine current account for persistence partition
+    const accountId = user?.id || (await getActiveAccountId()) || 'guest';
+
+    // Compute payload hash and determine Idempotency-Key with persistent storage recovery
+    const currentHash = computeBookingPayloadHash(tickets);
+    const existingAttempt = await getBookingAttempt(accountId, eventId, currentHash);
+    const ATTEMPT_TTL_MS = 30 * 60 * 1000; // 30 minutes TTL
+    const isAttemptValid =
+      existingAttempt && Date.now() - existingAttempt.createdAt < ATTEMPT_TTL_MS;
+
+    // Issue 1 Fix: If an attempt with a saved orderId already exists, check if we can resume directly
+    if (isAttemptValid && existingAttempt.orderId) {
+      try {
+        const existingOrder = await bookingService.getRegistrationDetail(existingAttempt.orderId);
+        if (existingOrder && existingOrder.status !== 'CANCELLED') {
+          const uiOrder = mapRegistrationToUIOrder(existingOrder, null);
+          if (uiOrder.isFree) {
+            router.replace({ pathname: '/booking/result', params: { orderId: existingOrder.id } });
+          } else {
+            router.replace({ pathname: '/booking/checkout', params: { orderId: existingOrder.id, eventId } });
+          }
+          return;
+        }
+      } catch {
+        // If order check fails (e.g. 404), fall through to proceed with booking
+      }
+    }
+
+    // Issue 1 Fix: Use BOTH stored key and stored payloadHash so resolveIdempotencyKey
+    // knows the payload matches and does NOT generate a new key on screen reopen!
+    const previousHash = isAttemptValid ? existingAttempt.payloadHash : lastHashRef.current;
+    const baseKey = isAttemptValid ? existingAttempt.idempotencyKey : idempotencyKeyRef.current;
+    const { key } = resolveIdempotencyKey(
+      baseKey,
+      previousHash,
+      currentHash
     );
+
+    idempotencyKeyRef.current = key;
+    lastHashRef.current = currentHash;
+
+    // Persist booking attempt BEFORE POST to protect against unmount / crash drop!
+    await saveBookingAttempt({
+      id: existingAttempt?.id || key,
+      accountId,
+      eventId,
+      payloadHash: currentHash,
+      idempotencyKey: key,
+      orderId: existingAttempt?.orderId,
+      createdAt: existingAttempt?.createdAt || Date.now(),
+    });
+
+    setSubmitting(true);
+    try {
+      const order = await bookingService.executeBookingFlow(eventId, tickets, key);
+
+      // Persist orderId upon successful creation
+      await updateBookingAttemptOrderId(accountId, eventId, currentHash, order.id);
+
+      if (order.isFree) {
+        // Free tickets: navigate directly to result page
+        router.replace({
+          pathname: '/booking/result',
+          params: { orderId: order.id },
+        });
+      } else {
+        // Paid tickets: ALWAYS navigate to VietQR checkout (handles both available and pending payment-link)
+        router.replace({
+          pathname: '/booking/checkout',
+          params: { orderId: order.id, eventId },
+        });
+      }
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Không thể hoàn tất đăng ký vé.';
+      Alert.alert('Đăng ký không thành công', `${message}\n\nBạn có thể nhấn "Tiếp tục" để thử lại.`);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   if (loading) {
@@ -127,7 +226,12 @@ export default function SelectTicketScreen() {
 
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity style={styles.backButton} onPress={() => router.back()} activeOpacity={0.7}>
+        <TouchableOpacity
+          style={styles.backButton}
+          onPress={() => router.back()}
+          activeOpacity={0.7}
+          disabled={submitting}
+        >
           <ArrowLeft size={22} color="#F8FAFC" />
         </TouchableOpacity>
         <View style={styles.headerTitleBox}>
@@ -150,7 +254,7 @@ export default function SelectTicketScreen() {
         {/* Ticket Tiers List */}
         <Text style={styles.sectionHeading}>Hạng vé khả dụng</Text>
 
-        {(!event.ticketTypes || event.ticketTypes.length === 0) ? (
+        {!event.ticketTypes || event.ticketTypes.length === 0 ? (
           <View style={styles.emptyContainer}>
             <Text style={styles.emptyText}>Sự kiện chưa mở bán hạng vé nào.</Text>
           </View>
@@ -188,18 +292,19 @@ export default function SelectTicketScreen() {
                     <Text style={styles.qtyLabel}>Số lượng:</Text>
                     <View style={styles.qtyControl}>
                       <TouchableOpacity
-                        style={[styles.qtyBtn, qty === 0 && styles.qtyBtnDisabled]}
+                        style={[styles.qtyBtn, (qty === 0 || submitting) && styles.qtyBtnDisabled]}
                         onPress={() => handleQuantityChange(tier, -1)}
-                        disabled={qty === 0}
+                        disabled={qty === 0 || submitting}
                       >
-                        <Minus size={16} color={qty === 0 ? '#64748B' : '#FFFFFF'} />
+                        <Minus size={16} color={qty === 0 || submitting ? '#64748B' : '#FFFFFF'} />
                       </TouchableOpacity>
                       <Text style={styles.qtyValue}>{qty}</Text>
                       <TouchableOpacity
-                        style={styles.qtyBtn}
+                        style={[styles.qtyBtn, submitting && styles.qtyBtnDisabled]}
                         onPress={() => handleQuantityChange(tier, 1)}
+                        disabled={submitting}
                       >
-                        <Plus size={16} color="#FFFFFF" />
+                        <Plus size={16} color={submitting ? '#64748B' : '#FFFFFF'} />
                       </TouchableOpacity>
                     </View>
                   </View>
@@ -209,11 +314,11 @@ export default function SelectTicketScreen() {
           })
         )}
 
-        {/* Milestone Note */}
+        {/* Security & Idempotency Notice */}
         <View style={styles.milestoneNotice}>
           <ShieldCheck size={18} color="#818CF8" />
           <Text style={styles.milestoneNoticeText}>
-            Chặng 2: Neo chọn vé & ràng buộc số lượng. Chặng 3: Tạo đơn có Idempotency-Key và thanh toán VietQR PayOS.
+            Hệ thống áp dụng mã định danh giao dịch an toàn (Idempotency-Key). Giữ nguyên phiên khi mất kết nối mạng để chống tạo đơn trùng lặp.
           </Text>
         </View>
       </ScrollView>
@@ -225,12 +330,18 @@ export default function SelectTicketScreen() {
           <Text style={styles.summaryPrice}>{formatPrice(totalPrice)}</Text>
         </View>
         <TouchableOpacity
-          style={[styles.checkoutBtn, totalTickets === 0 && styles.checkoutBtnDisabled]}
+          style={[styles.checkoutBtn, (totalTickets === 0 || submitting) && styles.checkoutBtnDisabled]}
           onPress={handleProceedToPayment}
-          disabled={totalTickets === 0}
+          disabled={totalTickets === 0 || submitting}
           activeOpacity={0.85}
         >
-          <Text style={styles.checkoutBtnText}>Tiếp tục</Text>
+          {submitting ? (
+            <ActivityIndicator size="small" color="#FFFFFF" />
+          ) : (
+            <Text style={styles.checkoutBtnText}>
+              {totalPrice === 0 ? 'Nhận vé miễn phí' : 'Tiếp tục thanh toán'}
+            </Text>
+          )}
         </TouchableOpacity>
       </View>
     </SafeAreaView>
@@ -457,6 +568,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     paddingVertical: 12,
     borderRadius: 10,
+    minWidth: 150,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   checkoutBtnDisabled: {
     backgroundColor: '#334155',
@@ -468,4 +582,3 @@ const styles = StyleSheet.create({
     fontSize: 15,
   },
 });
-
