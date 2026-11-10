@@ -535,8 +535,8 @@ Hoàn thiện các tính năng tương tác người dùng: Lưu sự kiện yê
   - Ô nhập: *Điểm thích nhất* & *Góp ý cải thiện*.
   - Gửi đánh giá lên server qua `POST /api/v1/attendee/reviews`.
 - [x] Phân hệ Quản lý Tài khoản (`app/(tabs)/profile.tsx`):
-  - `app/profile/edit.tsx`: Cập nhật họ tên, số điện thoại, địa chỉ, sở thích.
-  - `app/profile/change-password.tsx`: Đổi mật khẩu với kiểm tra độ mạnh mật khẩu.
+  - `app/profile/edit.tsx`: Cập nhật họ tên, số điện thoại, địa chỉ (hỗ trợ xóa trường bằng chuỗi rỗng và bảo vệ phiên khi logout).
+  - `app/profile/change-password.tsx`: Đổi mật khẩu qua chuẩn OTP backend (`/auth/forgot-password` & `/auth/reset-password`).
   - `app/profile/support.tsx`: Trung tâm trợ giúp, chính sách hoàn vé & FAQ.
   - Nút Đăng xuất: Thu hồi phiên trên backend và dọn sạch dữ liệu cục bộ.
 
@@ -552,26 +552,25 @@ Hoàn thiện các tính năng tương tác người dùng: Lưu sự kiện yê
 Hoàn tất các kênh giao tiếp thời gian thực: Quản lý vòng đời thông báo đẩy Push Notifications, tiếp nhận thư mời VIP qua liên kết sâu và tích hợp Trợ lý Trò chuyện AI giải đáp thông tin sự kiện.
 
 #### 2. Công việc thực hiện
-- [ ] Triển khai Vòng đời Push Notifications (`expo-notifications`):
-  - Xin quyền thông báo hệ thống khi người dùng đăng nhập.
-  - Đăng ký và đồng bộ Push Token (FCM/APNS) lên `notification-service`.
-  - Thu hồi token khi người dùng đăng xuất tài khoản.
-  - Màn hình Thông báo (`app/notifications.tsx`): Phân loại nhắc lịch sự kiện (24h/2h trước giờ diễn), thông báo vé sẵn sàng.
-- [ ] Triển khai Deep-link Thư mời VIP (`app/invitations/[token].tsx`):
-  - Cấu hình URL scheme `prestigeplanner://invitations/{token}` và Universal Links.
-  - Xử lý Cold Start: Chờ `AuthContext` tải xong session rồi mới điều hướng.
-  - Màn hình hiển thị thư mời trang trọng và nút **"Xác nhận tham dự"** gọi `POST /api/v1/invitations/{token}/accept`.
-- [ ] Triển khai Kênh Trò chuyện & Trợ lý Ảo AI (`app/chat/[eventId].tsx`):
-  - **WebSocket Chat qua Gateway**: Kết nối WebSocket `/ws/chat`, cơ chế tự động kết nối lại (exponential backoff) và hiển thị trạng thái tin nhắn.
-  - **Trợ lý Ảo AI Sự kiện (§11, §16)**:
-    - Hỏi đáp quy định sự kiện, sơ đồ bãi đỗ xe, lịch trình diễn giả.
-    - Hiệu ứng tải phản hồi (Streaming/Loading state) và nút thử lại khi rớt mạng.
-    - **Lằn ranh đỏ bảo mật AI**: Client tuyệt đối KHÔNG gửi `qrCodeToken`, PayOS secrets hoặc mật khẩu vào ngữ cảnh hội thoại với LLM.
+- [ ] Triển khai Vòng đời Push Notifications thiết bị (`expo-notifications`):
+  - [ ] *(Deferred: Chờ backend notification-service bổ sung hạ tầng đăng ký device token FCM/APNS)*.
+  - [x] Màn hình Hộp thư Thông báo in-app (`app/notifications.tsx`): Phân loại nhắc lịch sự kiện, cập nhật địa điểm, xác nhận vé; bảo vệ vòng đời phiên và rollback khi lỗi mạng.
+- [x] Triển khai Deep-link Thư mời VIP (`app/invitations/[token].tsx`):
+  - [x] Cấu hình URL scheme `prestigeplanner://invitations/{token}` và Universal Links HTTPS trong `app.json`.
+  - [x] Xử lý Cold Start & giữ đích điều hướng `redirect` qua màn hình Đăng nhập.
+  - [x] Tách biệt Xem trước (Preview qua `GET /api/v1/invitations/{token}`) và Xác nhận tham dự (chỉ gọi `accept` khi người dùng bấm nút).
+  - [x] Phản ánh đúng trạng thái hệ thống: ghi nhận xác nhận lời mời thành công, không khẳng định sai là đã cấp vé vào ví vé.
+- [x] Triển khai Kênh Trò chuyện với Ban tổ chức (`app/chat/[eventId].tsx`):
+  - [x] Kết nối trực tiếp với backend `chat-service` qua Gateway (`/api/v1/chat`), phân loại theo chủ đề (`TICKET_INFO`, `EVENT_PROGRAM`, `REFUND_SUPPORT`, `OTHER`).
+  - [x] Gửi nhận tin nhắn người thật giữa Người tham dự và Ban tổ chức, đồng bộ lịch sử hội thoại theo sequence.
+  - [ ] *(Deferred: Trợ lý Ảo AI/LLM tự động trả lời hoãn sang Release 2 khi có backend ai-service thực tế; ẩn riêng entry AI)*.
 
 #### 3. Cổng nghiệm thu (Definition of Done)
-- [ ] Nhận được Push Notification trên thiết bị thật khi backend phát thông báo.
-- [ ] Bấm vào link thư mời VIP từ SMS/Email ngoài điện thoại mở thẳng app và nạp vé thành công.
-- [ ] Khung chat AI phản hồi chính xác thông tin sự kiện, kết nối WebSocket duy trì ổn định.
+- [x] Bấm vào link thư mời VIP mở app, hiển thị xem trước thiệp mời danh dự và xác nhận tham dự thành công trên hệ thống.
+- [x] Khung chat với Ban tổ chức kết nối qua `chat-service` Gateway, gửi nhận tin nhắn thật và hiển thị lịch sử hội thoại.
+- [x] Hộp thư thông báo in-app phân loại đúng 4 type (`approval`, `reminder`, `update`, `location`), bảo vệ phiên và rollback khi mất mạng.
+- [ ] *(Deferred) Nhận được Push Notification trên thiết bị thật khi backend phát thông báo (chờ hạ tầng FCM/APNS backend).*
+- [ ] *(Deferred) Trợ lý AI trả lời tự động bằng LLM (hoãn sang Release 2).*
 
 ---
 
