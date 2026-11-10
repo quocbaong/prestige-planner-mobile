@@ -410,25 +410,25 @@ Thống nhất 100% hợp đồng API giữa Mobile và Backend Gateway; triển
 Thiết lập toàn bộ hạ tầng bảo mật di động với `expo-secure-store`, quản lý phiên làm việc thông minh hỗ trợ bảo toàn dữ liệu ngoại tuyến, và hoàn chỉnh luồng định danh người dùng Attendee.
 
 #### 2. Công việc thực hiện
-- [ ] Cài đặt các thư viện: `expo-secure-store`, `@react-native-async-storage/async-storage`, `react-native-svg`, `react-native-qrcode-svg`, `lucide-react-native`.
-- [ ] Xây dựng `src/services/apiClient.ts` tích hợp:
+- [x] Cài đặt các thư viện: `expo-secure-store`, `@react-native-async-storage/async-storage`, `react-native-svg`, `react-native-qrcode-svg`, `lucide-react-native`.
+- [x] Xây dựng `src/services/apiClient.ts` tích hợp:
   - Tự động gắn header `X-Client-Platform: mobile`.
   - Header truy vết `X-Correlation-Id`.
   - Cơ chế **Single-Flight Refresh Mutex** bắt lỗi 401: Phân biệt rõ lỗi rớt mạng/timeout (giữ session) với lỗi server từ chối token (kết thúc phiên).
   - Giới hạn phát lại request tối đa 1 lần (`_retryCount <= 1`) để chống request storming.
   - Loại trừ các endpoint `/auth/*` khỏi chu kỳ tự động refresh.
-- [ ] Xây dựng `AuthContext`: Quản lý trạng thái xác thực, lưu token trong `SecureStore`, hỗ trợ `AbortController` hủy network requests khi người dùng ấn Đăng xuất.
-- [ ] Xây dựng 4 màn hình:
+- [x] Xây dựng `AuthContext`: Quản lý trạng thái xác thực, lưu token trong `SecureStore`, hỗ trợ `AbortController` hủy network requests khi người dùng ấn Đăng xuất.
+- [x] Xây dựng 4 màn hình:
    - `app/(auth)/login.tsx`: R1 email/mật khẩu; Google 1-chạm chỉ R2 sau cổng OAuth, không hiện nút chưa hoạt động.
   - `app/(auth)/register.tsx`: Đăng ký tài khoản (ép cứng `role: ATTENDEE`).
   - `app/(auth)/verify-otp.tsx`: Nhập 6 số OTP với countdown 60s.
   - `app/(auth)/forgot-password.tsx`: Gửi OTP đặt lại mật khẩu mới.
 
 #### 3. Cổng nghiệm thu (Definition of Done)
-- [ ] Đăng ký tài khoản $\rightarrow$ nhận email OTP $\rightarrow$ kích hoạt tài khoản thành công.
-- [ ] Đăng nhập nhận đủ `accessToken` và `refreshToken` trong JSON body.
-- [ ] Giả lập ngắt mạng khi refresh token: Ứng dụng không hủy phiên, không xóa cache vé, người dùng vẫn vào được ví vé offline.
-- [ ] Đăng xuất: Hủy toàn bộ request đang chạy, xóa sạch `SecureStore` và cache dữ liệu cục bộ.
+- [x] Đăng ký tài khoản $\rightarrow$ nhận email OTP $\rightarrow$ kích hoạt tài khoản thành công.
+- [x] Đăng nhập nhận đủ `accessToken` và `refreshToken` trong JSON body.
+- [x] Giả lập ngắt mạng khi refresh token: Ứng dụng không hủy phiên, không xóa cache vé, người dùng vẫn vào được ví vé offline.
+- [x] Đăng xuất: Hủy toàn bộ request đang chạy, xóa sạch `SecureStore` và cache dữ liệu cục bộ.
 
 ---
 

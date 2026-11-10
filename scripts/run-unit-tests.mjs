@@ -1,0 +1,98 @@
+/**
+ * Unit Test Runner for Prestige Planner Mobile (Milestone 1)
+ *
+ * Compiles and executes TypeScript unit test suites with in-process esbuild
+ * and native Node.js, providing in-memory mocks for React Native & Expo storage APIs.
+ */
+
+import { build } from 'esbuild';
+import { pathToFileURL, fileURLToPath } from 'node:url';
+import { unlinkSync } from 'node:fs';
+import { resolve, dirname } from 'node:path';
+import process from 'node:process';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+
+// Ensure test environment variables are loaded
+process.env.EXPO_PUBLIC_GATEWAY_URL = process.env.EXPO_PUBLIC_GATEWAY_URL || 'http://localhost:8080';
+
+const testEntry = resolve(__dirname, '../__tests__/unit/auth-stack.test.ts');
+const tempOutputFile = resolve(__dirname, `../__tests__/unit/.tmp-unit-${Date.now()}.mjs`);
+
+// In-memory mocks plugin for React Native & Expo modules
+const reactNativeMockPlugin = {
+  name: 'react-native-mocks',
+  setup(build) {
+    build.onResolve({ filter: /^react-native$/ }, () => ({
+      path: 'react-native',
+      namespace: 'rn-mock',
+    }));
+    build.onLoad({ filter: /.*/, namespace: 'rn-mock' }, () => ({
+      contents: `
+        export const Platform = { OS: 'ios', select: (objs) => objs.ios ?? objs.default };
+        export default { Platform };
+      `,
+      loader: 'js',
+    }));
+
+    build.onResolve({ filter: /^expo-secure-store$/ }, () => ({
+      path: 'expo-secure-store',
+      namespace: 'secure-store-mock',
+    }));
+    build.onLoad({ filter: /.*/, namespace: 'secure-store-mock' }, () => ({
+      contents: `
+        const mem = new Map();
+        export const isAvailableAsync = async () => true;
+        export const getItemAsync = async (key) => mem.get(key) ?? null;
+        export const setItemAsync = async (key, val) => { mem.set(key, String(val)); };
+        export const deleteItemAsync = async (key) => { mem.delete(key); };
+        export default { isAvailableAsync, getItemAsync, setItemAsync, deleteItemAsync };
+      `,
+      loader: 'js',
+    }));
+
+    build.onResolve({ filter: /^@react-native-async-storage\/async-storage$/ }, () => ({
+      path: 'async-storage',
+      namespace: 'async-storage-mock',
+    }));
+    build.onLoad({ filter: /.*/, namespace: 'async-storage-mock' }, () => ({
+      contents: `
+        const store = new Map();
+        const AsyncStorage = {
+          setItem: async (key, value) => { store.set(key, String(value)); },
+          getItem: async (key) => store.get(key) ?? null,
+          removeItem: async (key) => { store.delete(key); },
+          clear: async () => { store.clear(); },
+          getAllKeys: async () => Array.from(store.keys()),
+          multiRemove: async (keys) => { keys.forEach((k) => store.delete(k)); },
+        };
+        export default AsyncStorage;
+      `,
+      loader: 'js',
+    }));
+  },
+};
+
+try {
+  await build({
+    entryPoints: [testEntry],
+    outfile: tempOutputFile,
+    bundle: true,
+    platform: 'node',
+    format: 'esm',
+    plugins: [reactNativeMockPlugin],
+    target: 'node20',
+  });
+
+  const fileUrl = pathToFileURL(tempOutputFile).href;
+  await import(fileUrl);
+} catch (error) {
+  console.error('\n❌ UNIT TEST SUITE FAILED:');
+  console.error(error);
+  process.exitCode = 1;
+} finally {
+  try {
+    unlinkSync(tempOutputFile);
+  } catch {}
+}
