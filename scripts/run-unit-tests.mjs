@@ -17,8 +17,10 @@ const __dirname = dirname(__filename);
 // Ensure test environment variables are loaded
 process.env.EXPO_PUBLIC_GATEWAY_URL = process.env.EXPO_PUBLIC_GATEWAY_URL || 'http://localhost:8080';
 
-const testEntry = resolve(__dirname, '../__tests__/unit/auth-stack.test.ts');
-const tempOutputFile = resolve(__dirname, `../__tests__/unit/.tmp-unit-${Date.now()}.mjs`);
+const testEntries = [
+  resolve(__dirname, '../__tests__/unit/auth-stack.test.ts'),
+  resolve(__dirname, '../__tests__/unit/event-discovery.test.ts'),
+];
 
 // In-memory mocks plugin for React Native & Expo modules
 const reactNativeMockPlugin = {
@@ -31,7 +33,12 @@ const reactNativeMockPlugin = {
     build.onLoad({ filter: /.*/, namespace: 'rn-mock' }, () => ({
       contents: `
         export const Platform = { OS: 'ios', select: (objs) => objs.ios ?? objs.default };
-        export default { Platform };
+        export const Linking = {
+          _lastUrl: null,
+          canOpenURL: async (url) => true,
+          openURL: async (url) => { Linking._lastUrl = url; return true; },
+        };
+        export default { Platform, Linking };
       `,
       loader: 'js',
     }));
@@ -75,24 +82,29 @@ const reactNativeMockPlugin = {
 };
 
 try {
-  await build({
-    entryPoints: [testEntry],
-    outfile: tempOutputFile,
-    bundle: true,
-    platform: 'node',
-    format: 'esm',
-    plugins: [reactNativeMockPlugin],
-    target: 'node20',
-  });
+  for (const entry of testEntries) {
+    const tempOutputFile = resolve(__dirname, `../__tests__/unit/.tmp-unit-${Date.now()}-${Math.random().toString(36).slice(2)}.mjs`);
+    try {
+      await build({
+        entryPoints: [entry],
+        outfile: tempOutputFile,
+        bundle: true,
+        platform: 'node',
+        format: 'esm',
+        plugins: [reactNativeMockPlugin],
+        target: 'node20',
+      });
 
-  const fileUrl = pathToFileURL(tempOutputFile).href;
-  await import(fileUrl);
+      const fileUrl = pathToFileURL(tempOutputFile).href;
+      await import(fileUrl);
+    } finally {
+      try {
+        unlinkSync(tempOutputFile);
+      } catch {}
+    }
+  }
 } catch (error) {
   console.error('\n❌ UNIT TEST SUITE FAILED:');
   console.error(error);
   process.exitCode = 1;
-} finally {
-  try {
-    unlinkSync(tempOutputFile);
-  } catch {}
 }

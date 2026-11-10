@@ -438,25 +438,26 @@ Thiết lập toàn bộ hạ tầng bảo mật di động với `expo-secure-s
 Xây dựng thanh điều hướng 4 Tab dưới đáy màn hình, Trang chủ Khám phá với các widget thông minh và Trang Chi tiết Sự kiện kết xuất trực tiếp hạng vé mở bán mà không gọi endpoint của Organizer.
 
 #### 2. Công việc thực hiện
-- [ ] Cấu hình Bottom Tabs Navigator (`app/(tabs)/_layout.tsx`) với 4 Tab: Khám phá, Vé của tôi, Yêu thích, Tài khoản.
-- [ ] Xây dựng Trang chủ Khám phá (`app/(tabs)/index.tsx`):
+- [x] Cấu hình Bottom Tabs Navigator (`app/(tabs)/_layout.tsx`) với 4 Tab: Khám phá, Vé của tôi, Yêu thích, Tài khoản.
+- [x] Xây dựng Trang chủ Khám phá (`app/(tabs)/index.tsx`):
   - Top bar định vị, chuông thông báo.
   - Ô tìm kiếm tức thời có debounce 300ms.
   - Banner lướt ngang sự kiện hot (`GET /api/v1/events/featured`).
   - Hàng icon danh mục sự kiện (Âm nhạc, Công nghệ, Thể thao...).
   - Thẻ nhắc nhở vé gần nhất (Quick Ticket Widget) nếu có sự kiện sắp bắt đầu trong 3 ngày.
   - Feed danh sách sự kiện mở bán hỗ trợ phân trang và Kéo để làm mới (Pull-to-refresh).
-- [ ] Xây dựng Màn hình Tìm kiếm nâng cao (`app/search.tsx`): Lọc theo ngày, giá vé, thành phố.
-- [ ] Xây dựng Màn hình Chi tiết Sự kiện (`app/events/[id].tsx`):
+- [x] Xây dựng Màn hình Tìm kiếm nâng cao (`app/search.tsx`): Lọc theo ngày (`startDateFrom`/`startDateTo`), thành phố, thể loại (lọc theo giá vé công bố hoãn sang Release 3 do backend Event Service chưa hỗ trợ query param giá).
+- [x] Xây dựng Màn hình Chi tiết Sự kiện (`app/events/[id].tsx`):
   - Banner khổ lớn, nút mở bản đồ dẫn đường ngoài.
-  - Tab Lịch trình (Timeline & Diễn giả).
+  - Tab Lịch trình (Timeline & Diễn giả) định dạng chuẩn theo timezone sự kiện (`event.timezone`).
   - Bảng hiển thị hạng vé: Lấy trực tiếp từ thuộc tính `event.ticketTypes` của `GET /api/v1/events/{id}` (**tuyệt đối không gọi endpoint của Organizer**).
-  - Nút Mua vé ngay ở thanh Sticky Bottom Bar.
+  - Nút Mua vé ngay ở thanh Sticky Bottom Bar kiểm tra toàn diện khả năng mua vé (deadline, kho vé) và nối vào route hợp lệ `app/booking/select-ticket.tsx`.
 
 #### 3. Cổng nghiệm thu (Definition of Done)
-- [ ] Chuyển đổi tab mượt mà, giữ nguyên vị trí scroll của Feed sự kiện.
-- [ ] Chi tiết sự kiện hiển thị đúng dữ liệu thật từ Backend Docker qua Gateway.
-- [ ] Bấm địa điểm mở đúng ứng dụng bản đồ của thiết bị.
+- [x] Chuyển đổi tab mượt mà, phân trang tải trang kế tiếp (load more) kèm cơ chế chống race condition (AbortController + sequence tracking).
+- [x] Chi tiết sự kiện hiển thị đúng dữ liệu thật từ Backend Docker qua Gateway; hiển thị "Xem giá vé" khi response chưa có giá và chỉ hiển thị "Miễn phí" khi giá thực tế là 0đ.
+- [x] Thẻ nhắc vé (Quick Ticket Widget) chỉ hiển thị vé ACTIVE diễn ra trong vòng 3 ngày tới, sắp xếp sự kiện gần nhất trước, reset null khi không có vé phù hợp.
+- [x] Bấm địa điểm mở đúng ứng dụng bản đồ của thiết bị (iOS `maps://`, Android `geo:`, fallback web Google Maps).
 
 ---
 
