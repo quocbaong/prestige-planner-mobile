@@ -5,7 +5,7 @@
  * and secure session logout.
  */
 
-import React from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   StyleSheet,
   View,
@@ -16,7 +16,7 @@ import {
   ScrollView,
   Alert,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import {
   User,
   LogOut,
@@ -37,10 +37,35 @@ import {
   Bell,
 } from 'lucide-react-native';
 import { useAuth } from '../../src/features/auth/useAuth';
+import { notificationService } from '../../src/services/notificationService';
 
 export default function ProfileTabScreen() {
   const router = useRouter();
   const { user, isOffline, logout } = useAuth();
+  const [unreadCount, setUnreadCount] = useState<number>(0);
+
+  const fetchUnreadCount = useCallback(async () => {
+    if (!user?.id) {
+      setUnreadCount(0);
+      return;
+    }
+    try {
+      const cachedCount = await notificationService.getUnreadCount({ accountId: user.id });
+      setUnreadCount(cachedCount);
+
+      const list = await notificationService.getNotifications({ accountId: user.id });
+      const freshUnread = (list || []).filter((item) => item.unread).length;
+      setUnreadCount(freshUnread);
+    } catch {
+      // Silently ignore background notification fetch failure
+    }
+  }, [user?.id]);
+
+  useFocusEffect(
+    useCallback(() => {
+      fetchUnreadCount();
+    }, [fetchUnreadCount])
+  );
 
   const handleLogout = () => {
     Alert.alert(
@@ -189,6 +214,13 @@ export default function ProfileTabScreen() {
               <Text style={styles.menuTitle}>Thông báo hệ thống</Text>
               <Text style={styles.menuSub}>Nhắc lịch sự kiện và vé điện tử</Text>
             </View>
+            {unreadCount > 0 && (
+              <View style={styles.unreadPill}>
+                <Text style={styles.unreadPillText}>
+                  {unreadCount > 99 ? '99+' : unreadCount} mới
+                </Text>
+              </View>
+            )}
             <ChevronRight size={18} color="#94A3B8" />
           </TouchableOpacity>
 
@@ -435,6 +467,18 @@ const styles = StyleSheet.create({
   menuSub: {
     fontSize: 11,
     color: '#64748B',
+  },
+  unreadPill: {
+    backgroundColor: '#EF4444',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 10,
+    marginRight: 4,
+  },
+  unreadPillText: {
+    color: '#FFFFFF',
+    fontSize: 11,
+    fontWeight: '700',
   },
   section: {
     backgroundColor: '#FFFFFF',
