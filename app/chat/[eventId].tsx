@@ -446,7 +446,7 @@ export default function EventChatScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle="light-content" backgroundColor="#0F172A" />
+      <StatusBar barStyle="dark-content" backgroundColor="#F8FAFC" />
 
       {/* Header */}
       <View style={styles.header}>
@@ -455,7 +455,7 @@ export default function EventChatScreen() {
           onPress={() => router.back()}
           accessibilityLabel="Quay lại"
         >
-          <ArrowLeft size={20} color="#FFFFFF" />
+          <ArrowLeft size={20} color="#0F172A" />
         </TouchableOpacity>
 
         <View style={styles.headerTitleBox}>
@@ -469,7 +469,7 @@ export default function EventChatScreen() {
         </View>
 
         <View style={styles.botIconCircle}>
-          <Building size={20} color="#818CF8" />
+          <Building size={20} color="#4F46E5" />
         </View>
       </View>
 
@@ -653,22 +653,23 @@ export default function EventChatScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#0F172A',
+    backgroundColor: '#F8FAFC',
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 16,
     paddingVertical: 12,
+    backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
-    borderBottomColor: '#1E293B',
+    borderBottomColor: '#E2E8F0',
     gap: 12,
   },
   backBtn: {
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: '#1E293B',
+    backgroundColor: '#F1F5F9',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -678,7 +679,7 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#F8FAFC',
+    color: '#0F172A',
   },
   statusRow: {
     flexDirection: 'row',
@@ -694,22 +695,22 @@ const styles = StyleSheet.create({
   },
   statusText: {
     fontSize: 11,
-    color: '#94A3B8',
+    color: '#64748B',
   },
   botIconCircle: {
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: 'rgba(99, 102, 241, 0.15)',
+    backgroundColor: '#EEF2FF',
     borderWidth: 1,
-    borderColor: 'rgba(99, 102, 241, 0.3)',
+    borderColor: '#C7D2FE',
     alignItems: 'center',
     justifyContent: 'center',
   },
   topicsContainer: {
-    backgroundColor: '#0F172A',
+    backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
-    borderBottomColor: '#1E293B',
+    borderBottomColor: '#E2E8F0',
     paddingVertical: 8,
   },
   topicsScroll: {
@@ -720,18 +721,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 16,
-    backgroundColor: '#1E293B',
+    backgroundColor: '#F1F5F9',
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#E2E8F0',
   },
   topicChipActive: {
-    backgroundColor: '#4338CA',
-    borderColor: '#6366F1',
+    backgroundColor: '#4F46E5',
+    borderColor: '#4F46E5',
   },
   topicChipText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#94A3B8',
+    color: '#64748B',
   },
   topicChipTextActive: {
     color: '#FFFFFF',
@@ -744,11 +745,11 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     paddingVertical: 8,
     paddingHorizontal: 16,
-    backgroundColor: '#1E293B',
+    backgroundColor: '#FFFFFF',
     borderRadius: 16,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#E2E8F0',
   },
   loadOlderRow: {
     flexDirection: 'row',
@@ -757,23 +758,23 @@ const styles = StyleSheet.create({
   },
   loadOlderText: {
     fontSize: 12,
-    color: '#818CF8',
+    color: '#4F46E5',
     fontWeight: '600',
   },
   bannerNotice: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: 'rgba(99, 102, 241, 0.1)',
+    backgroundColor: '#EEF2FF',
     borderWidth: 1,
-    borderColor: 'rgba(99, 102, 241, 0.25)',
+    borderColor: '#C7D2FE',
     borderRadius: 12,
     padding: 12,
     marginBottom: 8,
   },
   bannerNoticeText: {
     fontSize: 12,
-    color: '#CBD5E1',
+    color: '#334155',
     flex: 1,
     lineHeight: 18,
   },
@@ -792,7 +793,7 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: 'rgba(99, 102, 241, 0.15)',
+    backgroundColor: '#EEF2FF',
     alignItems: 'center',
     justifyContent: 'center',
     alignSelf: 'flex-end',
@@ -808,9 +809,9 @@ const styles = StyleSheet.create({
     borderBottomRightRadius: 4,
   },
   bubbleOrganizer: {
-    backgroundColor: '#1E293B',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#E2E8F0',
     borderBottomLeftRadius: 4,
   },
   bubbleError: {
@@ -819,7 +820,7 @@ const styles = StyleSheet.create({
   senderName: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#818CF8',
+    color: '#4F46E5',
     marginBottom: 2,
   },
   messageText: {
@@ -830,11 +831,11 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   textOrganizer: {
-    color: '#E2E8F0',
+    color: '#0F172A',
   },
   messageTime: {
     fontSize: 10,
-    color: '#94A3B8',
+    color: '#64748B',
     marginTop: 4,
     alignSelf: 'flex-end',
   },
@@ -847,12 +848,12 @@ const styles = StyleSheet.create({
   },
   centerText: {
     fontSize: 14,
-    color: '#94A3B8',
+    color: '#64748B',
   },
   errorTitle: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#F87171',
+    color: '#DC2626',
   },
   retryBtn: {
     flexDirection: 'row',
@@ -876,7 +877,7 @@ const styles = StyleSheet.create({
   emptyMessagesText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#94A3B8',
+    color: '#0F172A',
   },
   emptyMessagesSubtext: {
     fontSize: 12,
@@ -887,23 +888,23 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 16,
     paddingVertical: 10,
-    backgroundColor: '#0F172A',
+    backgroundColor: '#FFFFFF',
     borderTopWidth: 1,
-    borderTopColor: '#1E293B',
+    borderTopColor: '#E2E8F0',
     gap: 10,
   },
   textInput: {
     flex: 1,
     maxHeight: 100,
     minHeight: 40,
-    backgroundColor: '#1E293B',
+    backgroundColor: '#F8FAFC',
     borderRadius: 20,
     paddingHorizontal: 16,
     paddingVertical: 10,
     fontSize: 14,
-    color: '#FFFFFF',
+    color: '#0F172A',
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#E2E8F0',
   },
   sendBtn: {
     width: 42,
@@ -914,7 +915,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   sendBtnDisabled: {
-    backgroundColor: '#334155',
+    backgroundColor: '#CBD5E1',
     opacity: 0.5,
   },
 });

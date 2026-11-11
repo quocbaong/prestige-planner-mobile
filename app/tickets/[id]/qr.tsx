@@ -334,38 +334,38 @@ export default function CheckinQrScreen() {
   return (
     <SafeAreaView style={[styles.safeArea, highContrastMode && styles.safeAreaWhite]}>
       <StatusBar
-        barStyle={highContrastMode ? 'dark-content' : 'light-content'}
-        backgroundColor={highContrastMode ? '#FFFFFF' : '#0F172A'}
+        barStyle="dark-content"
+        backgroundColor={highContrastMode ? '#FFFFFF' : '#F8FAFC'}
       />
 
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity
-          style={[styles.circleBtn, highContrastMode && styles.circleBtnDark]}
+          style={styles.circleBtn}
           onPress={() => router.back()}
           accessibilityLabel="Quay lại"
         >
-          <ArrowLeft size={20} color={highContrastMode ? '#0F172A' : '#FFFFFF'} />
+          <ArrowLeft size={20} color="#0F172A" />
         </TouchableOpacity>
 
-        <Text style={[styles.headerTitle, highContrastMode && styles.headerTitleDark]}>
+        <Text style={styles.headerTitle}>
           Mã QR Check-in
         </Text>
 
         <View style={styles.headerRightActions}>
           <TouchableOpacity
-            style={[styles.circleBtn, highContrastMode && styles.circleBtnDark]}
+            style={styles.circleBtn}
             onPress={() => setHighContrastMode((prev) => !prev)}
             accessibilityLabel="Đổi độ tương phản màn hình"
           >
-            <Sun size={18} color={highContrastMode ? '#F59E0B' : '#94A3B8'} />
+            <Sun size={18} color={highContrastMode ? '#D97706' : '#64748B'} />
           </TouchableOpacity>
           <TouchableOpacity
-            style={[styles.circleBtn, highContrastMode && styles.circleBtnDark]}
+            style={styles.circleBtn}
             onPress={handleShare}
             accessibilityLabel="Chia sẻ vé"
           >
-            <Share2 size={18} color={highContrastMode ? '#0F172A' : '#94A3B8'} />
+            <Share2 size={18} color="#64748B" />
           </TouchableOpacity>
         </View>
       </View>
@@ -572,7 +572,7 @@ export default function CheckinQrScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#0F172A',
+    backgroundColor: '#F8FAFC',
   },
   safeAreaWhite: {
     backgroundColor: '#FFFFFF',
@@ -583,11 +583,14 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 16,
     paddingVertical: 12,
+    backgroundColor: '#FFFFFF',
+    borderBottomWidth: 1,
+    borderBottomColor: '#E2E8F0',
   },
   headerTitle: {
     fontSize: 18,
     fontWeight: '700',
-    color: '#F8FAFC',
+    color: '#0F172A',
   },
   headerTitleDark: {
     color: '#0F172A',
@@ -596,7 +599,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: '#1E293B',
+    backgroundColor: '#F1F5F9',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -624,8 +627,8 @@ const styles = StyleSheet.create({
     color: '#94A3B8',
   },
   errorCard: {
-    backgroundColor: '#1E293B',
-    borderColor: '#EF4444',
+    backgroundColor: '#FEF2F2',
+    borderColor: '#FCA5A5',
     borderWidth: 1,
     borderRadius: 16,
     padding: 24,
@@ -637,17 +640,17 @@ const styles = StyleSheet.create({
   errorTitle: {
     fontSize: 18,
     fontWeight: '700',
-    color: '#EF4444',
+    color: '#DC2626',
     textAlign: 'center',
   },
   errorMsg: {
     fontSize: 13,
-    color: '#CBD5E1',
+    color: '#991B1B',
     textAlign: 'center',
     lineHeight: 20,
   },
   retryBtn: {
-    backgroundColor: '#EF4444',
+    backgroundColor: '#DC2626',
     paddingHorizontal: 20,
     paddingVertical: 8,
     borderRadius: 10,
@@ -682,8 +685,8 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   dynamicOfflineNotice: {
-    backgroundColor: '#1E293B',
-    borderColor: '#F59E0B',
+    backgroundColor: '#FFFBEB',
+    borderColor: '#FDE68A',
     borderWidth: 1,
     borderRadius: 16,
     padding: 20,
@@ -695,11 +698,11 @@ const styles = StyleSheet.create({
   dynamicOfflineTitle: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#F59E0B',
+    color: '#D97706',
   },
   dynamicOfflineText: {
     fontSize: 12,
-    color: '#CBD5E1',
+    color: '#B45309',
     textAlign: 'center',
     lineHeight: 18,
   },
@@ -900,17 +903,24 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   detailsBox: {
-    backgroundColor: '#1E293B',
+    backgroundColor: '#FFFFFF',
     borderRadius: 20,
     padding: 20,
     width: '100%',
     maxWidth: 360,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
     gap: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
+    elevation: 2,
   },
   detailsHeading: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#F8FAFC',
+    color: '#0F172A',
     marginBottom: 4,
   },
   detailItem: {
@@ -924,12 +934,12 @@ const styles = StyleSheet.create({
   },
   detailLabel: {
     fontSize: 12,
-    color: '#94A3B8',
+    color: '#64748B',
     fontWeight: '500',
   },
   detailValue: {
     fontSize: 14,
-    color: '#F8FAFC',
+    color: '#0F172A',
     fontWeight: '600',
   },
 });

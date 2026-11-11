@@ -164,32 +164,32 @@ export default function NotificationsScreen() {
     switch (type) {
       case 'approval':
         return (
-          <View style={[styles.iconCircle, { backgroundColor: '#064E3B' }]}>
-            <Ticket size={18} color="#34D399" />
+          <View style={[styles.iconCircle, { backgroundColor: '#DCFCE7' }]}>
+            <Ticket size={18} color="#16A34A" />
           </View>
         );
       case 'location':
         return (
-          <View style={[styles.iconCircle, { backgroundColor: '#78350F' }]}>
-            <MapPin size={18} color="#F59E0B" />
+          <View style={[styles.iconCircle, { backgroundColor: '#FEF3C7' }]}>
+            <MapPin size={18} color="#D97706" />
           </View>
         );
       case 'reminder':
         return (
-          <View style={[styles.iconCircle, { backgroundColor: '#312E81' }]}>
-            <Clock size={18} color="#818CF8" />
+          <View style={[styles.iconCircle, { backgroundColor: '#EEF2FF' }]}>
+            <Clock size={18} color="#4F46E5" />
           </View>
         );
       case 'update':
         return (
-          <View style={[styles.iconCircle, { backgroundColor: '#1E3A8A' }]}>
-            <Sparkles size={18} color="#60A5FA" />
+          <View style={[styles.iconCircle, { backgroundColor: '#EFF6FF' }]}>
+            <Sparkles size={18} color="#2563EB" />
           </View>
         );
       default:
         return (
-          <View style={[styles.iconCircle, { backgroundColor: '#1E293B' }]}>
-            <Bell size={18} color="#94A3B8" />
+          <View style={[styles.iconCircle, { backgroundColor: '#F1F5F9' }]}>
+            <Bell size={18} color="#64748B" />
           </View>
         );
     }
@@ -197,7 +197,7 @@ export default function NotificationsScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle="light-content" backgroundColor="#0F172A" />
+      <StatusBar barStyle="dark-content" backgroundColor="#F8FAFC" />
 
       {/* Header */}
       <View style={styles.header}>
@@ -206,7 +206,7 @@ export default function NotificationsScreen() {
           onPress={() => router.back()}
           accessibilityLabel="Quay lại"
         >
-          <ArrowLeft size={20} color="#FFFFFF" />
+          <ArrowLeft size={20} color="#0F172A" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Thông báo</Text>
         {unreadCount > 0 ? (
@@ -215,7 +215,7 @@ export default function NotificationsScreen() {
             onPress={handleMarkAllRead}
             activeOpacity={0.7}
           >
-            <CheckCheck size={18} color="#818CF8" />
+            <CheckCheck size={18} color="#4F46E5" />
           </TouchableOpacity>
         ) : (
           <View style={{ width: 40 }} />
@@ -336,7 +336,7 @@ export default function NotificationsScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#0F172A',
+    backgroundColor: '#F8FAFC',
   },
   header: {
     flexDirection: 'row',
@@ -344,14 +344,15 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 20,
     paddingVertical: 12,
+    backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
-    borderBottomColor: '#1E293B',
+    borderBottomColor: '#E2E8F0',
   },
   backBtn: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: '#1E293B',
+    backgroundColor: '#F1F5F9',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -359,37 +360,37 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: 'rgba(99, 102, 241, 0.15)',
+    backgroundColor: '#EEF2FF',
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerTitle: {
     fontSize: 18,
     fontWeight: '700',
-    color: '#F8FAFC',
+    color: '#0F172A',
   },
   filterRow: {
     flexDirection: 'row',
     paddingHorizontal: 20,
     paddingVertical: 12,
     gap: 10,
-    backgroundColor: '#0F172A',
+    backgroundColor: '#F8FAFC',
   },
   filterChip: {
     paddingVertical: 6,
     paddingHorizontal: 14,
     borderRadius: 20,
-    backgroundColor: '#1E293B',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#E2E8F0',
   },
   filterChipActive: {
     backgroundColor: '#4F46E5',
-    borderColor: '#6366F1',
+    borderColor: '#4F46E5',
   },
   filterChipText: {
     fontSize: 13,
-    color: '#94A3B8',
+    color: '#64748B',
     fontWeight: '600',
   },
   filterChipTextActive: {
@@ -401,16 +402,21 @@ const styles = StyleSheet.create({
   },
   card: {
     flexDirection: 'row',
-    backgroundColor: '#1E293B',
+    backgroundColor: '#FFFFFF',
     borderRadius: 14,
     padding: 14,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#E2E8F0',
     gap: 12,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 4,
+    elevation: 1,
   },
   cardUnread: {
-    backgroundColor: '#182338',
-    borderColor: '#4338CA',
+    backgroundColor: '#EEF2FF',
+    borderColor: '#C7D2FE',
   },
   iconCircle: {
     width: 40,
@@ -431,23 +437,23 @@ const styles = StyleSheet.create({
   cardTitle: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#CBD5E1',
+    color: '#475569',
     flex: 1,
     paddingRight: 6,
   },
   cardTitleUnread: {
-    color: '#FFFFFF',
+    color: '#0F172A',
     fontWeight: '700',
   },
   unreadDot: {
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: '#6366F1',
+    backgroundColor: '#4F46E5',
   },
   cardDesc: {
     fontSize: 13,
-    color: '#94A3B8',
+    color: '#64748B',
     lineHeight: 18,
   },
   cardFooter: {
@@ -459,22 +465,22 @@ const styles = StyleSheet.create({
   },
   cardTime: {
     fontSize: 11,
-    color: '#64748B',
+    color: '#94A3B8',
   },
   cardLocation: {
     fontSize: 11,
-    color: '#F59E0B',
+    color: '#D97706',
   },
   actionBadge: {
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 4,
-    backgroundColor: 'rgba(99, 102, 241, 0.15)',
+    backgroundColor: '#EEF2FF',
   },
   actionBadgeText: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#818CF8',
+    color: '#4F46E5',
   },
   centerBox: {
     flex: 1,
@@ -485,19 +491,19 @@ const styles = StyleSheet.create({
   },
   centerText: {
     fontSize: 14,
-    color: '#94A3B8',
+    color: '#64748B',
     textAlign: 'center',
   },
   emptyTitle: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#E2E8F0',
+    color: '#0F172A',
     marginTop: 8,
   },
   errorTitle: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#F87171',
+    color: '#DC2626',
   },
   retryBtn: {
     flexDirection: 'row',

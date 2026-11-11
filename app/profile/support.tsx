@@ -89,7 +89,7 @@ export default function SupportScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle="light-content" backgroundColor="#0F172A" />
+      <StatusBar barStyle="dark-content" backgroundColor="#F8FAFC" />
 
       {/* Header */}
       <View style={styles.header}>
@@ -98,7 +98,7 @@ export default function SupportScreen() {
           onPress={() => router.back()}
           accessibilityLabel="Quay lại"
         >
-          <ArrowLeft size={20} color="#FFFFFF" />
+          <ArrowLeft size={20} color="#0F172A" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Trợ giúp & FAQ</Text>
         <View style={{ width: 40 }} />
@@ -114,8 +114,8 @@ export default function SupportScreen() {
 
           <View style={styles.contactRow}>
             <TouchableOpacity style={styles.contactAction} onPress={handleCallHotline} activeOpacity={0.8}>
-              <View style={[styles.contactIconCircle, { backgroundColor: '#065F46' }]}>
-                <Phone size={18} color="#34D399" />
+              <View style={[styles.contactIconCircle, { backgroundColor: '#DCFCE7' }]}>
+                <Phone size={18} color="#16A34A" />
               </View>
               <View>
                 <Text style={styles.contactLabel}>Hotline 24/7</Text>
@@ -124,8 +124,8 @@ export default function SupportScreen() {
             </TouchableOpacity>
 
             <TouchableOpacity style={styles.contactAction} onPress={handleSendEmail} activeOpacity={0.8}>
-              <View style={[styles.contactIconCircle, { backgroundColor: '#1E3A8A' }]}>
-                <Mail size={18} color="#60A5FA" />
+              <View style={[styles.contactIconCircle, { backgroundColor: '#EFF6FF' }]}>
+                <Mail size={18} color="#2563EB" />
               </View>
               <View>
                 <Text style={styles.contactLabel}>Email CSKH</Text>
@@ -185,7 +185,7 @@ export default function SupportScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#0F172A',
+    backgroundColor: '#F8FAFC',
   },
   header: {
     flexDirection: 'row',
@@ -193,42 +193,48 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 20,
     paddingVertical: 12,
+    backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
-    borderBottomColor: '#1E293B',
+    borderBottomColor: '#E2E8F0',
   },
   backBtn: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: '#1E293B',
+    backgroundColor: '#F1F5F9',
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerTitle: {
     fontSize: 18,
     fontWeight: '700',
-    color: '#F8FAFC',
+    color: '#0F172A',
   },
   scrollContent: {
     padding: 20,
     gap: 20,
   },
   contactCard: {
-    backgroundColor: '#1E293B',
+    backgroundColor: '#FFFFFF',
     borderRadius: 16,
     padding: 18,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#E2E8F0',
     gap: 14,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
+    elevation: 2,
   },
   contactTitle: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#F8FAFC',
+    color: '#0F172A',
   },
   contactSubtitle: {
     fontSize: 13,
-    color: '#94A3B8',
+    color: '#64748B',
     lineHeight: 18,
   },
   contactRow: {
@@ -242,12 +248,12 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#0F172A',
+    backgroundColor: '#F8FAFC',
     borderRadius: 12,
     padding: 12,
     gap: 10,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#E2E8F0',
   },
   contactIconCircle: {
     width: 36,
@@ -258,12 +264,12 @@ const styles = StyleSheet.create({
   },
   contactLabel: {
     fontSize: 11,
-    color: '#94A3B8',
+    color: '#64748B',
   },
   contactValue: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#F8FAFC',
+    color: '#0F172A',
     marginTop: 2,
   },
   workHoursRow: {
@@ -272,11 +278,11 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingTop: 8,
     borderTopWidth: 1,
-    borderTopColor: '#334155',
+    borderTopColor: '#F1F5F9',
   },
   workHoursText: {
     fontSize: 12,
-    color: '#94A3B8',
+    color: '#64748B',
   },
   faqSection: {
     gap: 12,
@@ -289,17 +295,22 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#F8FAFC',
+    color: '#0F172A',
   },
   faqList: {
     gap: 10,
   },
   faqCard: {
-    backgroundColor: '#1E293B',
+    backgroundColor: '#FFFFFF',
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#E2E8F0',
     overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 4,
+    elevation: 1,
   },
   faqHeader: {
     flexDirection: 'row',
@@ -314,7 +325,7 @@ const styles = StyleSheet.create({
   faqQuestion: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#F8FAFC',
+    color: '#0F172A',
     lineHeight: 20,
   },
   faqBody: {
@@ -324,7 +335,7 @@ const styles = StyleSheet.create({
   },
   faqAnswer: {
     fontSize: 13,
-    color: '#94A3B8',
+    color: '#475569',
     lineHeight: 20,
   },
 });

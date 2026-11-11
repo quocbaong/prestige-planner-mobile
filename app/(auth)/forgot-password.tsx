@@ -10,6 +10,7 @@ import {
   Platform,
   ScrollView,
   Alert,
+  StatusBar,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Mail, Lock, KeyRound, Eye, EyeOff, ArrowLeft, CheckCircle2 } from 'lucide-react-native';
@@ -107,6 +108,7 @@ export default function ForgotPasswordScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       style={styles.keyboardContainer}
     >
+      <StatusBar barStyle="dark-content" backgroundColor="#F8FAFC" />
       <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
         {/* Back Button */}
         <TouchableOpacity
@@ -114,7 +116,7 @@ export default function ForgotPasswordScreen() {
           onPress={() => (step === 2 ? setStep(1) : router.back())}
           disabled={loading}
         >
-          <ArrowLeft size={20} color="#94A3B8" />
+          <ArrowLeft size={20} color="#4F46E5" />
           <Text style={styles.backButtonText}>
             {step === 2 ? 'Quay lại bước 1' : 'Quay lại Đăng nhập'}
           </Text>
@@ -282,7 +284,7 @@ export default function ForgotPasswordScreen() {
 const styles = StyleSheet.create({
   keyboardContainer: {
     flex: 1,
-    backgroundColor: '#0F172A',
+    backgroundColor: '#F8FAFC',
   },
   scrollContent: {
     flexGrow: 1,
@@ -296,9 +298,9 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   backButtonText: {
-    color: '#94A3B8',
+    color: '#4F46E5',
     fontSize: 14,
-    fontWeight: '500',
+    fontWeight: '600',
   },
   header: {
     alignItems: 'center',
@@ -308,38 +310,40 @@ const styles = StyleSheet.create({
     width: 68,
     height: 68,
     borderRadius: 34,
-    backgroundColor: '#1E293B',
+    backgroundColor: '#FFFBEB',
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 16,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#FDE68A',
   },
   brandTitle: {
     fontSize: 24,
     fontWeight: '800',
-    color: '#F8FAFC',
+    color: '#0F172A',
     letterSpacing: -0.5,
   },
   tagline: {
     fontSize: 14,
-    color: '#94A3B8',
+    color: '#64748B',
     marginTop: 6,
     textAlign: 'center',
     maxWidth: 320,
   },
   card: {
-    backgroundColor: '#1E293B',
+    backgroundColor: '#FFFFFF',
     borderRadius: 20,
     padding: 24,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.3,
-    shadowRadius: 20,
-    elevation: 8,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.06,
+    shadowRadius: 16,
+    elevation: 3,
   },
   errorBanner: {
-    backgroundColor: '#7F1D1D',
+    backgroundColor: '#FEF2F2',
     borderRadius: 8,
     padding: 12,
     marginBottom: 16,
@@ -347,7 +351,7 @@ const styles = StyleSheet.create({
     borderLeftColor: '#EF4444',
   },
   errorText: {
-    color: '#FCA5A5',
+    color: '#DC2626',
     fontSize: 13,
     lineHeight: 18,
   },
@@ -357,16 +361,16 @@ const styles = StyleSheet.create({
   inputLabel: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#E2E8F0',
+    color: '#334155',
     marginBottom: 8,
   },
   inputWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#0F172A',
+    backgroundColor: '#F8FAFC',
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#E2E8F0',
     paddingHorizontal: 14,
     height: 52,
   },
@@ -375,14 +379,14 @@ const styles = StyleSheet.create({
   },
   textInput: {
     flex: 1,
-    color: '#F8FAFC',
+    color: '#0F172A',
     fontSize: 15,
   },
   eyeIcon: {
     padding: 6,
   },
   primaryButton: {
-    backgroundColor: '#D97706', // Amber 600
+    backgroundColor: '#4F46E5',
     borderRadius: 12,
     height: 52,
     justifyContent: 'center',
@@ -409,11 +413,11 @@ const styles = StyleSheet.create({
     marginTop: 24,
   },
   footerText: {
-    color: '#94A3B8',
+    color: '#64748B',
     fontSize: 14,
   },
   signupLink: {
-    color: '#38BDF8',
+    color: '#4F46E5',
     fontSize: 14,
     fontWeight: '700',
   },

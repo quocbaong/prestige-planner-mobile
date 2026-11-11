@@ -10,6 +10,7 @@ import {
   Platform,
   ScrollView,
   Alert,
+  StatusBar,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { User, Mail, Lock, Phone, Eye, EyeOff, UserPlus, ArrowLeft } from 'lucide-react-native';
@@ -92,6 +93,7 @@ export default function RegisterScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       style={styles.keyboardContainer}
     >
+      <StatusBar barStyle="dark-content" backgroundColor="#F8FAFC" />
       <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
         {/* Back Button */}
         <TouchableOpacity
@@ -99,7 +101,7 @@ export default function RegisterScreen() {
           onPress={() => router.back()}
           disabled={loading}
         >
-          <ArrowLeft size={20} color="#94A3B8" />
+          <ArrowLeft size={20} color="#4F46E5" />
           <Text style={styles.backButtonText}>Quay lại Đăng nhập</Text>
         </TouchableOpacity>
 
@@ -260,7 +262,7 @@ export default function RegisterScreen() {
 const styles = StyleSheet.create({
   keyboardContainer: {
     flex: 1,
-    backgroundColor: '#0F172A',
+    backgroundColor: '#F8FAFC',
   },
   scrollContent: {
     flexGrow: 1,
@@ -275,9 +277,9 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   backButtonText: {
-    color: '#94A3B8',
+    color: '#4F46E5',
     fontSize: 14,
-    fontWeight: '500',
+    fontWeight: '600',
   },
   header: {
     alignItems: 'center',
@@ -286,38 +288,40 @@ const styles = StyleSheet.create({
   brandTitle: {
     fontSize: 26,
     fontWeight: '800',
-    color: '#F8FAFC',
+    color: '#0F172A',
     letterSpacing: -0.5,
   },
   tagline: {
     fontSize: 13,
-    color: '#94A3B8',
+    color: '#64748B',
     marginTop: 4,
     textAlign: 'center',
   },
   card: {
-    backgroundColor: '#1E293B',
+    backgroundColor: '#FFFFFF',
     borderRadius: 20,
     padding: 24,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.3,
-    shadowRadius: 20,
-    elevation: 8,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.06,
+    shadowRadius: 16,
+    elevation: 3,
   },
   cardTitle: {
     fontSize: 22,
     fontWeight: '700',
-    color: '#F8FAFC',
+    color: '#0F172A',
     marginBottom: 6,
   },
   cardSubtitle: {
     fontSize: 14,
-    color: '#94A3B8',
+    color: '#64748B',
     marginBottom: 20,
   },
   errorBanner: {
-    backgroundColor: '#7F1D1D',
+    backgroundColor: '#FEF2F2',
     borderRadius: 8,
     padding: 12,
     marginBottom: 16,
@@ -325,7 +329,7 @@ const styles = StyleSheet.create({
     borderLeftColor: '#EF4444',
   },
   errorText: {
-    color: '#FCA5A5',
+    color: '#DC2626',
     fontSize: 13,
     lineHeight: 18,
   },
@@ -335,16 +339,16 @@ const styles = StyleSheet.create({
   inputLabel: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#E2E8F0',
+    color: '#334155',
     marginBottom: 8,
   },
   inputWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#0F172A',
+    backgroundColor: '#F8FAFC',
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#E2E8F0',
     paddingHorizontal: 14,
     height: 50,
   },
@@ -353,14 +357,14 @@ const styles = StyleSheet.create({
   },
   textInput: {
     flex: 1,
-    color: '#F8FAFC',
+    color: '#0F172A',
     fontSize: 15,
   },
   eyeIcon: {
     padding: 6,
   },
   primaryButton: {
-    backgroundColor: '#059669', // Emerald 600
+    backgroundColor: '#4F46E5',
     borderRadius: 12,
     height: 52,
     justifyContent: 'center',
@@ -388,11 +392,11 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   footerText: {
-    color: '#94A3B8',
+    color: '#64748B',
     fontSize: 14,
   },
   signupLink: {
-    color: '#38BDF8',
+    color: '#4F46E5',
     fontSize: 14,
     fontWeight: '700',
   },

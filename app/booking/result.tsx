@@ -185,7 +185,7 @@ export default function BookingResultScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle="light-content" backgroundColor="#0F172A" />
+      <StatusBar barStyle="dark-content" backgroundColor="#F8FAFC" />
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* Result Header Badge */}
@@ -409,28 +409,28 @@ export default function BookingResultScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#0F172A',
+    backgroundColor: '#F8FAFC',
   },
   centerScreen: {
     flex: 1,
-    backgroundColor: '#0F172A',
+    backgroundColor: '#F8FAFC',
     alignItems: 'center',
     justifyContent: 'center',
     padding: 24,
     gap: 12,
   },
   loadingText: {
-    color: '#94A3B8',
+    color: '#64748B',
     fontSize: 14,
   },
   errorTitle: {
     fontSize: 18,
     fontWeight: '700',
-    color: '#F8FAFC',
+    color: '#0F172A',
     marginTop: 8,
   },
   errorText: {
-    color: '#94A3B8',
+    color: '#64748B',
     fontSize: 14,
     textAlign: 'center',
   },
@@ -459,7 +459,7 @@ const styles = StyleSheet.create({
     width: 60,
     height: 60,
     borderRadius: 30,
-    backgroundColor: '#1E1B4B',
+    backgroundColor: '#EEF2FF',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 4,
@@ -467,12 +467,12 @@ const styles = StyleSheet.create({
   statusTitle: {
     fontSize: 22,
     fontWeight: '800',
-    color: '#F8FAFC',
+    color: '#0F172A',
     textAlign: 'center',
   },
   statusSubtitle: {
     fontSize: 14,
-    color: '#94A3B8',
+    color: '#64748B',
     textAlign: 'center',
     lineHeight: 20,
     paddingHorizontal: 16,
@@ -480,9 +480,9 @@ const styles = StyleSheet.create({
   manualRefreshPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#1E293B',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#E2E8F0',
     paddingVertical: 6,
     paddingHorizontal: 14,
     borderRadius: 20,
@@ -490,22 +490,27 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   manualRefreshText: {
-    color: '#818CF8',
+    color: '#4F46E5',
     fontSize: 12,
     fontWeight: '600',
   },
   card: {
-    backgroundColor: '#1E293B',
+    backgroundColor: '#FFFFFF',
     borderRadius: 16,
     padding: 18,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#E2E8F0',
     gap: 14,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
+    elevation: 2,
   },
   cardHeading: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#F8FAFC',
+    color: '#0F172A',
   },
   detailRow: {
     flexDirection: 'row',
@@ -514,46 +519,46 @@ const styles = StyleSheet.create({
   },
   detailLabel: {
     fontSize: 13,
-    color: '#94A3B8',
+    color: '#64748B',
   },
   detailValue: {
     fontSize: 14,
-    color: '#F8FAFC',
+    color: '#0F172A',
     fontWeight: '500',
     maxWidth: '65%',
     textAlign: 'right',
   },
   detailValueBold: {
     fontSize: 14,
-    color: '#818CF8',
+    color: '#4F46E5',
     fontWeight: '700',
   },
   dividerRow: {
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: '#334155',
+    borderTopColor: '#F1F5F9',
     marginTop: 4,
   },
   detailPrice: {
     fontSize: 18,
     fontWeight: '800',
-    color: '#10B981',
+    color: '#059669',
   },
   ticketItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#0F172A',
+    backgroundColor: '#F8FAFC',
     padding: 12,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#E2E8F0',
     gap: 12,
   },
   ticketIcon: {
     width: 36,
     height: 36,
     borderRadius: 8,
-    backgroundColor: '#1E293B',
+    backgroundColor: '#EEF2FF',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -564,11 +569,11 @@ const styles = StyleSheet.create({
   ticketName: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#F8FAFC',
+    color: '#0F172A',
   },
   ticketCode: {
     fontSize: 12,
-    color: '#94A3B8',
+    color: '#64748B',
   },
   ticketBadge: {
     paddingVertical: 3,
@@ -576,27 +581,32 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   badgeActive: {
-    backgroundColor: '#064E3B',
+    backgroundColor: '#ECFDF5',
   },
   badgePending: {
-    backgroundColor: '#78350F',
+    backgroundColor: '#FFFBEB',
   },
   ticketBadgeText: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: '#059669',
   },
   bottomBar: {
     position: 'absolute',
     bottom: 0,
     left: 0,
     right: 0,
-    backgroundColor: '#1E293B',
+    backgroundColor: '#FFFFFF',
     borderTopWidth: 1,
-    borderTopColor: '#334155',
+    borderTopColor: '#E2E8F0',
     paddingHorizontal: 20,
     paddingVertical: 12,
     gap: 10,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: -2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+    elevation: 8,
   },
   primaryBtn: {
     backgroundColor: '#4F46E5',
@@ -613,18 +623,18 @@ const styles = StyleSheet.create({
     fontSize: 15,
   },
   secondaryBtn: {
-    backgroundColor: '#0F172A',
+    backgroundColor: '#FFFFFF',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 12,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#E2E8F0',
     gap: 8,
   },
   secondaryBtnText: {
-    color: '#818CF8',
+    color: '#4F46E5',
     fontWeight: '600',
     fontSize: 14,
   },
