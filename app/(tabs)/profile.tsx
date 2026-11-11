@@ -62,7 +62,7 @@ export default function ProfileTabScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle="light-content" backgroundColor="#0F172A" />
+      <StatusBar barStyle="dark-content" backgroundColor="#F8FAFC" />
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* Header */}
         <View style={styles.header}>
@@ -73,17 +73,17 @@ export default function ProfileTabScreen() {
         {/* Profile Identity Card */}
         <View style={styles.profileCard}>
           <View style={styles.avatar}>
-            <User size={36} color="#F8FAFC" />
+            <User size={36} color="#FFFFFF" />
           </View>
           <View style={styles.profileDetails}>
             <Text style={styles.userName}>{user?.fullName || 'Người tham dự'}</Text>
             <View style={styles.roleRow}>
               <View style={styles.roleBadge}>
-                <ShieldCheck size={14} color="#818CF8" />
+                <ShieldCheck size={14} color="#4F46E5" />
                 <Text style={styles.roleBadgeText}>Role: {user?.role || 'ATTENDEE'}</Text>
               </View>
               <View style={[styles.networkBadge, isOffline ? styles.bgOffline : styles.bgOnline]}>
-                {isOffline ? <WifiOff size={13} color="#F59E0B" /> : <Wifi size={13} color="#10B981" />}
+                {isOffline ? <WifiOff size={13} color="#D97706" /> : <Wifi size={13} color="#059669" />}
                 <Text style={[styles.networkText, isOffline ? styles.textOffline : styles.textOnline]}>
                   {isOffline ? 'Offline' : 'Online'}
                 </Text>
@@ -99,8 +99,8 @@ export default function ProfileTabScreen() {
             onPress={() => router.push('/(tabs)/tickets')}
             activeOpacity={0.8}
           >
-            <View style={[styles.quickNavIconBox, { backgroundColor: '#312E81' }]}>
-              <Ticket size={20} color="#818CF8" />
+            <View style={[styles.quickNavIconBox, { backgroundColor: '#EEF2FF' }]}>
+              <Ticket size={20} color="#4F46E5" />
             </View>
             <View style={styles.quickNavTextBox}>
               <Text style={styles.quickNavTitle}>Ví vé của tôi</Text>
@@ -113,8 +113,8 @@ export default function ProfileTabScreen() {
             onPress={() => router.push('/(tabs)/favorites')}
             activeOpacity={0.8}
           >
-            <View style={[styles.quickNavIconBox, { backgroundColor: '#4C0519' }]}>
-              <Heart size={20} color="#F43F5E" />
+            <View style={[styles.quickNavIconBox, { backgroundColor: '#FFE4E6' }]}>
+              <Heart size={20} color="#E11D48" />
             </View>
             <View style={styles.quickNavTextBox}>
               <Text style={styles.quickNavTitle}>Sự kiện đã lưu</Text>
@@ -132,14 +132,14 @@ export default function ProfileTabScreen() {
             onPress={() => router.push('/profile/edit')}
             activeOpacity={0.7}
           >
-            <View style={[styles.menuIconBox, { backgroundColor: '#312E81' }]}>
-              <Edit3 size={18} color="#818CF8" />
+            <View style={[styles.menuIconBox, { backgroundColor: '#EEF2FF' }]}>
+              <Edit3 size={18} color="#4F46E5" />
             </View>
             <View style={styles.menuTextBox}>
               <Text style={styles.menuTitle}>Chỉnh sửa thông tin</Text>
               <Text style={styles.menuSub}>Cập nhật tên, số điện thoại, địa chỉ</Text>
             </View>
-            <ChevronRight size={18} color="#64748B" />
+            <ChevronRight size={18} color="#94A3B8" />
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -147,14 +147,14 @@ export default function ProfileTabScreen() {
             onPress={() => router.push('/profile/change-password')}
             activeOpacity={0.7}
           >
-            <View style={[styles.menuIconBox, { backgroundColor: '#1E3A8A' }]}>
-              <Lock size={18} color="#60A5FA" />
+            <View style={[styles.menuIconBox, { backgroundColor: '#EFF6FF' }]}>
+              <Lock size={18} color="#2563EB" />
             </View>
             <View style={styles.menuTextBox}>
               <Text style={styles.menuTitle}>Đổi mật khẩu</Text>
               <Text style={styles.menuSub}>Bảo mật tài khoản cá nhân</Text>
             </View>
-            <ChevronRight size={18} color="#64748B" />
+            <ChevronRight size={18} color="#94A3B8" />
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -167,14 +167,14 @@ export default function ProfileTabScreen() {
             }
             activeOpacity={0.7}
           >
-            <View style={[styles.menuIconBox, { backgroundColor: '#78350F' }]}>
-              <Star size={18} color="#F59E0B" />
+            <View style={[styles.menuIconBox, { backgroundColor: '#FEF3C7' }]}>
+              <Star size={18} color="#D97706" />
             </View>
             <View style={styles.menuTextBox}>
               <Text style={styles.menuTitle}>Đánh giá sự kiện</Text>
               <Text style={styles.menuSub}>Chia sẻ trải nghiệm các sự kiện đã tham gia</Text>
             </View>
-            <ChevronRight size={18} color="#64748B" />
+            <ChevronRight size={18} color="#94A3B8" />
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -182,14 +182,14 @@ export default function ProfileTabScreen() {
             onPress={() => router.push('/notifications')}
             activeOpacity={0.7}
           >
-            <View style={[styles.menuIconBox, { backgroundColor: '#1E293B' }]}>
-              <Bell size={18} color="#60A5FA" />
+            <View style={[styles.menuIconBox, { backgroundColor: '#F1F5F9' }]}>
+              <Bell size={18} color="#475569" />
             </View>
             <View style={styles.menuTextBox}>
               <Text style={styles.menuTitle}>Thông báo hệ thống</Text>
               <Text style={styles.menuSub}>Nhắc lịch sự kiện và vé điện tử</Text>
             </View>
-            <ChevronRight size={18} color="#64748B" />
+            <ChevronRight size={18} color="#94A3B8" />
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -197,14 +197,14 @@ export default function ProfileTabScreen() {
             onPress={() => router.push('/profile/support')}
             activeOpacity={0.7}
           >
-            <View style={[styles.menuIconBox, { backgroundColor: '#064E3B' }]}>
-              <HelpCircle size={18} color="#34D399" />
+            <View style={[styles.menuIconBox, { backgroundColor: '#ECFDF5' }]}>
+              <HelpCircle size={18} color="#059669" />
             </View>
             <View style={styles.menuTextBox}>
               <Text style={styles.menuTitle}>Trợ giúp & FAQ</Text>
               <Text style={styles.menuSub}>Hướng dẫn thanh toán, hoàn vé & check-in</Text>
             </View>
-            <ChevronRight size={18} color="#64748B" />
+            <ChevronRight size={18} color="#94A3B8" />
           </TouchableOpacity>
         </View>
 
@@ -263,7 +263,7 @@ export default function ProfileTabScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#0F172A',
+    backgroundColor: '#F8FAFC',
   },
   scrollContent: {
     padding: 20,
@@ -275,22 +275,27 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 26,
     fontWeight: '800',
-    color: '#F8FAFC',
+    color: '#0F172A',
   },
   subtitle: {
     fontSize: 13,
-    color: '#94A3B8',
+    color: '#64748B',
     marginTop: 4,
   },
   profileCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#1E293B',
+    backgroundColor: '#FFFFFF',
     padding: 16,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#E2E8F0',
     gap: 14,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
+    elevation: 2,
   },
   avatar: {
     width: 60,
@@ -307,7 +312,7 @@ const styles = StyleSheet.create({
   userName: {
     fontSize: 18,
     fontWeight: '700',
-    color: '#F8FAFC',
+    color: '#0F172A',
   },
   roleRow: {
     flexDirection: 'row',
@@ -317,14 +322,14 @@ const styles = StyleSheet.create({
   roleBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#312E81',
+    backgroundColor: '#EEF2FF',
     paddingVertical: 3,
     paddingHorizontal: 8,
     borderRadius: 6,
     gap: 4,
   },
   roleBadgeText: {
-    color: '#C7D2FE',
+    color: '#4F46E5',
     fontSize: 11,
     fontWeight: '600',
   },
@@ -337,20 +342,20 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   bgOnline: {
-    backgroundColor: '#064E3B',
+    backgroundColor: '#DCFCE7',
   },
   bgOffline: {
-    backgroundColor: '#78350F',
+    backgroundColor: '#FEF3C7',
   },
   networkText: {
     fontSize: 11,
     fontWeight: '600',
   },
   textOnline: {
-    color: '#A7F3D0',
+    color: '#15803D',
   },
   textOffline: {
-    color: '#FDE68A',
+    color: '#B45309',
   },
   quickNavRow: {
     flexDirection: 'row',
@@ -358,12 +363,17 @@ const styles = StyleSheet.create({
   },
   quickNavCard: {
     flex: 1,
-    backgroundColor: '#1E293B',
+    backgroundColor: '#FFFFFF',
     borderRadius: 14,
     padding: 14,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#E2E8F0',
     gap: 10,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 4,
+    elevation: 2,
   },
   quickNavIconBox: {
     width: 36,
@@ -378,27 +388,32 @@ const styles = StyleSheet.create({
   quickNavTitle: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#F8FAFC',
+    color: '#0F172A',
   },
   quickNavSub: {
     fontSize: 11,
-    color: '#94A3B8',
+    color: '#64748B',
   },
   menuSection: {
-    backgroundColor: '#1E293B',
+    backgroundColor: '#FFFFFF',
     borderRadius: 16,
     paddingHorizontal: 16,
     paddingTop: 16,
     paddingBottom: 4,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#E2E8F0',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 4,
+    elevation: 2,
   },
   menuItem: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: 14,
     borderBottomWidth: 1,
-    borderBottomColor: '#334155',
+    borderBottomColor: '#F1F5F9',
     gap: 12,
   },
   menuIconBox: {
@@ -415,24 +430,29 @@ const styles = StyleSheet.create({
   menuTitle: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#F8FAFC',
+    color: '#0F172A',
   },
   menuSub: {
     fontSize: 11,
-    color: '#94A3B8',
+    color: '#64748B',
   },
   section: {
-    backgroundColor: '#1E293B',
+    backgroundColor: '#FFFFFF',
     padding: 16,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#E2E8F0',
     gap: 10,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 4,
+    elevation: 2,
   },
   sectionHeader: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#818CF8',
+    color: '#4F46E5',
     textTransform: 'uppercase',
     marginBottom: 4,
   },
@@ -443,12 +463,12 @@ const styles = StyleSheet.create({
   },
   infoLabel: {
     fontSize: 13,
-    color: '#94A3B8',
+    color: '#64748B',
   },
   infoValue: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#F8FAFC',
+    color: '#0F172A',
     flex: 1,
     textAlign: 'right',
   },
@@ -456,17 +476,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#1E293B',
+    backgroundColor: '#FFFFFF',
     paddingVertical: 14,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#7F1D1D',
+    borderColor: '#FCA5A5',
     gap: 8,
     marginTop: 4,
     marginBottom: 12,
   },
   logoutText: {
-    color: '#EF4444',
+    color: '#DC2626',
     fontSize: 15,
     fontWeight: '600',
   },

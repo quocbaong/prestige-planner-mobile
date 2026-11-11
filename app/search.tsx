@@ -224,20 +224,20 @@ export default function SearchScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle="light-content" backgroundColor="#0F172A" />
+      <StatusBar barStyle="dark-content" backgroundColor="#F8FAFC" />
       <View style={styles.container}>
         {/* Search Header */}
         <View style={styles.searchHeader}>
           <TouchableOpacity style={styles.backButton} onPress={() => router.back()} activeOpacity={0.7}>
-            <ArrowLeft size={22} color="#F8FAFC" />
+            <ArrowLeft size={22} color="#0F172A" />
           </TouchableOpacity>
 
           <View style={styles.searchInputContainer}>
-            <Search size={18} color="#94A3B8" />
+            <Search size={18} color="#64748B" />
             <TextInput
               style={styles.input}
               placeholder="Tìm kiếm sự kiện..."
-              placeholderTextColor="#64748B"
+              placeholderTextColor="#94A3B8"
               value={query}
               onChangeText={handleQueryChange}
               autoFocus
@@ -245,7 +245,7 @@ export default function SearchScreen() {
             />
             {query.length > 0 && (
               <TouchableOpacity onPress={() => handleQueryChange('')}>
-                <X size={18} color="#94A3B8" />
+                <X size={18} color="#64748B" />
               </TouchableOpacity>
             )}
           </View>
@@ -317,17 +317,17 @@ export default function SearchScreen() {
           {/* Error Banner when results exist but latest query failed */}
           {error && results.length > 0 && (
             <View style={styles.errorBanner}>
-              <AlertCircle size={16} color="#F59E0B" />
+              <AlertCircle size={16} color="#B45309" />
               <Text style={styles.errorBannerText}>{error}</Text>
               <TouchableOpacity onPress={() => performSearch(debouncedQuery, selectedCity, selectedCategory)}>
-                <RefreshCw size={14} color="#818CF8" />
+                <RefreshCw size={14} color="#B45309" />
               </TouchableOpacity>
             </View>
           )}
 
           {loading && results.length === 0 ? (
             <View style={styles.centerContainer}>
-              <ActivityIndicator size="large" color="#6366F1" />
+              <ActivityIndicator size="large" color="#4F46E5" />
             </View>
           ) : error && results.length === 0 ? (
             <View style={styles.centerContainer}>
@@ -344,7 +344,7 @@ export default function SearchScreen() {
             </View>
           ) : results.length === 0 ? (
             <View style={styles.centerContainer}>
-              <Layers size={40} color="#475569" />
+              <Layers size={40} color="#94A3B8" />
               <Text style={styles.noResultTitle}>Không tìm thấy kết quả nào</Text>
               <Text style={styles.noResultSubtitle}>Thử tìm kiếm với từ khóa hoặc bộ lọc khác</Text>
             </View>
@@ -361,7 +361,7 @@ export default function SearchScreen() {
                     <Image source={{ uri: event.thumbnailUrl || event.bannerUrl }} style={styles.cardImage} resizeMode="cover" />
                   ) : (
                     <View style={styles.cardPlaceholder}>
-                      <Calendar size={24} color="#64748B" />
+                      <Calendar size={24} color="#94A3B8" />
                     </View>
                   )}
 
@@ -377,11 +377,11 @@ export default function SearchScreen() {
 
                     <View style={styles.cardMeta}>
                       <View style={styles.metaRow}>
-                        <Calendar size={13} color="#94A3B8" />
+                        <Calendar size={13} color="#64748B" />
                         <Text style={styles.metaText}>{formatDate(event.startDate)}</Text>
                       </View>
                       <View style={styles.metaRow}>
-                        <MapPin size={13} color="#94A3B8" />
+                        <MapPin size={13} color="#64748B" />
                         <Text style={styles.metaText} numberOfLines={1}>
                           {event.venue || event.city}
                         </Text>
@@ -419,7 +419,7 @@ export default function SearchScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#0F172A',
+    backgroundColor: '#F8FAFC',
   },
   container: {
     flex: 1,
@@ -438,23 +438,23 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#1E293B',
+    backgroundColor: '#FFFFFF',
     borderRadius: 12,
     paddingHorizontal: 12,
     height: 46,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#E2E8F0',
     gap: 8,
   },
   input: {
     flex: 1,
-    color: '#F8FAFC',
+    color: '#0F172A',
     fontSize: 14,
   },
   filterSection: {
     paddingVertical: 8,
     borderBottomWidth: 1,
-    borderBottomColor: '#1E293B',
+    borderBottomColor: '#E2E8F0',
     gap: 8,
   },
   filterRow: {
@@ -463,7 +463,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   filterTitle: {
-    color: '#94A3B8',
+    color: '#64748B',
     fontSize: 12,
     fontWeight: '600',
     marginRight: 4,
@@ -472,16 +472,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 16,
-    backgroundColor: '#1E293B',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#E2E8F0',
   },
   filterChipActive: {
     backgroundColor: '#4F46E5',
-    borderColor: '#6366F1',
+    borderColor: '#4F46E5',
   },
   filterChipText: {
-    color: '#94A3B8',
+    color: '#64748B',
     fontSize: 12,
     fontWeight: '500',
   },
@@ -512,7 +512,7 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   noResultTitle: {
-    color: '#F8FAFC',
+    color: '#0F172A',
     fontSize: 16,
     fontWeight: '700',
   },
@@ -526,7 +526,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   errorSubtitle: {
-    color: '#94A3B8',
+    color: '#64748B',
     fontSize: 13,
     textAlign: 'center',
   },
@@ -544,7 +544,9 @@ const styles = StyleSheet.create({
   },
   errorBanner: {
     marginBottom: 12,
-    backgroundColor: '#78350F',
+    backgroundColor: '#FEF3C7',
+    borderWidth: 1,
+    borderColor: '#FDE68A',
     paddingVertical: 8,
     paddingHorizontal: 12,
     borderRadius: 8,
@@ -555,16 +557,17 @@ const styles = StyleSheet.create({
   },
   errorBannerText: {
     flex: 1,
-    color: '#FEF3C7',
+    color: '#92400E',
     fontSize: 12,
+    fontWeight: '500',
   },
   resultCard: {
     flexDirection: 'row',
-    backgroundColor: '#1E293B',
+    backgroundColor: '#FFFFFF',
     borderRadius: 12,
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#E2E8F0',
   },
   cardImage: {
     width: 90,
@@ -573,7 +576,7 @@ const styles = StyleSheet.create({
   cardPlaceholder: {
     width: 90,
     height: 95,
-    backgroundColor: '#334155',
+    backgroundColor: '#F1F5F9',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -589,19 +592,19 @@ const styles = StyleSheet.create({
   },
   categoryBadge: {
     fontSize: 10,
-    color: '#818CF8',
+    color: '#4F46E5',
     fontWeight: '700',
     textTransform: 'uppercase',
   },
   priceBadge: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#10B981',
+    color: '#059669',
   },
   cardTitle: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#F8FAFC',
+    color: '#0F172A',
     marginVertical: 2,
   },
   cardMeta: {
@@ -614,20 +617,20 @@ const styles = StyleSheet.create({
   },
   metaText: {
     fontSize: 11,
-    color: '#94A3B8',
+    color: '#64748B',
   },
   loadMoreButton: {
     marginTop: 8,
-    backgroundColor: '#1E293B',
+    backgroundColor: '#FFFFFF',
     paddingVertical: 12,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#E2E8F0',
     alignItems: 'center',
     justifyContent: 'center',
   },
   loadMoreButtonText: {
-    color: '#818CF8',
+    color: '#4F46E5',
     fontSize: 13,
     fontWeight: '600',
   },

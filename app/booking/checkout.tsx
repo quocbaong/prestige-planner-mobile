@@ -451,7 +451,7 @@ export default function CheckoutScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle="light-content" backgroundColor="#0F172A" />
+      <StatusBar barStyle="dark-content" backgroundColor="#F8FAFC" />
 
       {/* Header */}
       <View style={styles.header}>
@@ -461,7 +461,7 @@ export default function CheckoutScreen() {
           disabled={cancelling}
           activeOpacity={0.7}
         >
-          <ArrowLeft size={22} color="#F8FAFC" />
+          <ArrowLeft size={22} color="#0F172A" />
         </TouchableOpacity>
         <View style={styles.headerTitleBox}>
           <Text style={styles.headerTitle}>Thanh toán VietQR</Text>
@@ -474,7 +474,7 @@ export default function CheckoutScreen() {
           onPress={handleCancelOrder}
           disabled={cancelling}
         >
-          <XCircle size={18} color="#94A3B8" />
+          <XCircle size={18} color="#64748B" />
         </TouchableOpacity>
       </View>
 
@@ -655,28 +655,28 @@ export default function CheckoutScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#0F172A',
+    backgroundColor: '#F8FAFC',
   },
   centerScreen: {
     flex: 1,
-    backgroundColor: '#0F172A',
+    backgroundColor: '#F8FAFC',
     alignItems: 'center',
     justifyContent: 'center',
     padding: 24,
     gap: 12,
   },
   loadingText: {
-    color: '#94A3B8',
+    color: '#64748B',
     fontSize: 14,
   },
   errorTitle: {
     fontSize: 18,
     fontWeight: '700',
-    color: '#F8FAFC',
+    color: '#0F172A',
     marginTop: 8,
   },
   errorText: {
-    color: '#94A3B8',
+    color: '#64748B',
     fontSize: 14,
     textAlign: 'center',
   },
@@ -696,8 +696,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 16,
     paddingVertical: 12,
+    backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
-    borderBottomColor: '#1E293B',
+    borderBottomColor: '#E2E8F0',
     gap: 12,
   },
   backButton: {
@@ -709,11 +710,11 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 18,
     fontWeight: '700',
-    color: '#F8FAFC',
+    color: '#0F172A',
   },
   headerSubtitle: {
     fontSize: 12,
-    color: '#94A3B8',
+    color: '#64748B',
     marginTop: 2,
   },
   cancelLink: {
@@ -727,17 +728,17 @@ const styles = StyleSheet.create({
   timerBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#1E293B',
+    backgroundColor: '#FFFBEB',
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#FDE68A',
     borderRadius: 10,
     paddingHorizontal: 14,
     paddingVertical: 10,
     gap: 10,
   },
   timerBannerUrgent: {
-    borderColor: '#EF4444',
-    backgroundColor: 'rgba(239, 68, 68, 0.1)',
+    borderColor: '#FCA5A5',
+    backgroundColor: '#FEF2F2',
   },
   timerTextBox: {
     flexDirection: 'row',
@@ -745,56 +746,65 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   timerLabel: {
-    color: '#94A3B8',
+    color: '#B45309',
     fontSize: 13,
   },
   timerValue: {
-    color: '#F59E0B',
+    color: '#D97706',
     fontSize: 15,
     fontWeight: '800',
   },
   timerValueUrgent: {
-    color: '#EF4444',
+    color: '#DC2626',
   },
   reconCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#78350F',
+    backgroundColor: '#FFFBEB',
+    borderWidth: 1,
+    borderColor: '#FDE68A',
     borderRadius: 10,
     padding: 14,
     gap: 12,
   },
   reconTitle: {
-    color: '#FEF3C7',
+    color: '#92400E',
     fontSize: 14,
     fontWeight: '700',
   },
   reconText: {
-    color: '#FDE68A',
+    color: '#B45309',
     fontSize: 12,
     lineHeight: 18,
   },
   checkAgainBtn: {
-    backgroundColor: '#92400E',
+    backgroundColor: '#D97706',
     padding: 8,
     borderRadius: 8,
   },
   qrCard: {
-    backgroundColor: '#1E293B',
+    backgroundColor: '#FFFFFF',
     borderRadius: 16,
     padding: 20,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#E2E8F0',
     gap: 14,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    elevation: 4,
   },
   qrContainer: {
     backgroundColor: '#FFFFFF',
     padding: 14,
     borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
   },
   qrInstruction: {
-    color: '#F8FAFC',
+    color: '#0F172A',
     fontSize: 13,
     textAlign: 'center',
     lineHeight: 19,
@@ -804,28 +814,33 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: 'rgba(16, 185, 129, 0.1)',
+    backgroundColor: '#ECFDF5',
     paddingVertical: 6,
     paddingHorizontal: 12,
     borderRadius: 20,
   },
   autoDetectText: {
-    color: '#10B981',
+    color: '#059669',
     fontSize: 12,
     fontWeight: '600',
   },
   detailsCard: {
-    backgroundColor: '#1E293B',
+    backgroundColor: '#FFFFFF',
     borderRadius: 16,
     padding: 16,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#E2E8F0',
     gap: 14,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
+    elevation: 2,
   },
   cardHeading: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#F8FAFC',
+    color: '#0F172A',
     marginBottom: 2,
   },
   infoRow: {
@@ -835,11 +850,11 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   descriptionRow: {
-    backgroundColor: '#0F172A',
+    backgroundColor: '#FFFBEB',
     padding: 12,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#FDE68A',
   },
   infoCol: {
     flex: 1,
@@ -847,30 +862,30 @@ const styles = StyleSheet.create({
   },
   infoLabel: {
     fontSize: 11,
-    color: '#94A3B8',
+    color: '#64748B',
     textTransform: 'uppercase',
     fontWeight: '600',
   },
   infoValue: {
     fontSize: 15,
     fontWeight: '600',
-    color: '#F8FAFC',
+    color: '#0F172A',
   },
   infoAmount: {
     fontSize: 18,
     fontWeight: '800',
-    color: '#10B981',
+    color: '#059669',
   },
   descriptionValue: {
     fontSize: 15,
     fontWeight: '800',
-    color: '#F59E0B',
+    color: '#D97706',
     letterSpacing: 0.5,
   },
   copyBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#334155',
+    backgroundColor: '#EEF2FF',
     paddingVertical: 6,
     paddingHorizontal: 10,
     borderRadius: 6,
@@ -878,24 +893,24 @@ const styles = StyleSheet.create({
     marginLeft: 8,
   },
   copyBtnText: {
-    color: '#818CF8',
+    color: '#4F46E5',
     fontSize: 12,
     fontWeight: '600',
   },
   copyBtnSuccess: {
-    color: '#10B981',
+    color: '#059669',
   },
   securityNotice: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#064E3B',
+    backgroundColor: '#ECFDF5',
     borderRadius: 10,
     padding: 12,
     gap: 8,
   },
   securityText: {
     flex: 1,
-    color: '#A7F3D0',
+    color: '#065F46',
     fontSize: 12,
     lineHeight: 16,
   },
@@ -904,11 +919,16 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    backgroundColor: '#1E293B',
+    backgroundColor: '#FFFFFF',
     borderTopWidth: 1,
-    borderTopColor: '#334155',
+    borderTopColor: '#E2E8F0',
     paddingHorizontal: 20,
     paddingVertical: 12,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: -2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+    elevation: 8,
   },
   openBankBtn: {
     backgroundColor: '#4F46E5',

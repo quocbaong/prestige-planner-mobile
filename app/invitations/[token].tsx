@@ -161,7 +161,7 @@ export default function VipInvitationScreen() {
   if (authLoading) {
     return (
       <SafeAreaView style={styles.safeArea}>
-        <StatusBar barStyle="light-content" backgroundColor="#0F172A" />
+        <StatusBar barStyle="dark-content" backgroundColor="#F8FAFC" />
         <View style={styles.centerBox}>
           <ActivityIndicator size="large" color="#F59E0B" />
           <Text style={styles.centerText}>Đang xác thực phiên làm việc...</Text>
@@ -174,10 +174,10 @@ export default function VipInvitationScreen() {
   if (!isAuthenticated) {
     return (
       <SafeAreaView style={styles.safeArea}>
-        <StatusBar barStyle="light-content" backgroundColor="#0F172A" />
+        <StatusBar barStyle="dark-content" backgroundColor="#F8FAFC" />
         <View style={styles.header}>
           <TouchableOpacity style={styles.backBtn} onPress={() => router.replace('/(tabs)')}>
-            <Home size={20} color="#FFFFFF" />
+            <Home size={20} color="#0F172A" />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>Thư Mời Danh Dự</Text>
           <View style={{ width: 40 }} />
@@ -213,12 +213,12 @@ export default function VipInvitationScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle="light-content" backgroundColor="#0F172A" />
+      <StatusBar barStyle="dark-content" backgroundColor="#F8FAFC" />
 
       {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity style={styles.backBtn} onPress={() => router.replace('/(tabs)')}>
-          <ArrowLeft size={20} color="#FFFFFF" />
+          <ArrowLeft size={20} color="#0F172A" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Thư Mời Danh Dự</Text>
         <View style={{ width: 40 }} />
@@ -350,7 +350,7 @@ export default function VipInvitationScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#0F172A',
+    backgroundColor: '#F8FAFC',
   },
   header: {
     flexDirection: 'row',
@@ -358,21 +358,22 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 20,
     paddingVertical: 12,
+    backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
-    borderBottomColor: '#1E293B',
+    borderBottomColor: '#E2E8F0',
   },
   backBtn: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: '#1E293B',
+    backgroundColor: '#F1F5F9',
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerTitle: {
     fontSize: 18,
     fontWeight: '700',
-    color: '#F8FAFC',
+    color: '#0F172A',
   },
   scrollContent: {
     flexGrow: 1,
@@ -388,7 +389,7 @@ const styles = StyleSheet.create({
   },
   centerText: {
     fontSize: 14,
-    color: '#94A3B8',
+    color: '#64748B',
     textAlign: 'center',
     lineHeight: 22,
   },
@@ -396,9 +397,9 @@ const styles = StyleSheet.create({
     width: 96,
     height: 96,
     borderRadius: 48,
-    backgroundColor: 'rgba(245, 158, 11, 0.15)',
+    backgroundColor: '#FFFBEB',
     borderWidth: 2,
-    borderColor: 'rgba(245, 158, 11, 0.3)',
+    borderColor: '#FDE68A',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 8,
@@ -406,12 +407,12 @@ const styles = StyleSheet.create({
   vipTitle: {
     fontSize: 22,
     fontWeight: '900',
-    color: '#F59E0B',
+    color: '#D97706',
     letterSpacing: 2,
   },
   vipSubtitle: {
     fontSize: 14,
-    color: '#94A3B8',
+    color: '#64748B',
     textAlign: 'center',
     lineHeight: 22,
     maxWidth: 320,
@@ -423,12 +424,17 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   vipCard: {
-    backgroundColor: '#1E293B',
+    backgroundColor: '#FFFFFF',
     borderRadius: 24,
     borderWidth: 1.5,
     borderColor: '#F59E0B',
     padding: 24,
     gap: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    elevation: 4,
   },
   vipBadgeRow: {
     flexDirection: 'row',
@@ -439,28 +445,28 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: 'rgba(245, 158, 11, 0.15)',
+    backgroundColor: '#FFFBEB',
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: 'rgba(245, 158, 11, 0.3)',
+    borderColor: '#FDE68A',
   },
   vipTagText: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#F59E0B',
+    color: '#D97706',
     letterSpacing: 1,
   },
   eventTitle: {
     fontSize: 22,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: '#0F172A',
     lineHeight: 30,
   },
   divider: {
     height: 1,
-    backgroundColor: '#334155',
+    backgroundColor: '#F1F5F9',
   },
   detailsList: {
     gap: 10,
@@ -472,12 +478,12 @@ const styles = StyleSheet.create({
   },
   detailLabel: {
     fontSize: 13,
-    color: '#94A3B8',
+    color: '#64748B',
     width: 80,
   },
   detailValue: {
     fontSize: 14,
-    color: '#E2E8F0',
+    color: '#0F172A',
     flex: 1,
     fontWeight: '500',
   },
@@ -485,30 +491,30 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    backgroundColor: 'rgba(16, 185, 129, 0.15)',
+    backgroundColor: '#ECFDF5',
     borderWidth: 1,
-    borderColor: 'rgba(16, 185, 129, 0.3)',
+    borderColor: '#A7F3D0',
     borderRadius: 14,
     padding: 14,
     marginTop: 8,
   },
   successText: {
     fontSize: 13,
-    color: '#34D399',
+    color: '#059669',
     flex: 1,
     lineHeight: 18,
     fontWeight: '500',
   },
   pendingNoticeBox: {
-    backgroundColor: 'rgba(245, 158, 11, 0.1)',
+    backgroundColor: '#FFFBEB',
     borderRadius: 12,
     padding: 12,
     borderWidth: 1,
-    borderColor: 'rgba(245, 158, 11, 0.2)',
+    borderColor: '#FDE68A',
   },
   pendingNoticeText: {
     fontSize: 13,
-    color: '#FBBF24',
+    color: '#B45309',
     textAlign: 'center',
     lineHeight: 18,
   },
@@ -533,14 +539,14 @@ const styles = StyleSheet.create({
   },
   homeBtnText: {
     fontSize: 14,
-    color: '#94A3B8',
+    color: '#64748B',
     fontWeight: '600',
   },
   retryBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#334155',
+    backgroundColor: '#4F46E5',
     paddingVertical: 10,
     paddingHorizontal: 16,
     borderRadius: 10,
@@ -553,6 +559,6 @@ const styles = StyleSheet.create({
   errorTitle: {
     fontSize: 18,
     fontWeight: '700',
-    color: '#F87171',
+    color: '#DC2626',
   },
 });

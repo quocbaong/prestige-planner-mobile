@@ -260,12 +260,12 @@ export default function DiscoveryHomeScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle="light-content" backgroundColor="#0F172A" />
+      <StatusBar barStyle="dark-content" backgroundColor="#F8FAFC" />
       <View style={styles.container}>
         {/* Top Bar */}
         <View style={styles.topBar}>
           <View style={styles.locationContainer}>
-            <MapPin size={18} color="#818CF8" />
+            <MapPin size={18} color="#4F46E5" />
             <Text style={styles.locationText}>Hồ Chí Minh, VN</Text>
           </View>
           <TouchableOpacity
@@ -273,13 +273,13 @@ export default function DiscoveryHomeScreen() {
             onPress={handleNotificationPress}
             activeOpacity={0.7}
           >
-            <Bell size={20} color="#F8FAFC" />
+            <Bell size={20} color="#0F172A" />
           </TouchableOpacity>
         </View>
 
         <ScrollView
           showsVerticalScrollIndicator={false}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#6366F1" />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#4F46E5" />}
           contentContainerStyle={styles.scrollContent}
         >
           {/* Greeting */}
@@ -295,7 +295,7 @@ export default function DiscoveryHomeScreen() {
               <TextInput
                 style={styles.searchInput}
                 placeholder="Tìm tên sự kiện, ca sĩ, địa điểm..."
-                placeholderTextColor="#64748B"
+                placeholderTextColor="#94A3B8"
                 value={searchQuery}
                 onChangeText={handleSearchChange}
                 returnKeyType="search"
@@ -550,7 +550,7 @@ export default function DiscoveryHomeScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#0F172A',
+    backgroundColor: '#F8FAFC',
   },
   container: {
     flex: 1,
@@ -568,19 +568,24 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   locationText: {
-    color: '#F8FAFC',
+    color: '#0F172A',
     fontSize: 15,
-    fontWeight: '600',
+    fontWeight: '700',
   },
   bellButton: {
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: '#1E293B',
+    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#E2E8F0',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 2,
+    elevation: 1,
   },
   scrollContent: {
     paddingBottom: 32,
@@ -593,11 +598,11 @@ const styles = StyleSheet.create({
   greetingTitle: {
     fontSize: 26,
     fontWeight: '800',
-    color: '#F8FAFC',
+    color: '#0F172A',
   },
   greetingSubtitle: {
     fontSize: 14,
-    color: '#94A3B8',
+    color: '#64748B',
   },
   searchRow: {
     flexDirection: 'row',
@@ -608,17 +613,22 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#1E293B',
+    backgroundColor: '#FFFFFF',
     borderRadius: 12,
     paddingHorizontal: 14,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#E2E8F0',
     gap: 10,
     height: 48,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 3,
+    elevation: 1,
   },
   searchInput: {
     flex: 1,
-    color: '#F8FAFC',
+    color: '#0F172A',
     fontSize: 14,
   },
   filterButton: {
@@ -632,19 +642,19 @@ const styles = StyleSheet.create({
   quickTicketWidget: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#1E1B4B',
+    backgroundColor: '#EEF2FF',
     marginHorizontal: 20,
     padding: 14,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#4338CA',
+    borderColor: '#C7D2FE',
     gap: 12,
   },
   quickTicketIconContainer: {
     width: 42,
     height: 42,
     borderRadius: 21,
-    backgroundColor: '#312E81',
+    backgroundColor: '#E0E7FF',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -654,18 +664,18 @@ const styles = StyleSheet.create({
   },
   quickTicketBadge: {
     fontSize: 11,
-    color: '#A5B4FC',
+    color: '#4F46E5',
     fontWeight: '700',
     textTransform: 'uppercase',
   },
   quickTicketTitle: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: '#1E1B4B',
   },
   quickTicketMeta: {
     fontSize: 12,
-    color: '#CBD5E1',
+    color: '#4338CA',
   },
   sectionContainer: {
     gap: 12,
@@ -684,11 +694,11 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 18,
     fontWeight: '700',
-    color: '#F8FAFC',
+    color: '#0F172A',
   },
   feedCount: {
     fontSize: 13,
-    color: '#94A3B8',
+    color: '#64748B',
   },
   featuredList: {
     paddingHorizontal: 20,
@@ -698,7 +708,9 @@ const styles = StyleSheet.create({
     height: 180,
     borderRadius: 16,
     overflow: 'hidden',
-    backgroundColor: '#1E293B',
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
   },
   featuredImage: {
     width: '100%',
@@ -707,7 +719,7 @@ const styles = StyleSheet.create({
   featuredImagePlaceholder: {
     width: '100%',
     height: '100%',
-    backgroundColor: '#334155',
+    backgroundColor: '#F1F5F9',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -717,7 +729,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     padding: 14,
-    backgroundColor: 'rgba(15, 23, 42, 0.85)',
+    backgroundColor: 'rgba(15, 23, 42, 0.75)',
     gap: 4,
   },
   featuredCategoryBadge: {
@@ -757,18 +769,23 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     paddingHorizontal: 14,
     borderRadius: 20,
-    backgroundColor: '#1E293B',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#E2E8F0',
     gap: 6,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.03,
+    shadowRadius: 2,
+    elevation: 1,
   },
   categoryPillActive: {
     backgroundColor: '#4F46E5',
-    borderColor: '#6366F1',
+    borderColor: '#4F46E5',
   },
   categoryText: {
     fontSize: 13,
-    color: '#94A3B8',
+    color: '#475569',
     fontWeight: '600',
   },
   categoryTextActive: {
@@ -792,11 +809,16 @@ const styles = StyleSheet.create({
   },
   eventCard: {
     flexDirection: 'row',
-    backgroundColor: '#1E293B',
+    backgroundColor: '#FFFFFF',
     borderRadius: 14,
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#E2E8F0',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 3,
+    elevation: 1,
   },
   eventThumbnail: {
     width: 100,
@@ -805,7 +827,7 @@ const styles = StyleSheet.create({
   eventThumbnailPlaceholder: {
     width: 100,
     height: 110,
-    backgroundColor: '#334155',
+    backgroundColor: '#F1F5F9',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -821,19 +843,19 @@ const styles = StyleSheet.create({
   },
   eventCategoryTag: {
     fontSize: 11,
-    color: '#818CF8',
+    color: '#4F46E5',
     fontWeight: '700',
     textTransform: 'uppercase',
   },
   eventPriceTag: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#10B981',
+    color: '#059669',
   },
   eventTitle: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#F8FAFC',
+    color: '#0F172A',
     marginVertical: 4,
   },
   eventMeta: {
@@ -846,12 +868,12 @@ const styles = StyleSheet.create({
   },
   metaItemText: {
     fontSize: 12,
-    color: '#94A3B8',
+    color: '#64748B',
   },
   errorBanner: {
     marginHorizontal: 20,
     marginBottom: 12,
-    backgroundColor: '#78350F',
+    backgroundColor: '#FEF3C7',
     paddingVertical: 8,
     paddingHorizontal: 12,
     borderRadius: 8,
@@ -859,10 +881,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
+    borderWidth: 1,
+    borderColor: '#FDE68A',
   },
   errorBannerText: {
     flex: 1,
-    color: '#FEF3C7',
+    color: '#92400E',
     fontSize: 12,
   },
   errorContainer: {
@@ -873,11 +897,11 @@ const styles = StyleSheet.create({
   errorTitle: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#F8FAFC',
+    color: '#0F172A',
   },
   errorDescription: {
     fontSize: 13,
-    color: '#94A3B8',
+    color: '#64748B',
     textAlign: 'center',
   },
   retryButton: {
@@ -895,22 +919,27 @@ const styles = StyleSheet.create({
   loadMoreButton: {
     marginHorizontal: 20,
     marginTop: 16,
-    backgroundColor: '#1E293B',
+    backgroundColor: '#FFFFFF',
     paddingVertical: 12,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#E2E8F0',
     alignItems: 'center',
     justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.03,
+    shadowRadius: 2,
+    elevation: 1,
   },
   loadMoreButtonText: {
-    color: '#818CF8',
+    color: '#4F46E5',
     fontSize: 14,
     fontWeight: '600',
   },
   endOfListText: {
     textAlign: 'center',
-    color: '#64748B',
+    color: '#94A3B8',
     fontSize: 12,
     marginTop: 16,
   },
@@ -918,9 +947,9 @@ const styles = StyleSheet.create({
     marginHorizontal: 20,
     padding: 16,
     borderRadius: 12,
-    backgroundColor: '#1E293B',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#E2E8F0',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -928,31 +957,31 @@ const styles = StyleSheet.create({
   },
   featuredErrorText: {
     flex: 1,
-    color: '#CBD5E1',
+    color: '#475569',
     fontSize: 13,
   },
   featuredRetryBtn: {
-    backgroundColor: '#334155',
+    backgroundColor: '#F1F5F9',
     paddingVertical: 6,
     paddingHorizontal: 12,
     borderRadius: 6,
   },
   featuredRetryBtnText: {
-    color: '#818CF8',
+    color: '#4F46E5',
     fontSize: 12,
     fontWeight: '600',
   },
   featuredWarningPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#78350F',
+    backgroundColor: '#FEF3C7',
     paddingVertical: 4,
     paddingHorizontal: 8,
     borderRadius: 12,
     gap: 4,
   },
   featuredWarningText: {
-    color: '#FEF3C7',
+    color: '#92400E',
     fontSize: 11,
     fontWeight: '600',
   },

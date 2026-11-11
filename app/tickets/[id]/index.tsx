@@ -176,7 +176,7 @@ export default function TicketDetailScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle="light-content" backgroundColor="#0F172A" />
+      <StatusBar barStyle="dark-content" backgroundColor="#F8FAFC" />
 
       {/* Header */}
       <View style={styles.header}>
@@ -185,7 +185,7 @@ export default function TicketDetailScreen() {
           onPress={() => router.back()}
           accessibilityLabel="Quay lại"
         >
-          <ArrowLeft size={20} color="#FFFFFF" />
+          <ArrowLeft size={20} color="#0F172A" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Chi tiết vé điện tử</Text>
         <TouchableOpacity
@@ -193,7 +193,7 @@ export default function TicketDetailScreen() {
           onPress={handleShare}
           accessibilityLabel="Chia sẻ vé"
         >
-          <Share2 size={18} color="#94A3B8" />
+          <Share2 size={18} color="#64748B" />
         </TouchableOpacity>
       </View>
 
@@ -315,7 +315,7 @@ export default function TicketDetailScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#0F172A',
+    backgroundColor: '#F8FAFC',
   },
   header: {
     flexDirection: 'row',
@@ -323,17 +323,20 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 16,
     paddingVertical: 12,
+    backgroundColor: '#FFFFFF',
+    borderBottomWidth: 1,
+    borderBottomColor: '#E2E8F0',
   },
   headerTitle: {
     fontSize: 18,
     fontWeight: '700',
-    color: '#F8FAFC',
+    color: '#0F172A',
   },
   backButton: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: '#1E293B',
+    backgroundColor: '#F1F5F9',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -366,16 +369,18 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   ticketCard: {
-    backgroundColor: '#1E293B',
+    backgroundColor: '#FFFFFF',
     borderRadius: 24,
     width: '100%',
     maxWidth: 360,
     overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.25,
+    shadowOpacity: 0.08,
     shadowRadius: 12,
-    elevation: 8,
+    elevation: 4,
   },
   stubTop: {
     padding: 24,
@@ -392,22 +397,22 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   statusBadgeActive: {
-    backgroundColor: 'rgba(16, 185, 129, 0.15)',
+    backgroundColor: '#ECFDF5',
   },
   statusBadgeUsed: {
-    backgroundColor: 'rgba(148, 163, 184, 0.15)',
+    backgroundColor: '#F1F5F9',
   },
   statusBadgeCancelled: {
-    backgroundColor: 'rgba(239, 68, 68, 0.15)',
+    backgroundColor: '#FEF2F2',
   },
   statusBadgeRefunded: {
-    backgroundColor: 'rgba(168, 85, 247, 0.15)',
+    backgroundColor: '#FAF5FF',
   },
   statusBadgePending: {
-    backgroundColor: 'rgba(245, 158, 11, 0.15)',
+    backgroundColor: '#FFFBEB',
   },
   statusBadgeOffline: {
-    backgroundColor: 'rgba(245, 158, 11, 0.15)',
+    backgroundColor: '#FFFBEB',
     borderColor: '#F59E0B',
     borderWidth: 1,
   },
@@ -417,27 +422,27 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   statusTextActive: {
-    color: '#10B981',
+    color: '#059669',
   },
   statusTextUsed: {
-    color: '#94A3B8',
+    color: '#64748B',
   },
   statusTextCancelled: {
-    color: '#EF4444',
+    color: '#DC2626',
   },
   statusTextRefunded: {
-    color: '#C084FC',
+    color: '#9333EA',
   },
   statusTextPending: {
-    color: '#F59E0B',
+    color: '#D97706',
   },
   statusTextOffline: {
-    color: '#D97706',
+    color: '#B45309',
   },
   tierTag: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#312E81',
+    backgroundColor: '#EEF2FF',
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 12,
@@ -446,12 +451,12 @@ const styles = StyleSheet.create({
   tierTagText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#C7D2FE',
+    color: '#4F46E5',
   },
   eventTitle: {
     fontSize: 20,
     fontWeight: '800',
-    color: '#F8FAFC',
+    color: '#0F172A',
     lineHeight: 28,
   },
   metaRow: {
@@ -461,7 +466,7 @@ const styles = StyleSheet.create({
   },
   metaText: {
     fontSize: 13,
-    color: '#CBD5E1',
+    color: '#64748B',
     flex: 1,
   },
   perforationBox: {
@@ -475,21 +480,25 @@ const styles = StyleSheet.create({
     width: 24,
     height: 24,
     borderRadius: 12,
-    backgroundColor: '#0F172A',
+    backgroundColor: '#F8FAFC',
     marginLeft: -12,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
   },
   notchRight: {
     width: 24,
     height: 24,
     borderRadius: 12,
-    backgroundColor: '#0F172A',
+    backgroundColor: '#F8FAFC',
     marginRight: -12,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
   },
   dashedLine: {
     flex: 1,
     height: 1,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#CBD5E1',
     borderStyle: 'dashed',
   },
   stubBottom: {
@@ -512,37 +521,37 @@ const styles = StyleSheet.create({
   },
   fieldLabel: {
     fontSize: 11,
-    color: '#94A3B8',
+    color: '#64748B',
     fontWeight: '500',
   },
   fieldValue: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#F8FAFC',
+    color: '#0F172A',
   },
   fieldCode: {
     fontSize: 15,
     fontWeight: '800',
-    color: '#818CF8',
+    color: '#4F46E5',
     fontFamily: 'monospace',
   },
   copyNotice: {
     fontSize: 10,
-    color: '#6366F1',
+    color: '#4F46E5',
     fontWeight: '600',
     marginTop: 2,
   },
   ineligibleBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(239, 68, 68, 0.1)',
+    backgroundColor: '#FEF2F2',
     padding: 10,
     borderRadius: 10,
     gap: 8,
   },
   ineligibleText: {
     fontSize: 12,
-    color: '#EF4444',
+    color: '#DC2626',
     fontWeight: '600',
     flex: 1,
   },
@@ -550,13 +559,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#6366F1',
+    backgroundColor: '#4F46E5',
     borderRadius: 14,
     paddingVertical: 14,
     gap: 8,
   },
   qrCtaBtnUsed: {
-    backgroundColor: '#475569',
+    backgroundColor: '#94A3B8',
   },
   qrCtaBtnText: {
     fontSize: 14,
@@ -564,11 +573,13 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   guidelinesBox: {
-    backgroundColor: '#1E293B',
+    backgroundColor: '#FFFFFF',
     borderRadius: 16,
     padding: 16,
     width: '100%',
     maxWidth: 360,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
     gap: 8,
   },
   guidelineHeader: {
@@ -580,11 +591,11 @@ const styles = StyleSheet.create({
   guidelineTitle: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#F8FAFC',
+    color: '#0F172A',
   },
   guidelineBody: {
     fontSize: 12,
-    color: '#94A3B8',
+    color: '#64748B',
     lineHeight: 18,
   },
 });

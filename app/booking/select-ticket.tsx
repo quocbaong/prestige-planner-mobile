@@ -222,7 +222,7 @@ export default function SelectTicketScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle="light-content" backgroundColor="#0F172A" />
+      <StatusBar barStyle="dark-content" backgroundColor="#F8FAFC" />
 
       {/* Header */}
       <View style={styles.header}>
@@ -232,7 +232,7 @@ export default function SelectTicketScreen() {
           activeOpacity={0.7}
           disabled={submitting}
         >
-          <ArrowLeft size={22} color="#F8FAFC" />
+          <ArrowLeft size={22} color="#0F172A" />
         </TouchableOpacity>
         <View style={styles.headerTitleBox}>
           <Text style={styles.headerTitle}>Chọn hạng vé</Text>
@@ -296,7 +296,7 @@ export default function SelectTicketScreen() {
                         onPress={() => handleQuantityChange(tier, -1)}
                         disabled={qty === 0 || submitting}
                       >
-                        <Minus size={16} color={qty === 0 || submitting ? '#64748B' : '#FFFFFF'} />
+                        <Minus size={16} color={qty === 0 || submitting ? '#94A3B8' : '#0F172A'} />
                       </TouchableOpacity>
                       <Text style={styles.qtyValue}>{qty}</Text>
                       <TouchableOpacity
@@ -304,7 +304,7 @@ export default function SelectTicketScreen() {
                         onPress={() => handleQuantityChange(tier, 1)}
                         disabled={submitting}
                       >
-                        <Plus size={16} color={submitting ? '#64748B' : '#FFFFFF'} />
+                        <Plus size={16} color={submitting ? '#94A3B8' : '#0F172A'} />
                       </TouchableOpacity>
                     </View>
                   </View>
@@ -351,22 +351,22 @@ export default function SelectTicketScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#0F172A',
+    backgroundColor: '#F8FAFC',
   },
   centerScreen: {
     flex: 1,
-    backgroundColor: '#0F172A',
+    backgroundColor: '#F8FAFC',
     alignItems: 'center',
     justifyContent: 'center',
     padding: 24,
     gap: 12,
   },
   loadingText: {
-    color: '#94A3B8',
+    color: '#64748B',
     fontSize: 14,
   },
   errorText: {
-    color: '#EF4444',
+    color: '#DC2626',
     fontSize: 16,
     textAlign: 'center',
   },
@@ -386,8 +386,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 16,
     paddingVertical: 12,
+    backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
-    borderBottomColor: '#1E293B',
+    borderBottomColor: '#E2E8F0',
     gap: 12,
   },
   backButton: {
@@ -399,11 +400,11 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 18,
     fontWeight: '700',
-    color: '#F8FAFC',
+    color: '#0F172A',
   },
   headerSubtitle: {
     fontSize: 12,
-    color: '#94A3B8',
+    color: '#64748B',
     marginTop: 2,
   },
   scrollContent: {
@@ -412,41 +413,51 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   eventCard: {
-    backgroundColor: '#1E293B',
+    backgroundColor: '#FFFFFF',
     padding: 14,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#E2E8F0',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 3,
+    elevation: 1,
   },
   eventCardTitle: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#F8FAFC',
+    color: '#0F172A',
     marginBottom: 4,
   },
   eventCardMeta: {
     fontSize: 13,
-    color: '#94A3B8',
+    color: '#64748B',
   },
   sectionHeading: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#F8FAFC',
+    color: '#0F172A',
   },
   emptyContainer: {
     padding: 24,
     alignItems: 'center',
   },
   emptyText: {
-    color: '#94A3B8',
+    color: '#64748B',
   },
   tierCard: {
-    backgroundColor: '#1E293B',
+    backgroundColor: '#FFFFFF',
     padding: 16,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#E2E8F0',
     gap: 10,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+    elevation: 1,
   },
   tierHeader: {
     flexDirection: 'row',
@@ -461,12 +472,12 @@ const styles = StyleSheet.create({
   tierName: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#F8FAFC',
+    color: '#0F172A',
   },
   tierPrice: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#818CF8',
+    color: '#059669',
   },
   tierMetaRow: {
     flexDirection: 'row',
@@ -475,17 +486,17 @@ const styles = StyleSheet.create({
   },
   tierQuota: {
     fontSize: 12,
-    color: '#94A3B8',
+    color: '#64748B',
   },
   tierStatus: {
     fontSize: 12,
     fontWeight: '600',
   },
   statusAvail: {
-    color: '#10B981',
+    color: '#059669',
   },
   statusSoldOut: {
-    color: '#EF4444',
+    color: '#DC2626',
   },
   quantityRow: {
     flexDirection: 'row',
@@ -494,19 +505,19 @@ const styles = StyleSheet.create({
     marginTop: 6,
     paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: '#334155',
+    borderTopColor: '#F1F5F9',
   },
   qtyLabel: {
     fontSize: 14,
-    color: '#F8FAFC',
+    color: '#0F172A',
   },
   qtyControl: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#0F172A',
+    backgroundColor: '#F8FAFC',
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#E2E8F0',
   },
   qtyBtn: {
     paddingHorizontal: 12,
@@ -518,14 +529,14 @@ const styles = StyleSheet.create({
   qtyValue: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#F8FAFC',
+    color: '#0F172A',
     minWidth: 28,
     textAlign: 'center',
   },
   milestoneNotice: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#1E1B4B',
+    backgroundColor: '#EEF2FF',
     padding: 12,
     borderRadius: 8,
     gap: 10,
@@ -534,7 +545,7 @@ const styles = StyleSheet.create({
   milestoneNoticeText: {
     flex: 1,
     fontSize: 12,
-    color: '#C7D2FE',
+    color: '#312E81',
     lineHeight: 18,
   },
   bottomBar: {
@@ -542,26 +553,31 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    backgroundColor: '#1E293B',
+    backgroundColor: '#FFFFFF',
     borderTopWidth: 1,
-    borderTopColor: '#334155',
+    borderTopColor: '#E2E8F0',
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: 20,
     paddingVertical: 14,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: -2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+    elevation: 8,
   },
   summaryInfo: {
     gap: 2,
   },
   summaryLabel: {
     fontSize: 12,
-    color: '#94A3B8',
+    color: '#64748B',
   },
   summaryPrice: {
     fontSize: 20,
     fontWeight: '800',
-    color: '#F8FAFC',
+    color: '#059669',
   },
   checkoutBtn: {
     backgroundColor: '#4F46E5',
@@ -573,7 +589,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   checkoutBtnDisabled: {
-    backgroundColor: '#334155',
+    backgroundColor: '#CBD5E1',
     opacity: 0.6,
   },
   checkoutBtnText: {

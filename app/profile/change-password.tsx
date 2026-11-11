@@ -144,7 +144,7 @@ export default function ChangePasswordScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle="light-content" backgroundColor="#0F172A" />
+      <StatusBar barStyle="dark-content" backgroundColor="#F8FAFC" />
 
       {/* Header */}
       <View style={styles.header}>
@@ -153,7 +153,7 @@ export default function ChangePasswordScreen() {
           onPress={() => router.back()}
           accessibilityLabel="Quay lại"
         >
-          <ArrowLeft size={20} color="#FFFFFF" />
+          <ArrowLeft size={20} color="#0F172A" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Đổi mật khẩu</Text>
         <View style={{ width: 40 }} />
@@ -333,7 +333,7 @@ export default function ChangePasswordScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#0F172A',
+    backgroundColor: '#F8FAFC',
   },
   header: {
     flexDirection: 'row',
@@ -341,53 +341,54 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 20,
     paddingVertical: 12,
+    backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
-    borderBottomColor: '#1E293B',
+    borderBottomColor: '#E2E8F0',
   },
   backBtn: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: '#1E293B',
+    backgroundColor: '#F1F5F9',
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerTitle: {
     fontSize: 18,
     fontWeight: '700',
-    color: '#F8FAFC',
+    color: '#0F172A',
   },
   scrollContent: {
     padding: 20,
     gap: 18,
   },
   noticeBox: {
-    backgroundColor: 'rgba(99, 102, 241, 0.1)',
+    backgroundColor: '#EEF2FF',
     borderRadius: 12,
     padding: 14,
     borderWidth: 1,
-    borderColor: 'rgba(99, 102, 241, 0.25)',
+    borderColor: '#C7D2FE',
   },
   noticeTitle: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#A5B4FC',
+    color: '#312E81',
     marginBottom: 4,
   },
   noticeText: {
     fontSize: 13,
-    color: '#CBD5E1',
+    color: '#4338CA',
     lineHeight: 18,
   },
   errorBox: {
-    backgroundColor: 'rgba(239, 68, 68, 0.15)',
+    backgroundColor: '#FEF2F2',
     borderWidth: 1,
-    borderColor: '#EF4444',
+    borderColor: '#FCA5A5',
     padding: 12,
     borderRadius: 10,
   },
   errorText: {
-    color: '#FCA5A5',
+    color: '#DC2626',
     fontSize: 13,
   },
   inputGroup: {
@@ -405,7 +406,7 @@ const styles = StyleSheet.create({
   otpRequestBtnText: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#818CF8',
+    color: '#4F46E5',
   },
   btnDisabled: {
     opacity: 0.5,
@@ -413,44 +414,44 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#CBD5E1',
+    color: '#334155',
   },
   inputBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#1E293B',
+    backgroundColor: '#FFFFFF',
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 12,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#E2E8F0',
     gap: 10,
   },
   inputBoxDisabled: {
-    backgroundColor: '#162032',
-    borderColor: '#243247',
+    backgroundColor: '#F1F5F9',
+    borderColor: '#E2E8F0',
   },
   input: {
     flex: 1,
     fontSize: 14,
-    color: '#F8FAFC',
+    color: '#0F172A',
     padding: 0,
   },
   inputDisabled: {
     color: '#64748B',
   },
   rulesBox: {
-    backgroundColor: '#1E293B',
+    backgroundColor: '#FFFFFF',
     borderRadius: 12,
     padding: 14,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#E2E8F0',
     gap: 8,
   },
   rulesTitle: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#CBD5E1',
+    color: '#334155',
     marginBottom: 2,
   },
   ruleRow: {
@@ -460,10 +461,10 @@ const styles = StyleSheet.create({
   },
   ruleText: {
     fontSize: 12,
-    color: '#94A3B8',
+    color: '#64748B',
   },
   ruleTextValid: {
-    color: '#10B981',
+    color: '#059669',
   },
   submitBtn: {
     flexDirection: 'row',
@@ -476,7 +477,7 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   submitBtnDisabled: {
-    backgroundColor: '#312E81',
+    backgroundColor: '#CBD5E1',
     opacity: 0.6,
   },
   submitBtnText: {

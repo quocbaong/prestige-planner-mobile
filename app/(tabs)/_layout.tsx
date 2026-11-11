@@ -36,7 +36,7 @@ export default function TabsLayout() {
       screenOptions={{
         headerShown: false,
         tabBarStyle: styles.tabBar,
-        tabBarActiveTintColor: '#6366F1',
+        tabBarActiveTintColor: '#4F46E5',
         tabBarInactiveTintColor: '#64748B',
         tabBarLabelStyle: styles.tabBarLabel,
       }}
@@ -78,11 +78,11 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#0F172A',
+    backgroundColor: '#F8FAFC',
   },
   tabBar: {
-    backgroundColor: '#1E293B',
-    borderTopColor: '#334155',
+    backgroundColor: '#FFFFFF',
+    borderTopColor: '#E2E8F0',
     borderTopWidth: 1,
     height: 64,
     paddingBottom: 10,

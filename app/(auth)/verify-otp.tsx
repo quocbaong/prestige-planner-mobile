@@ -10,6 +10,7 @@ import {
   Platform,
   ScrollView,
   Alert,
+  StatusBar,
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { ShieldCheck, ArrowLeft, RefreshCw } from 'lucide-react-native';
@@ -89,6 +90,7 @@ export default function VerifyOtpScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       style={styles.keyboardContainer}
     >
+      <StatusBar barStyle="dark-content" backgroundColor="#F8FAFC" />
       <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
         {/* Back Button */}
         <TouchableOpacity
@@ -96,13 +98,13 @@ export default function VerifyOtpScreen() {
           onPress={() => router.back()}
           disabled={loading}
         >
-          <ArrowLeft size={20} color="#94A3B8" />
+          <ArrowLeft size={20} color="#4F46E5" />
           <Text style={styles.backButtonText}>Quay lại</Text>
         </TouchableOpacity>
 
         <View style={styles.header}>
           <View style={styles.iconCircle}>
-            <ShieldCheck size={36} color="#38BDF8" />
+            <ShieldCheck size={36} color="#4F46E5" />
           </View>
           <Text style={styles.brandTitle}>Xác thực tài khoản</Text>
           <Text style={styles.tagline}>
@@ -125,7 +127,7 @@ export default function VerifyOtpScreen() {
               <TextInput
                 style={styles.otpTextInput}
                 placeholder="000000"
-                placeholderTextColor="#475569"
+                placeholderTextColor="#94A3B8"
                 value={otp}
                 onChangeText={(val) => {
                   const cleaned = val.replace(/[^0-9]/g, '').slice(0, 6);
@@ -166,10 +168,10 @@ export default function VerifyOtpScreen() {
                 style={styles.resendButton}
               >
                 {resending ? (
-                  <ActivityIndicator size="small" color="#38BDF8" />
+                  <ActivityIndicator size="small" color="#4F46E5" />
                 ) : (
                   <View style={styles.resendButtonContent}>
-                    <RefreshCw size={16} color="#38BDF8" />
+                    <RefreshCw size={16} color="#4F46E5" />
                     <Text style={styles.resendButtonText}>Gửi lại mã mới</Text>
                   </View>
                 )}
@@ -185,7 +187,7 @@ export default function VerifyOtpScreen() {
 const styles = StyleSheet.create({
   keyboardContainer: {
     flex: 1,
-    backgroundColor: '#0F172A',
+    backgroundColor: '#F8FAFC',
   },
   scrollContent: {
     flexGrow: 1,
@@ -199,9 +201,9 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   backButtonText: {
-    color: '#94A3B8',
+    color: '#4F46E5',
     fontSize: 14,
-    fontWeight: '500',
+    fontWeight: '600',
   },
   header: {
     alignItems: 'center',
@@ -211,43 +213,45 @@ const styles = StyleSheet.create({
     width: 68,
     height: 68,
     borderRadius: 34,
-    backgroundColor: '#1E293B',
+    backgroundColor: '#EEF2FF',
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 16,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#C7D2FE',
   },
   brandTitle: {
     fontSize: 24,
     fontWeight: '800',
-    color: '#F8FAFC',
+    color: '#0F172A',
     letterSpacing: -0.5,
   },
   tagline: {
     fontSize: 14,
-    color: '#94A3B8',
+    color: '#64748B',
     marginTop: 6,
     textAlign: 'center',
   },
   emailHighlight: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#38BDF8',
+    color: '#4F46E5',
     marginTop: 4,
   },
   card: {
-    backgroundColor: '#1E293B',
+    backgroundColor: '#FFFFFF',
     borderRadius: 20,
     padding: 24,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.3,
-    shadowRadius: 20,
-    elevation: 8,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.06,
+    shadowRadius: 16,
+    elevation: 3,
   },
   errorBanner: {
-    backgroundColor: '#7F1D1D',
+    backgroundColor: '#FEF2F2',
     borderRadius: 8,
     padding: 12,
     marginBottom: 16,
@@ -255,7 +259,7 @@ const styles = StyleSheet.create({
     borderLeftColor: '#EF4444',
   },
   errorText: {
-    color: '#FCA5A5',
+    color: '#DC2626',
     fontSize: 13,
     lineHeight: 18,
   },
@@ -265,21 +269,21 @@ const styles = StyleSheet.create({
   inputLabel: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#E2E8F0',
+    color: '#334155',
     marginBottom: 12,
     textAlign: 'center',
   },
   otpInputWrapper: {
-    backgroundColor: '#0F172A',
+    backgroundColor: '#F8FAFC',
     borderRadius: 14,
     borderWidth: 2,
-    borderColor: '#38BDF8',
+    borderColor: '#4F46E5',
     height: 64,
     justifyContent: 'center',
     alignItems: 'center',
   },
   otpTextInput: {
-    color: '#F8FAFC',
+    color: '#0F172A',
     fontSize: 28,
     fontWeight: '800',
     letterSpacing: 12,
@@ -287,7 +291,7 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   primaryButton: {
-    backgroundColor: '#0284C7',
+    backgroundColor: '#4F46E5',
     borderRadius: 12,
     height: 52,
     justifyContent: 'center',
@@ -308,12 +312,12 @@ const styles = StyleSheet.create({
   },
   resendPrompt: {
     fontSize: 13,
-    color: '#94A3B8',
+    color: '#64748B',
   },
   countdownText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#64748B',
+    color: '#94A3B8',
   },
   resendButton: {
     paddingVertical: 6,
@@ -325,7 +329,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   resendButtonText: {
-    color: '#38BDF8',
+    color: '#4F46E5',
     fontSize: 14,
     fontWeight: '700',
   },

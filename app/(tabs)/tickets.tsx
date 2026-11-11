@@ -524,7 +524,7 @@ export default function MyTicketsTabScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle="light-content" backgroundColor="#0F172A" />
+      <StatusBar barStyle="dark-content" backgroundColor="#F8FAFC" />
 
       {/* Screen Header */}
       <View style={styles.header}>
@@ -720,27 +720,27 @@ export default function MyTicketsTabScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#0F172A',
+    backgroundColor: '#F8FAFC',
   },
   header: {
     paddingHorizontal: 16,
     paddingTop: 12,
     paddingBottom: 8,
-    backgroundColor: '#0F172A',
+    backgroundColor: '#F8FAFC',
   },
   headerTitle: {
     fontSize: 26,
     fontWeight: '800',
-    color: '#F8FAFC',
+    color: '#0F172A',
   },
   headerSubtitle: {
     fontSize: 13,
-    color: '#94A3B8',
+    color: '#64748B',
     marginTop: 4,
   },
   tabBarContainer: {
     flexDirection: 'row',
-    backgroundColor: '#1E293B',
+    backgroundColor: '#E2E8F0',
     borderRadius: 14,
     padding: 4,
     marginTop: 16,
@@ -755,19 +755,24 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   tabButtonActive: {
-    backgroundColor: '#6366F1',
+    backgroundColor: '#4F46E5',
+    shadowColor: '#4F46E5',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    elevation: 3,
   },
   tabButtonText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#94A3B8',
+    color: '#64748B',
   },
   tabButtonTextActive: {
     color: '#FFFFFF',
     fontWeight: '700',
   },
   tabCounter: {
-    backgroundColor: '#334155',
+    backgroundColor: '#CBD5E1',
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 10,
@@ -778,7 +783,7 @@ const styles = StyleSheet.create({
   tabCounterText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#94A3B8',
+    color: '#334155',
   },
   tabCounterTextActive: {
     color: '#FFFFFF',
@@ -792,17 +797,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 12,
+    backgroundColor: '#F8FAFC',
   },
   loadingText: {
     fontSize: 14,
-    color: '#94A3B8',
+    color: '#64748B',
   },
   errorBannerCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#1E293B',
+    backgroundColor: '#FEF2F2',
     borderWidth: 1,
-    borderColor: '#EF4444',
+    borderColor: '#FCA5A5',
     borderRadius: 14,
     padding: 14,
     gap: 12,
@@ -810,17 +816,17 @@ const styles = StyleSheet.create({
   errorBannerTitle: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#EF4444',
+    color: '#DC2626',
   },
   errorBannerMsg: {
     fontSize: 12,
-    color: '#CBD5E1',
+    color: '#991B1B',
     lineHeight: 16,
   },
   errorRetryBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#EF4444',
+    backgroundColor: '#DC2626',
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 8,
@@ -860,11 +866,18 @@ const styles = StyleSheet.create({
     fontStyle: 'italic',
   },
   carouselContainer: {
-    backgroundColor: '#1E293B',
+    backgroundColor: '#FFFFFF',
     borderRadius: 20,
     paddingVertical: 14,
     paddingHorizontal: 8,
     gap: 8,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
+    elevation: 2,
   },
   carouselHeader: {
     flexDirection: 'row',
@@ -882,11 +895,11 @@ const styles = StyleSheet.create({
   carouselOrderText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#C7D2FE',
+    color: '#4F46E5',
     flex: 1,
   },
   carouselCountBadge: {
-    backgroundColor: '#312E81',
+    backgroundColor: '#EEF2FF',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 8,
@@ -894,20 +907,25 @@ const styles = StyleSheet.create({
   carouselCountText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#A5B4FC',
+    color: '#4F46E5',
   },
   carouselPageIndicator: {
     fontSize: 11,
-    color: '#94A3B8',
+    color: '#64748B',
     fontWeight: '600',
     marginTop: 6,
   },
   stubCard: {
-    backgroundColor: '#0F172A',
+    backgroundColor: '#FFFFFF',
     borderRadius: 18,
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#E2E8F0',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
+    elevation: 2,
   },
   stubCardUsed: {
     opacity: 0.65,
@@ -928,40 +946,40 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   badgeActive: {
-    backgroundColor: 'rgba(16, 185, 129, 0.15)',
+    backgroundColor: '#ECFDF5',
   },
   badgeTextActive: {
-    color: '#10B981',
+    color: '#059669',
   },
   badgeUsed: {
-    backgroundColor: 'rgba(148, 163, 184, 0.15)',
+    backgroundColor: '#F1F5F9',
   },
   badgeTextUsed: {
-    color: '#94A3B8',
+    color: '#64748B',
   },
   badgePending: {
-    backgroundColor: 'rgba(245, 158, 11, 0.15)',
+    backgroundColor: '#FFFBEB',
   },
   badgeTextPending: {
-    color: '#F59E0B',
+    color: '#D97706',
   },
   badgeIssuing: {
-    backgroundColor: 'rgba(99, 102, 241, 0.15)',
+    backgroundColor: '#EEF2FF',
   },
   badgeTextIssuing: {
-    color: '#818CF8',
+    color: '#4F46E5',
   },
   badgeCancelled: {
-    backgroundColor: 'rgba(239, 68, 68, 0.15)',
+    backgroundColor: '#FEF2F2',
   },
   badgeTextCancelled: {
-    color: '#EF4444',
+    color: '#DC2626',
   },
   badgeRefunded: {
-    backgroundColor: 'rgba(168, 85, 247, 0.15)',
+    backgroundColor: '#FAF5FF',
   },
   badgeTextRefunded: {
-    color: '#C084FC',
+    color: '#9333EA',
   },
   badgeText: {
     fontSize: 10,
@@ -971,7 +989,7 @@ const styles = StyleSheet.create({
   tierPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#312E81',
+    backgroundColor: '#EEF2FF',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 8,
@@ -980,12 +998,12 @@ const styles = StyleSheet.create({
   tierPillText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#C7D2FE',
+    color: '#4F46E5',
   },
   stubEventTitle: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#F8FAFC',
+    color: '#0F172A',
     lineHeight: 22,
   },
   stubMetaRow: {
@@ -995,7 +1013,7 @@ const styles = StyleSheet.create({
   },
   stubMetaText: {
     fontSize: 12,
-    color: '#CBD5E1',
+    color: '#64748B',
     flex: 1,
   },
   perforationRow: {
@@ -1008,21 +1026,25 @@ const styles = StyleSheet.create({
     width: 18,
     height: 18,
     borderRadius: 9,
-    backgroundColor: '#1E293B',
+    backgroundColor: '#F8FAFC',
     marginLeft: -9,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
   },
   perforationNotchRight: {
     width: 18,
     height: 18,
     borderRadius: 9,
-    backgroundColor: '#1E293B',
+    backgroundColor: '#F8FAFC',
     marginRight: -9,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
   },
   perforationDashedLine: {
     flex: 1,
     height: 1,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#CBD5E1',
     borderStyle: 'dashed',
   },
   stubBottomPart: {
@@ -1037,19 +1059,19 @@ const styles = StyleSheet.create({
   },
   stubFieldLabel: {
     fontSize: 10,
-    color: '#94A3B8',
+    color: '#64748B',
     fontWeight: '500',
   },
   stubFieldValue: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#F8FAFC',
+    color: '#0F172A',
     marginTop: 2,
   },
   stubCodeValue: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#818CF8',
+    color: '#4F46E5',
     fontFamily: 'monospace',
     marginTop: 2,
   },
@@ -1060,13 +1082,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#6366F1',
+    backgroundColor: '#4F46E5',
     borderRadius: 12,
     paddingVertical: 10,
     gap: 8,
   },
   qrButtonUsed: {
-    backgroundColor: '#475569',
+    backgroundColor: '#94A3B8',
   },
   qrButtonText: {
     fontSize: 13,
@@ -1074,12 +1096,17 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   pendingOrderCard: {
-    backgroundColor: '#1E293B',
+    backgroundColor: '#FFFFFF',
     borderRadius: 18,
     borderWidth: 1,
     borderColor: '#F59E0B',
     padding: 16,
     gap: 8,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
+    elevation: 2,
   },
   pendingHeaderRow: {
     flexDirection: 'row',
@@ -1089,17 +1116,17 @@ const styles = StyleSheet.create({
   pendingPrice: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#F59E0B',
+    color: '#D97706',
   },
   pendingTitle: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#F8FAFC',
+    color: '#0F172A',
     lineHeight: 22,
   },
   pendingNote: {
     fontSize: 12,
-    color: '#CBD5E1',
+    color: '#475569',
     lineHeight: 18,
     marginTop: 2,
   },
@@ -1116,18 +1143,20 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     paddingHorizontal: 12,
     borderRadius: 10,
-    backgroundColor: 'rgba(239, 68, 68, 0.1)',
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FCA5A5',
     gap: 6,
   },
   cancelOrderBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#EF4444',
+    color: '#DC2626',
   },
   continuePayBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F59E0B',
+    backgroundColor: '#D97706',
     paddingVertical: 8,
     paddingHorizontal: 14,
     borderRadius: 10,
@@ -1149,7 +1178,7 @@ const styles = StyleSheet.create({
     width: 72,
     height: 72,
     borderRadius: 36,
-    backgroundColor: '#1E293B',
+    backgroundColor: '#EEF2FF',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 4,
@@ -1157,18 +1186,18 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 18,
     fontWeight: '700',
-    color: '#F8FAFC',
+    color: '#0F172A',
   },
   emptySubtitle: {
     fontSize: 13,
-    color: '#94A3B8',
+    color: '#64748B',
     textAlign: 'center',
     lineHeight: 20,
   },
   exploreBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#6366F1',
+    backgroundColor: '#4F46E5',
     paddingVertical: 12,
     paddingHorizontal: 20,
     borderRadius: 14,

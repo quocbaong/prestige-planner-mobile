@@ -246,7 +246,7 @@ export default function EventReviewScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle="light-content" backgroundColor="#0F172A" />
+      <StatusBar barStyle="dark-content" backgroundColor="#F8FAFC" />
 
       {/* Header */}
       <View style={styles.header}>
@@ -262,7 +262,7 @@ export default function EventReviewScreen() {
           }}
           accessibilityLabel="Quay lại"
         >
-          <ArrowLeft size={20} color="#FFFFFF" />
+          <ArrowLeft size={20} color="#0F172A" />
         </TouchableOpacity>
         <Text style={styles.headerTitle} numberOfLines={1}>
           {isListMode && !activeEventId
@@ -277,7 +277,7 @@ export default function EventReviewScreen() {
         <View style={{ flex: 1 }}>
           {loadingList ? (
             <View style={styles.loadingBox}>
-              <ActivityIndicator size="large" color="#6366F1" />
+              <ActivityIndicator size="large" color="#4F46E5" />
               <Text style={styles.loadingText}>Đang tải danh sách sự kiện...</Text>
             </View>
           ) : listError ? (
@@ -311,7 +311,7 @@ export default function EventReviewScreen() {
                     </Text>
                     {item.eventDate && (
                       <View style={styles.eventItemDateRow}>
-                        <Calendar size={13} color="#818CF8" />
+                        <Calendar size={13} color="#4F46E5" />
                         <Text style={styles.eventItemDateText}>
                           {formatDateWithTimezone(item.eventDate)}
                         </Text>
@@ -322,7 +322,7 @@ export default function EventReviewScreen() {
                   <View style={styles.eventItemActionBox}>
                     {item.hasReviewed ? (
                       <View style={styles.reviewedBadge}>
-                        <CheckCircle2 size={13} color="#10B981" />
+                        <CheckCircle2 size={13} color="#059669" />
                         <Text style={styles.reviewedBadgeText}>Đã đánh giá</Text>
                       </View>
                     ) : (
@@ -336,7 +336,7 @@ export default function EventReviewScreen() {
               )}
               ListEmptyComponent={
                 <View style={styles.emptyBox}>
-                  <Sparkles size={40} color="#6366F1" />
+                  <Sparkles size={40} color="#4F46E5" />
                   <Text style={styles.emptyTitle}>Chưa có sự kiện để đánh giá</Text>
                   <Text style={styles.emptySubtitle}>
                     Sau khi mua vé và tham gia các sự kiện, bạn có thể quay lại đây để chia sẻ trải nghiệm của mình.
@@ -355,14 +355,14 @@ export default function EventReviewScreen() {
           <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
             {loadingExistingReview && (
               <View style={styles.checkingReviewNotice}>
-                <ActivityIndicator size="small" color="#818CF8" />
+                <ActivityIndicator size="small" color="#4F46E5" />
                 <Text style={styles.checkingReviewText}>Đang kiểm tra lịch sử đánh giá...</Text>
               </View>
             )}
 
             {existingReview && (
               <View style={styles.existingNotice}>
-                <CheckCircle2 size={18} color="#10B981" />
+                <CheckCircle2 size={18} color="#059669" />
                 <Text style={styles.existingNoticeText}>
                   Bạn đã gửi đánh giá cho sự kiện này. Gửi lại bên dưới sẽ cập nhật đánh giá của bạn.
                 </Text>
@@ -386,7 +386,7 @@ export default function EventReviewScreen() {
                     >
                       <Star
                         size={38}
-                        color={isSelected ? '#F59E0B' : '#475569'}
+                        color={isSelected ? '#F59E0B' : '#CBD5E1'}
                         fill={isSelected ? '#F59E0B' : 'transparent'}
                       />
                     </TouchableOpacity>
@@ -402,13 +402,13 @@ export default function EventReviewScreen() {
             {/* Feedback Inputs */}
             <View style={styles.inputCard}>
               <View style={styles.inputHeaderRow}>
-                <ThumbsUp size={16} color="#818CF8" />
+                <ThumbsUp size={16} color="#4F46E5" />
                 <Text style={styles.inputLabel}>Điều bạn hài lòng nhất</Text>
               </View>
               <TextInput
                 style={styles.textArea}
                 placeholder="Ví dụ: Diễn giả chia sẻ hay, âm thanh ánh sáng sống động..."
-                placeholderTextColor="#64748B"
+                placeholderTextColor="#94A3B8"
                 value={positiveAspects}
                 onChangeText={handlePositiveChange}
                 multiline
@@ -418,13 +418,13 @@ export default function EventReviewScreen() {
 
             <View style={styles.inputCard}>
               <View style={styles.inputHeaderRow}>
-                <AlertTriangle size={16} color="#F59E0B" />
+                <AlertTriangle size={16} color="#D97706" />
                 <Text style={styles.inputLabel}>Góp ý để ban tổ chức cải thiện</Text>
               </View>
               <TextInput
                 style={styles.textArea}
                 placeholder="Ví dụ: Thời gian check-in vào cổng cần nhanh hơn..."
-                placeholderTextColor="#64748B"
+                placeholderTextColor="#94A3B8"
                 value={improvements}
                 onChangeText={handleImprovementsChange}
                 multiline
@@ -434,13 +434,13 @@ export default function EventReviewScreen() {
 
             <View style={styles.inputCard}>
               <View style={styles.inputHeaderRow}>
-                <MessageSquare size={16} color="#818CF8" />
+                <MessageSquare size={16} color="#4F46E5" />
                 <Text style={styles.inputLabel}>Nhận xét chung</Text>
               </View>
               <TextInput
                 style={styles.textArea}
                 placeholder="Chia sẻ thêm cảm nhận của bạn về sự kiện..."
-                placeholderTextColor="#64748B"
+                placeholderTextColor="#94A3B8"
                 value={comment}
                 onChangeText={handleCommentChange}
                 multiline
@@ -476,7 +476,7 @@ export default function EventReviewScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#0F172A',
+    backgroundColor: '#F8FAFC',
   },
   header: {
     flexDirection: 'row',
@@ -485,20 +485,23 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#1E293B',
+    borderBottomColor: '#E2E8F0',
+    backgroundColor: '#FFFFFF',
   },
   backBtn: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: '#1E293B',
+    backgroundColor: '#F1F5F9',
     alignItems: 'center',
     justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
   },
   headerTitle: {
     fontSize: 17,
     fontWeight: '700',
-    color: '#F8FAFC',
+    color: '#0F172A',
     flex: 1,
     textAlign: 'center',
     marginHorizontal: 8,
@@ -511,11 +514,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#1E293B',
+    backgroundColor: '#FFFFFF',
     borderRadius: 14,
     padding: 16,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#E2E8F0',
     gap: 12,
   },
   eventItemInfo: {
@@ -525,7 +528,7 @@ const styles = StyleSheet.create({
   eventItemTitle: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#F8FAFC',
+    color: '#0F172A',
   },
   eventItemDateRow: {
     flexDirection: 'row',
@@ -534,7 +537,7 @@ const styles = StyleSheet.create({
   },
   eventItemDateText: {
     fontSize: 12,
-    color: '#94A3B8',
+    color: '#64748B',
   },
   eventItemActionBox: {
     alignItems: 'flex-end',
@@ -542,14 +545,14 @@ const styles = StyleSheet.create({
   reviewedBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(16, 185, 129, 0.15)',
+    backgroundColor: '#ECFDF5',
     paddingVertical: 6,
     paddingHorizontal: 10,
     borderRadius: 8,
     gap: 5,
   },
   reviewedBadgeText: {
-    color: '#34D399',
+    color: '#059669',
     fontSize: 12,
     fontWeight: '600',
   },
@@ -574,35 +577,35 @@ const styles = StyleSheet.create({
   existingNotice: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(16, 185, 129, 0.15)',
+    backgroundColor: '#ECFDF5',
     borderWidth: 1,
-    borderColor: '#10B981',
+    borderColor: '#A7F3D0',
     borderRadius: 12,
     padding: 12,
     gap: 10,
   },
   existingNoticeText: {
-    color: '#A7F3D0',
+    color: '#065F46',
     fontSize: 13,
     flex: 1,
   },
   ratingCard: {
-    backgroundColor: '#1E293B',
+    backgroundColor: '#FFFFFF',
     borderRadius: 16,
     padding: 20,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#E2E8F0',
     gap: 10,
   },
   cardHeading: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#F8FAFC',
+    color: '#0F172A',
   },
   cardSub: {
     fontSize: 12,
-    color: '#94A3B8',
+    color: '#64748B',
   },
   starsRow: {
     flexDirection: 'row',
@@ -615,14 +618,14 @@ const styles = StyleSheet.create({
   ratingDescLabel: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#F59E0B',
+    color: '#D97706',
   },
   inputCard: {
-    backgroundColor: '#1E293B',
+    backgroundColor: '#FFFFFF',
     borderRadius: 14,
     padding: 16,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#E2E8F0',
     gap: 10,
   },
   inputHeaderRow: {
@@ -633,18 +636,18 @@ const styles = StyleSheet.create({
   inputLabel: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#E2E8F0',
+    color: '#0F172A',
   },
   textArea: {
-    backgroundColor: '#0F172A',
+    backgroundColor: '#F8FAFC',
     borderRadius: 10,
     padding: 12,
-    color: '#F8FAFC',
+    color: '#0F172A',
     fontSize: 14,
     minHeight: 70,
     textAlignVertical: 'top',
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: '#E2E8F0',
   },
   submitBtn: {
     flexDirection: 'row',
@@ -671,7 +674,7 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   loadingText: {
-    color: '#94A3B8',
+    color: '#64748B',
     fontSize: 14,
   },
   emptyBox: {
@@ -683,11 +686,11 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 17,
     fontWeight: '700',
-    color: '#F8FAFC',
+    color: '#0F172A',
   },
   emptySubtitle: {
     fontSize: 13,
-    color: '#94A3B8',
+    color: '#64748B',
     textAlign: 'center',
     lineHeight: 20,
   },
@@ -706,7 +709,7 @@ const styles = StyleSheet.create({
   },
   errorSubtitle: {
     fontSize: 13,
-    color: '#94A3B8',
+    color: '#64748B',
     textAlign: 'center',
     lineHeight: 20,
   },
@@ -728,17 +731,17 @@ const styles = StyleSheet.create({
   checkingReviewNotice: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(99, 102, 241, 0.1)',
+    backgroundColor: '#EEF2FF',
     borderRadius: 10,
     padding: 10,
     gap: 8,
     borderWidth: 1,
-    borderColor: 'rgba(99, 102, 241, 0.25)',
+    borderColor: '#C7D2FE',
     marginBottom: 4,
   },
   checkingReviewText: {
-    color: '#818CF8',
+    color: '#4F46E5',
     fontSize: 12,
-    fontWeight: '500',
+    fontWeight: '600',
   },
 });
