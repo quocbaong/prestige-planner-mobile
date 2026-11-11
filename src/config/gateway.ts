@@ -51,3 +51,4 @@ function getGatewayBaseUrl(): string {
 }
 
 export const GATEWAY_BASE_URL = getGatewayBaseUrl();
+export const GATEWAY_ORIGIN = new URL(GATEWAY_BASE_URL).origin;

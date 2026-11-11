@@ -13,6 +13,15 @@ import {
   EventPageDTO,
   EventScheduleItem,
 } from '../types/events';
+import { resolveEventImageUrl } from '../utils/eventHelpers';
+
+function normalizeEventSummaryImages(event: EventSummaryDTO): EventSummaryDTO {
+  return {
+    ...event,
+    bannerUrl: resolveEventImageUrl(event.bannerUrl),
+    thumbnailUrl: resolveEventImageUrl(event.thumbnailUrl),
+  };
+}
 
 export interface EventFilterOptions {
   search?: string;
@@ -30,11 +39,12 @@ export const eventService = {
    * Fetches featured hot events for the discovery carousel.
    */
   async getFeaturedEvents(signal?: AbortSignal): Promise<EventSummaryDTO[]> {
-    return await apiRequest<EventSummaryDTO[]>(API_ENDPOINTS.EVENTS.FEATURED, {
+    const list = await apiRequest<EventSummaryDTO[]>(API_ENDPOINTS.EVENTS.FEATURED, {
       method: 'GET',
       skipAuth: true,
       signal,
     });
+    return (list || []).map(normalizeEventSummaryImages);
   },
 
   /**
@@ -53,11 +63,15 @@ export const eventService = {
     const queryString = params.toString();
     const endpoint = queryString ? `${API_ENDPOINTS.EVENTS.LIST}?${queryString}` : API_ENDPOINTS.EVENTS.LIST;
 
-    return await apiRequest<EventPageDTO>(endpoint, {
+    const pageRes = await apiRequest<EventPageDTO>(endpoint, {
       method: 'GET',
       skipAuth: true,
       signal: options.signal,
     });
+    return {
+      ...pageRes,
+      content: (pageRes.content || []).map(normalizeEventSummaryImages),
+    };
   },
 
   /**
@@ -65,10 +79,15 @@ export const eventService = {
    * Strictly reads ticket tiers from event.ticketTypes (Attendee role constraint).
    */
   async getEventDetail(id: string): Promise<EventDetailDTO> {
-    return await apiRequest<EventDetailDTO>(API_ENDPOINTS.EVENTS.DETAIL(id), {
+    const detail = await apiRequest<EventDetailDTO>(API_ENDPOINTS.EVENTS.DETAIL(id), {
       method: 'GET',
       skipAuth: true,
     });
+    return {
+      ...detail,
+      bannerUrl: resolveEventImageUrl(detail.bannerUrl),
+      thumbnailUrl: resolveEventImageUrl(detail.thumbnailUrl),
+    };
   },
 
   /**

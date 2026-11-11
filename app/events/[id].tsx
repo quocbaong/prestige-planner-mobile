@@ -51,6 +51,7 @@ import {
   getLowestPrice,
   formatTimeWithTimezone,
   formatDateRangeWithTimezone,
+  resolveEventImageUrl,
 } from '../../src/utils/eventHelpers';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -181,9 +182,9 @@ export default function EventDetailScreen() {
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* Large Banner Image */}
         <View style={styles.bannerContainer}>
-          {event.bannerUrl || event.thumbnailUrl ? (
+          {resolveEventImageUrl(event.bannerUrl || event.thumbnailUrl) ? (
             <Image
-              source={{ uri: event.bannerUrl || event.thumbnailUrl }}
+              source={{ uri: resolveEventImageUrl(event.bannerUrl || event.thumbnailUrl) }}
               style={styles.bannerImage}
               resizeMode="cover"
             />

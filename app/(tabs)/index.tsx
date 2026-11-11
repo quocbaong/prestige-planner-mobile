@@ -56,6 +56,7 @@ import {
   formatDateWithTimezone,
   shouldAcceptPaginationResponse,
   mergePaginationItems,
+  resolveEventImageUrl,
 } from '../../src/utils/eventHelpers';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -367,8 +368,12 @@ export default function DiscoveryHomeScreen() {
                     onPress={() => router.push({ pathname: '/events/[id]', params: { id: item.id } })}
                     activeOpacity={0.85}
                   >
-                    {item.bannerUrl ? (
-                      <Image source={{ uri: item.bannerUrl }} style={styles.featuredImage} resizeMode="cover" />
+                    {resolveEventImageUrl(item.bannerUrl || item.thumbnailUrl) ? (
+                      <Image
+                        source={{ uri: resolveEventImageUrl(item.bannerUrl || item.thumbnailUrl) }}
+                        style={styles.featuredImage}
+                        resizeMode="cover"
+                      />
                     ) : (
                       <View style={styles.featuredImagePlaceholder}>
                         <Sparkles size={36} color="#818CF8" />
@@ -482,9 +487,9 @@ export default function DiscoveryHomeScreen() {
                       onPress={() => router.push({ pathname: '/events/[id]', params: { id: event.id } })}
                       activeOpacity={0.85}
                     >
-                      {event.bannerUrl || event.thumbnailUrl ? (
+                      {resolveEventImageUrl(event.thumbnailUrl || event.bannerUrl) ? (
                         <Image
-                          source={{ uri: event.thumbnailUrl || event.bannerUrl }}
+                          source={{ uri: resolveEventImageUrl(event.thumbnailUrl || event.bannerUrl) }}
                           style={styles.eventThumbnail}
                           resizeMode="cover"
                         />
