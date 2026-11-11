@@ -34,13 +34,18 @@ import QRCode from 'react-native-qrcode-svg';
 import { bookingService } from '../../src/services/bookingService';
 import { HttpError } from '../../src/services/apiClient';
 import { mapRegistrationToUIOrder } from '../../src/services/adapters/orderAdapter';
+import { PaymentAuthorizationResponse } from '../../src/types/backendDtos';
 import { UIOrder } from '../../src/types/domain';
 import { copyToClipboard } from '../../src/utils/idempotency';
 import { formatPrice } from '../../src/utils/eventHelpers';
 
 export default function CheckoutScreen() {
   const router = useRouter();
-  const { orderId, eventId } = useLocalSearchParams<{ orderId: string; eventId?: string }>();
+  const { orderId, eventId, seatInfo } = useLocalSearchParams<{
+    orderId: string;
+    eventId?: string;
+    seatInfo?: string;
+  }>();
 
   const [order, setOrder] = useState<UIOrder | null>(null);
   const [paymentUrl, setPaymentUrl] = useState<string | undefined>(undefined);
@@ -84,7 +89,8 @@ export default function CheckoutScreen() {
       setPaymentUrl(paymentAuth?.paymentUrl || regDetail.paymentUrl);
 
       // If already paid or issuing tickets, navigate to result immediately
-      if (uiOrder.status === 'PAID' || uiOrder.status === 'ISSUING_TICKETS') {
+      const isPaidAuth = paymentAuth?.status === 'PAID' || paymentAuth?.status === 'SUCCEEDED';
+      if (uiOrder.status === 'PAID' || uiOrder.status === 'ISSUING_TICKETS' || isPaidAuth) {
         isTerminatedRef.current = true;
         router.replace({ pathname: '/booking/result', params: { orderId } });
         return;
@@ -155,6 +161,23 @@ export default function CheckoutScreen() {
 
       try {
         pollingAttemptsRef.current += 1;
+        const currentAttempt = pollingAttemptsRef.current;
+
+        // Inspect PayOS status periodically (every 2nd check, or on manual check, or on app resume)
+        // so payment settles immediately even if webhooks are delayed or unreachable (matches Web CheckoutPage)
+        let payAuthInspect: PaymentAuthorizationResponse | null = null;
+        if ((currentAttempt >= 2 && currentAttempt % 2 === 0) || options.isManual || options.isResume) {
+          try {
+            payAuthInspect = await bookingService.getPaymentLink(orderId, controller.signal);
+            const payStatus = payAuthInspect?.status?.toUpperCase();
+            if (payStatus === 'NEEDS_REVIEW' || payStatus === 'AMOUNT_MISMATCH') {
+              setIsReconciling(true);
+            }
+          } catch {
+            // Ignore transient inspect errors and continue checking registration detail
+          }
+        }
+
         const regDetail = await bookingService.getRegistrationDetail(orderId, controller.signal);
 
         if (!isMountedRef.current || isTerminatedRef.current) return;
@@ -166,7 +189,7 @@ export default function CheckoutScreen() {
         // Decoupled from countdown state: evaluate reconciliation strictly via ref & wall-clock
         const isExpired = expiresAtRef.current ? Date.now() >= expiresAtRef.current : false;
         const mustReconcile = isReconcilingModeRef.current || isExpired;
-        const updatedOrder = mapRegistrationToUIOrder(regDetail, null, {
+        const updatedOrder = mapRegistrationToUIOrder(regDetail, payAuthInspect, {
           isReconciliationRequired: mustReconcile,
         });
 
@@ -183,8 +206,14 @@ export default function CheckoutScreen() {
           }));
         }
 
-        // Terminal status transitions
-        if (updatedOrder.status === 'PAID' || updatedOrder.status === 'ISSUING_TICKETS') {
+        // Terminal status transitions (matches web CheckoutPage settlement)
+        const isPaidViaInspect =
+          payAuthInspect?.status === 'PAID' || payAuthInspect?.status === 'SUCCEEDED';
+        if (
+          updatedOrder.status === 'PAID' ||
+          updatedOrder.status === 'ISSUING_TICKETS' ||
+          isPaidViaInspect
+        ) {
           isTerminatedRef.current = true;
           if (pollingTimeoutRef.current) clearTimeout(pollingTimeoutRef.current);
           router.replace({ pathname: '/booking/result', params: { orderId } });
@@ -466,7 +495,7 @@ export default function CheckoutScreen() {
         <View style={styles.headerTitleBox}>
           <Text style={styles.headerTitle}>Thanh toán VietQR</Text>
           <Text style={styles.headerSubtitle} numberOfLines={1}>
-            {order.eventTitle}
+            {order.eventTitle}{seatInfo ? ` • ${seatInfo}` : ''}
           </Text>
         </View>
         <TouchableOpacity

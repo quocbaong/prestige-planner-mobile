@@ -26,7 +26,7 @@ import {
   ActivityIndicator,
   Dimensions,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import {
   MapPin,
   Bell,
@@ -46,6 +46,7 @@ import {
   RefreshCw,
 } from 'lucide-react-native';
 import { eventService } from '../../src/services/eventService';
+import { notificationService } from '../../src/services/notificationService';
 import { EventSummaryDTO } from '../../src/types/events';
 import { useAuth } from '../../src/features/auth/useAuth';
 import { getAccountCache } from '../../src/services/storage/sessionStorage';
@@ -56,6 +57,7 @@ import {
   formatDateWithTimezone,
   shouldAcceptPaginationResponse,
   mergePaginationItems,
+  resolveEventImageUrl,
 } from '../../src/utils/eventHelpers';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -87,6 +89,7 @@ export default function DiscoveryHomeScreen() {
   const [error, setError] = useState<string | null>(null);
   const [featuredError, setFeaturedError] = useState<string | null>(null);
   const [upcomingTicket, setUpcomingTicket] = useState<TicketStub | null>(null);
+  const [unreadCount, setUnreadCount] = useState<number>(0);
 
   const requestIdRef = useRef<number>(0);
   const abortControllerRef = useRef<AbortController | null>(null);
@@ -241,9 +244,49 @@ export default function DiscoveryHomeScreen() {
     loadQuickTicket();
   }, [loadQuickTicket]);
 
+  // Fetch unread notification count with fast local cache hydration & backend sync
+  const fetchUnreadCount = useCallback(async () => {
+    if (!user?.id) {
+      setUnreadCount(0);
+      return;
+    }
+    try {
+      // 1. Instant hydration from local cache
+      const cachedCount = await notificationService.getUnreadCount({ accountId: user.id });
+      setUnreadCount(cachedCount);
+
+      // 2. Fresh query from backend (which also updates local cache)
+      const list = await notificationService.getNotifications({ accountId: user.id });
+      const freshUnread = (list || []).filter((item) => item.unread).length;
+      setUnreadCount(freshUnread);
+    } catch {
+      // Silently ignore background notification fetch failure
+    }
+  }, [user?.id]);
+
+  // Synchronize unread badge when Home screen regains focus (e.g. returning from /notifications)
+  useFocusEffect(
+    useCallback(() => {
+      fetchUnreadCount();
+    }, [fetchUnreadCount])
+  );
+
+  // Background polling every 30s to detect incoming notifications in real time
+  useEffect(() => {
+    if (!user?.id) return;
+    const interval = setInterval(() => {
+      fetchUnreadCount();
+    }, 30000);
+    return () => clearInterval(interval);
+  }, [user?.id, fetchUnreadCount]);
+
   const onRefresh = async () => {
     setRefreshing(true);
-    await Promise.all([loadData(selectedCategory, debouncedSearch), loadQuickTicket()]);
+    await Promise.all([
+      loadData(selectedCategory, debouncedSearch),
+      loadQuickTicket(),
+      fetchUnreadCount(),
+    ]);
   };
 
   const handleSearchChange = (text: string) => {
@@ -272,8 +315,16 @@ export default function DiscoveryHomeScreen() {
             style={styles.bellButton}
             onPress={handleNotificationPress}
             activeOpacity={0.7}
+            accessibilityLabel={unreadCount > 0 ? `Thông báo, ${unreadCount} chưa đọc` : 'Thông báo'}
           >
             <Bell size={20} color="#0F172A" />
+            {unreadCount > 0 && (
+              <View style={styles.unreadBadge}>
+                <Text style={styles.unreadBadgeText}>
+                  {unreadCount > 99 ? '99+' : unreadCount}
+                </Text>
+              </View>
+            )}
           </TouchableOpacity>
         </View>
 
@@ -367,8 +418,12 @@ export default function DiscoveryHomeScreen() {
                     onPress={() => router.push({ pathname: '/events/[id]', params: { id: item.id } })}
                     activeOpacity={0.85}
                   >
-                    {item.bannerUrl ? (
-                      <Image source={{ uri: item.bannerUrl }} style={styles.featuredImage} resizeMode="cover" />
+                    {resolveEventImageUrl(item.bannerUrl || item.thumbnailUrl) ? (
+                      <Image
+                        source={{ uri: resolveEventImageUrl(item.bannerUrl || item.thumbnailUrl) }}
+                        style={styles.featuredImage}
+                        resizeMode="cover"
+                      />
                     ) : (
                       <View style={styles.featuredImagePlaceholder}>
                         <Sparkles size={36} color="#818CF8" />
@@ -482,9 +537,9 @@ export default function DiscoveryHomeScreen() {
                       onPress={() => router.push({ pathname: '/events/[id]', params: { id: event.id } })}
                       activeOpacity={0.85}
                     >
-                      {event.bannerUrl || event.thumbnailUrl ? (
+                      {resolveEventImageUrl(event.thumbnailUrl || event.bannerUrl) ? (
                         <Image
-                          source={{ uri: event.thumbnailUrl || event.bannerUrl }}
+                          source={{ uri: resolveEventImageUrl(event.thumbnailUrl || event.bannerUrl) }}
                           style={styles.eventThumbnail}
                           resizeMode="cover"
                         />
@@ -586,6 +641,28 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.05,
     shadowRadius: 2,
     elevation: 1,
+    position: 'relative',
+  },
+  unreadBadge: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: '#EF4444',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+    borderWidth: 1.5,
+    borderColor: '#FFFFFF',
+  },
+  unreadBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 10,
+    fontWeight: '700',
+    textAlign: 'center',
+    lineHeight: 12,
   },
   scrollContent: {
     paddingBottom: 32,

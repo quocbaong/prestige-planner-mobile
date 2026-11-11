@@ -34,7 +34,7 @@ import { formatPrice, formatDateWithTimezone } from '../../src/utils/eventHelper
 
 export default function BookingResultScreen() {
   const router = useRouter();
-  const { orderId } = useLocalSearchParams<{ orderId: string }>();
+  const { orderId, seatInfo } = useLocalSearchParams<{ orderId: string; seatInfo?: string }>();
 
   const [order, setOrder] = useState<UIOrder | null>(null);
   const [loading, setLoading] = useState(true);
@@ -310,6 +310,13 @@ export default function BookingResultScreen() {
             <Text style={styles.detailLabel}>Địa điểm</Text>
             <Text style={styles.detailValue}>{order.eventVenue}</Text>
           </View>
+
+          {seatInfo && (
+            <View style={styles.detailRow}>
+              <Text style={styles.detailLabel}>Vị trí ghế</Text>
+              <Text style={styles.detailValueBold}>{seatInfo.replace(/^Ghế:\s*/, '')}</Text>
+            </View>
+          )}
 
           <View style={[styles.detailRow, styles.dividerRow]}>
             <Text style={styles.detailLabel}>Tổng thanh toán</Text>

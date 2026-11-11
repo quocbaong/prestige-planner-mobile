@@ -43,7 +43,7 @@ import {
 } from 'lucide-react-native';
 import { eventService } from '../../src/services/eventService';
 import { favoritesStorage } from '../../src/services/storage/favoritesStorage';
-import { EventDetailDTO, EventScheduleItem } from '../../src/types/events';
+import { EventDetailDTO, EventScheduleItem, TicketTypeProjection } from '../../src/types/events';
 import {
   getTicketTierStatus,
   checkEventBookingFeasibility,
@@ -51,7 +51,10 @@ import {
   getLowestPrice,
   formatTimeWithTimezone,
   formatDateRangeWithTimezone,
+  resolveEventImageUrl,
+  isOnlineEvent,
 } from '../../src/utils/eventHelpers';
+import SeatSelectionModal, { SelectedSeat } from '../../src/components/booking/SeatSelectionModal';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -66,6 +69,8 @@ export default function EventDetailScreen() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('TICKETS');
   const [loading, setLoading] = useState<boolean>(true);
   const [isFavorited, setIsFavorited] = useState<boolean>(false);
+  const [isSeatModalOpen, setIsSeatModalOpen] = useState<boolean>(false);
+  const [selectedSeats, setSelectedSeats] = useState<SelectedSeat[]>([]);
 
   const loadEventDetail = useCallback(async () => {
     if (!id) return;
@@ -111,11 +116,32 @@ export default function EventDetailScreen() {
     ? checkEventBookingFeasibility(event)
     : { canBuy: false, label: 'Đang tải...' };
 
+  const handleConfirmSeats = (seats: SelectedSeat[], primaryTier?: TicketTypeProjection) => {
+    setSelectedSeats(seats);
+    if (!event) return;
+    router.push({
+      pathname: '/booking/select-ticket',
+      params: {
+        eventId: event.id,
+        initialSeats: JSON.stringify(seats),
+        initialTierId: primaryTier?.id,
+      },
+    });
+  };
+
   const handleBuyTicket = () => {
     if (!canBuyTickets || !event) {
       Alert.alert('Thông báo', buyButtonLabel);
       return;
     }
+
+    // Directly open SeatSelectionModal for offline / in-person events
+    if (!isOnlineEvent(event)) {
+      setIsSeatModalOpen(true);
+      return;
+    }
+
+    // Navigate to ticket selection for online / streaming events
     router.push({
       pathname: '/booking/select-ticket',
       params: { eventId: event.id },
@@ -181,9 +207,9 @@ export default function EventDetailScreen() {
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* Large Banner Image */}
         <View style={styles.bannerContainer}>
-          {event.bannerUrl || event.thumbnailUrl ? (
+          {resolveEventImageUrl(event.bannerUrl || event.thumbnailUrl) ? (
             <Image
-              source={{ uri: event.bannerUrl || event.thumbnailUrl }}
+              source={{ uri: resolveEventImageUrl(event.bannerUrl || event.thumbnailUrl) }}
               style={styles.bannerImage}
               resizeMode="cover"
             />
@@ -401,6 +427,15 @@ export default function EventDetailScreen() {
           <Text style={styles.buyButtonText}>{buyButtonLabel}</Text>
         </TouchableOpacity>
       </View>
+
+      {/* Seat Selection Modal */}
+      <SeatSelectionModal
+        visible={isSeatModalOpen}
+        onClose={() => setIsSeatModalOpen(false)}
+        event={event}
+        currentSelectedSeats={selectedSeats}
+        onConfirmSeats={handleConfirmSeats}
+      />
     </SafeAreaView>
   );
 }

@@ -30,7 +30,7 @@ import {
 } from 'lucide-react-native';
 import { favoritesStorage } from '../../src/services/storage/favoritesStorage';
 import { EventSummaryDTO } from '../../src/types/events';
-import { formatPrice, formatDateWithTimezone } from '../../src/utils/eventHelpers';
+import { formatPrice, formatDateWithTimezone, resolveEventImageUrl } from '../../src/utils/eventHelpers';
 
 export default function FavoritesTabScreen() {
   const router = useRouter();
@@ -189,9 +189,9 @@ export default function FavoritesTabScreen() {
           >
             {/* Banner Image */}
             <View style={styles.imageContainer}>
-              {item.bannerUrl || item.thumbnailUrl ? (
+              {resolveEventImageUrl(item.bannerUrl || item.thumbnailUrl) ? (
                 <Image
-                  source={{ uri: item.bannerUrl || item.thumbnailUrl }}
+                  source={{ uri: resolveEventImageUrl(item.bannerUrl || item.thumbnailUrl) }}
                   style={styles.eventImage}
                   resizeMode="cover"
                 />

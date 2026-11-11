@@ -26,6 +26,7 @@ import {
   formatDateWithTimezone,
   shouldAcceptPaginationResponse,
   mergePaginationItems,
+  resolveEventImageUrl,
 } from '../src/utils/eventHelpers';
 
 const CITIES = ['ALL', 'Hồ Chí Minh', 'Hà Nội', 'Đà Nẵng'];
@@ -357,8 +358,12 @@ export default function SearchScreen() {
                   onPress={() => router.push({ pathname: '/events/[id]', params: { id: event.id } })}
                   activeOpacity={0.85}
                 >
-                  {event.bannerUrl || event.thumbnailUrl ? (
-                    <Image source={{ uri: event.thumbnailUrl || event.bannerUrl }} style={styles.cardImage} resizeMode="cover" />
+                  {resolveEventImageUrl(event.thumbnailUrl || event.bannerUrl) ? (
+                    <Image
+                      source={{ uri: resolveEventImageUrl(event.thumbnailUrl || event.bannerUrl) }}
+                      style={styles.cardImage}
+                      resizeMode="cover"
+                    />
                   ) : (
                     <View style={styles.cardPlaceholder}>
                       <Calendar size={24} color="#94A3B8" />

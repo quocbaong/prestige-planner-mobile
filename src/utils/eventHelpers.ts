@@ -5,6 +5,45 @@
 
 import { TicketTypeProjection, EventDetailDTO } from '../types/events';
 import { TicketStub } from '../types/domain';
+import { GATEWAY_ORIGIN } from '../config/gateway';
+
+const LOCALHOST_NAMES = new Set(['localhost', '127.0.0.1', '0.0.0.0', '10.0.2.2']);
+
+/**
+ * Resolves an event media URL (banner or thumbnail) to an absolute URL reachable by the mobile app.
+ * - If the URL is relative (e.g. /api/v1/events/media/...), prepends GATEWAY_ORIGIN.
+ * - If the URL points to localhost, 127.0.0.1 or 10.0.2.2 (saved from local web dev), redirects host to GATEWAY_ORIGIN.
+ * - If the URL is an external absolute URL (e.g. CDN/S3), preserves it.
+ */
+export function resolveEventImageUrl(rawUrl?: string | null): string | undefined {
+  if (!rawUrl) return undefined;
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return undefined;
+
+  try {
+    if (trimmed.startsWith('/')) {
+      return new URL(trimmed, GATEWAY_ORIGIN).toString();
+    }
+
+    const parsed = new URL(trimmed);
+    if (LOCALHOST_NAMES.has(parsed.hostname)) {
+      const gatewayUrl = new URL(GATEWAY_ORIGIN);
+      parsed.protocol = gatewayUrl.protocol;
+      parsed.hostname = gatewayUrl.hostname;
+      parsed.port = gatewayUrl.port;
+      return parsed.toString();
+    }
+
+    return parsed.toString();
+  } catch {
+    try {
+      const pathWithSlash = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
+      return new URL(pathWithSlash, GATEWAY_ORIGIN).toString();
+    } catch {
+      return undefined;
+    }
+  }
+}
 
 /**
  * Evaluates whether a ticket tier is currently available for purchase.
@@ -67,6 +106,28 @@ export function getTicketTierStatus(
   }
 
   return { isAvailable: true, label: 'Đang mở bán' };
+}
+
+/**
+ * Checks whether an event is hosted online (virtual/streaming) rather than in-person.
+ */
+export function isOnlineEvent(event?: EventDetailDTO | null): boolean {
+  if (!event) return false;
+  const anyEvent = event as unknown as Record<string, unknown>;
+  const format = typeof anyEvent.eventFormat === 'string' ? anyEvent.eventFormat.toUpperCase() : '';
+  const venue = (event.venue || '').toLowerCase();
+  const city = (event.city || '').toLowerCase();
+  const address = (event.address || '').toLowerCase();
+  const category = (event.category || '').toUpperCase();
+
+  return (
+    format === 'ONLINE' ||
+    category === 'ONLINE' ||
+    venue.includes('trực tuyến') ||
+    venue.includes('online') ||
+    city === 'online' ||
+    address.includes('trực tuyến')
+  );
 }
 
 /**
