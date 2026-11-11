@@ -109,6 +109,28 @@ export function getTicketTierStatus(
 }
 
 /**
+ * Checks whether an event is hosted online (virtual/streaming) rather than in-person.
+ */
+export function isOnlineEvent(event?: EventDetailDTO | null): boolean {
+  if (!event) return false;
+  const anyEvent = event as unknown as Record<string, unknown>;
+  const format = typeof anyEvent.eventFormat === 'string' ? anyEvent.eventFormat.toUpperCase() : '';
+  const venue = (event.venue || '').toLowerCase();
+  const city = (event.city || '').toLowerCase();
+  const address = (event.address || '').toLowerCase();
+  const category = (event.category || '').toUpperCase();
+
+  return (
+    format === 'ONLINE' ||
+    category === 'ONLINE' ||
+    venue.includes('trực tuyến') ||
+    venue.includes('online') ||
+    city === 'online' ||
+    address.includes('trực tuyến')
+  );
+}
+
+/**
  * Evaluates overall event booking feasibility and CTA button label.
  * Checks sales active flag, event terminal status, registration deadline, and tier inventory/windows.
  */

@@ -41,7 +41,11 @@ import { formatPrice } from '../../src/utils/eventHelpers';
 
 export default function CheckoutScreen() {
   const router = useRouter();
-  const { orderId, eventId } = useLocalSearchParams<{ orderId: string; eventId?: string }>();
+  const { orderId, eventId, seatInfo } = useLocalSearchParams<{
+    orderId: string;
+    eventId?: string;
+    seatInfo?: string;
+  }>();
 
   const [order, setOrder] = useState<UIOrder | null>(null);
   const [paymentUrl, setPaymentUrl] = useState<string | undefined>(undefined);
@@ -491,7 +495,7 @@ export default function CheckoutScreen() {
         <View style={styles.headerTitleBox}>
           <Text style={styles.headerTitle}>Thanh toán VietQR</Text>
           <Text style={styles.headerSubtitle} numberOfLines={1}>
-            {order.eventTitle}
+            {order.eventTitle}{seatInfo ? ` • ${seatInfo}` : ''}
           </Text>
         </View>
         <TouchableOpacity

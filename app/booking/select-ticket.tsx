@@ -16,7 +16,7 @@ import {
   Alert,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ArrowLeft, Ticket, ShieldCheck, Plus, Minus, AlertCircle } from 'lucide-react-native';
+import { ArrowLeft, Ticket, ShieldCheck, Plus, Minus, AlertCircle, Armchair } from 'lucide-react-native';
 import { eventService } from '../../src/services/eventService';
 import { bookingService } from '../../src/services/bookingService';
 import { EventDetailDTO, TicketTypeProjection } from '../../src/types/events';
@@ -25,6 +25,7 @@ import {
   isTicketTierAvailable,
   getTicketTierStatus,
   formatPrice,
+  isOnlineEvent,
 } from '../../src/utils/eventHelpers';
 import {
   computeBookingPayloadHash,
@@ -38,17 +39,58 @@ import {
   updateBookingAttemptOrderId,
   getActiveAccountId,
 } from '../../src/services/storage/cacheStorage';
+import SeatSelectionModal, { SelectedSeat } from '../../src/components/booking/SeatSelectionModal';
 
 export default function SelectTicketScreen() {
   const router = useRouter();
   const { user } = useAuth();
-  const { eventId } = useLocalSearchParams<{ eventId: string }>();
+  const { eventId, initialSeats } = useLocalSearchParams<{
+    eventId: string;
+    initialSeats?: string;
+  }>();
 
   const [event, setEvent] = useState<EventDetailDTO | null>(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [selectedQuantities, setSelectedQuantities] = useState<Record<string, number>>({});
+  const [selectedSeats, setSelectedSeats] = useState<SelectedSeat[]>(() => {
+    if (initialSeats) {
+      try {
+        const parsed = JSON.parse(initialSeats);
+        if (Array.isArray(parsed)) return parsed;
+      } catch {
+        return [];
+      }
+    }
+    return [];
+  });
+  const [selectedQuantities, setSelectedQuantities] = useState<Record<string, number>>(() => {
+    if (initialSeats) {
+      try {
+        const parsed: SelectedSeat[] = JSON.parse(initialSeats);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          const counts: Record<string, number> = {};
+          parsed.forEach((s) => {
+            counts[s.tierId] = (counts[s.tierId] || 0) + 1;
+          });
+          return counts;
+        }
+      } catch {
+        return {};
+      }
+    }
+    return {};
+  });
+  const [isSeatModalOpen, setIsSeatModalOpen] = useState(false);
+
+  const handleConfirmSeats = (seats: SelectedSeat[]) => {
+    setSelectedSeats(seats);
+    const counts: Record<string, number> = {};
+    seats.forEach((s) => {
+      counts[s.tierId] = (counts[s.tierId] || 0) + 1;
+    });
+    setSelectedQuantities(counts);
+  };
 
   // Idempotency tracking: retains key across retries if payload hasn't changed
   const idempotencyKeyRef = useRef<string>('');
@@ -171,9 +213,16 @@ export default function SelectTicketScreen() {
       createdAt: existingAttempt?.createdAt || Date.now(),
     });
 
+    const seatInfo =
+      selectedSeats.length > 0
+        ? `Ghế: ${selectedSeats.map((s) => s.id).join(', ')}`
+        : undefined;
+
     setSubmitting(true);
     try {
-      const order = await bookingService.executeBookingFlow(eventId, tickets, key);
+      const order = await bookingService.executeBookingFlow(eventId, tickets, key, {
+        notes: seatInfo,
+      });
 
       // Persist orderId upon successful creation
       await updateBookingAttemptOrderId(accountId, eventId, currentHash, order.id);
@@ -182,13 +231,13 @@ export default function SelectTicketScreen() {
         // Free tickets: navigate directly to result page
         router.replace({
           pathname: '/booking/result',
-          params: { orderId: order.id },
+          params: { orderId: order.id, ...(seatInfo ? { seatInfo } : {}) },
         });
       } else {
         // Paid tickets: ALWAYS navigate to VietQR checkout (handles both available and pending payment-link)
         router.replace({
           pathname: '/booking/checkout',
-          params: { orderId: order.id, eventId },
+          params: { orderId: order.id, eventId, ...(seatInfo ? { seatInfo } : {}) },
         });
       }
     } catch (err: unknown) {
@@ -250,6 +299,56 @@ export default function SelectTicketScreen() {
             {event.venue} • {event.city}
           </Text>
         </View>
+
+        {/* Interactive Seat Map Trigger for In-Person Events */}
+        {!isOnlineEvent(event) && (
+          <TouchableOpacity
+            style={styles.seatMapCard}
+            onPress={() => setIsSeatModalOpen(true)}
+            activeOpacity={0.8}
+          >
+            <View style={styles.seatMapIconBox}>
+              <Armchair size={20} color="#4F46E5" />
+            </View>
+            <View style={styles.seatMapInfo}>
+              <Text style={styles.seatMapTitle}>
+                {selectedSeats.length > 0
+                  ? `Đã chọn ${selectedSeats.length} chỗ ngồi`
+                  : 'Chọn chỗ ngồi trên sơ đồ'}
+              </Text>
+              <Text style={styles.seatMapSubtitle} numberOfLines={1}>
+                {selectedSeats.length > 0
+                  ? `Ghế: ${selectedSeats.map((s) => s.id).join(', ')}`
+                  : 'Xem trực quan khán đài và chọn vị trí ngồi mong muốn'}
+              </Text>
+            </View>
+            <Text style={styles.seatMapActionText}>
+              {selectedSeats.length > 0 ? 'Đổi ghế' : 'Mở sơ đồ'}
+            </Text>
+          </TouchableOpacity>
+        )}
+
+        {/* Selected Seats Badges */}
+        {selectedSeats.length > 0 && (
+          <View style={styles.selectedSeatsBox}>
+            <View style={styles.selectedSeatsHeader}>
+              <Text style={styles.selectedSeatsTitle}>
+                Vị trí ghế đã giữ ({selectedSeats.length}):
+              </Text>
+              <TouchableOpacity onPress={() => setSelectedSeats([])} activeOpacity={0.7}>
+                <Text style={styles.clearSeatsText}>Bỏ chọn tất cả</Text>
+              </TouchableOpacity>
+            </View>
+            <View style={styles.seatBadgeList}>
+              {selectedSeats.map((s) => (
+                <View key={s.id} style={styles.seatPill}>
+                  <Armchair size={11} color="#FFFFFF" />
+                  <Text style={styles.seatPillText}>{s.id}</Text>
+                </View>
+              ))}
+            </View>
+          </View>
+        )}
 
         {/* Ticket Tiers List */}
         <Text style={styles.sectionHeading}>Hạng vé khả dụng</Text>
@@ -344,6 +443,15 @@ export default function SelectTicketScreen() {
           )}
         </TouchableOpacity>
       </View>
+
+      {/* Seat Selection Modal */}
+      <SeatSelectionModal
+        visible={isSeatModalOpen}
+        onClose={() => setIsSeatModalOpen(false)}
+        event={event}
+        currentSelectedSeats={selectedSeats}
+        onConfirmSeats={handleConfirmSeats}
+      />
     </SafeAreaView>
   );
 }
@@ -433,6 +541,86 @@ const styles = StyleSheet.create({
   eventCardMeta: {
     fontSize: 13,
     color: '#64748B',
+  },
+  seatMapCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#EEF2FF',
+    borderWidth: 1,
+    borderColor: '#C7D2FE',
+    borderRadius: 14,
+    padding: 14,
+    gap: 12,
+  },
+  seatMapIconBox: {
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    backgroundColor: '#E0E7FF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  seatMapInfo: {
+    flex: 1,
+    gap: 2,
+  },
+  seatMapTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#312E81',
+  },
+  seatMapSubtitle: {
+    fontSize: 11,
+    color: '#4338CA',
+  },
+  seatMapActionText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#4F46E5',
+    textDecorationLine: 'underline',
+  },
+  selectedSeatsBox: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    padding: 14,
+    gap: 10,
+  },
+  selectedSeatsHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  selectedSeatsTitle: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#64748B',
+    textTransform: 'uppercase',
+  },
+  clearSeatsText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#EF4444',
+  },
+  seatBadgeList: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  seatPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F97316',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    gap: 5,
+  },
+  seatPillText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '700',
   },
   sectionHeading: {
     fontSize: 16,
