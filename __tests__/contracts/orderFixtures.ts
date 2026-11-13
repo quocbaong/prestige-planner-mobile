@@ -1,88 +1,13 @@
 /**
- * Realistic Mock Data for Unit Testing & Offline Prototyping
+ * Order & Registration Contract Test Fixtures
+ * 
+ * Used exclusively by contract and adapter test suites.
  */
 
-import { AuthResponse } from '../../types/auth';
-import { EventDetailDTO } from '../../types/events';
 import {
   RegistrationDetailResponse,
   PaymentAuthorizationResponse,
-} from '../../types/backendDtos';
-
-export const mockAuthUser: AuthResponse = {
-  accessToken: 'mock-jwt-access-token-eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.attendee',
-  refreshToken: 'mock-refresh-token-48c8b67f-5a19-4b21-9876-1234567890ab',
-  user: {
-    id: 'b182cb6a-7235-4cb2-8e10-c4664a7c8cf1',
-    email: 'attendee@prestigeplanner.vn',
-    fullName: 'Nguyễn Minh Quân',
-    phone: '0901234567',
-    role: 'ATTENDEE',
-    isVerified: true,
-  },
-};
-
-export const mockEvents: EventDetailDTO[] = [
-  {
-    id: 'e1000000-0000-0000-0000-000000000001',
-    title: 'Vietnam Tech Summit 2026',
-    slug: 'vietnam-tech-summit-2026',
-    description: 'Hội nghị công nghệ hàng đầu khu vực Đông Nam Á về AI & Cloud.',
-    category: 'TECH',
-    venue: 'Trung tâm Hội chợ và Triển lãm Sài Gòn (SECC)',
-    address: '799 Nguyễn Văn Linh, Quận 7',
-    city: 'Hồ Chí Minh',
-    startDate: '2026-11-20T08:00:00Z',
-    endDate: '2026-11-20T17:30:00Z',
-    registrationDeadline: '2026-11-19T23:59:59Z',
-    thumbnailUrl: 'assets/sample-event-thumbnail.jpg',
-    bannerUrl: 'assets/sample-event-banner.jpg',
-    status: 'ON_SALE',
-    isSalesActive: true,
-    ticketTypes: [
-      {
-        id: 'tt000000-0000-0000-0000-000000000001',
-        name: 'Vé Tiêu chuẩn (Standard Pass)',
-        price: 250000,
-        totalQuantity: 500,
-        soldQuantity: 120,
-        maxPerOrder: 5,
-        maxPerAttendee: 5,
-        isActive: true,
-      },
-      {
-        id: 'tt000000-0000-0000-0000-000000000002',
-        name: 'Vé VIP (VIP Networking Pass)',
-        price: 750000,
-        totalQuantity: 100,
-        soldQuantity: 45,
-        maxPerOrder: 2,
-        maxPerAttendee: 2,
-        isActive: true,
-      },
-      {
-        id: 'tt000000-0000-0000-0000-000000000003',
-        name: 'Vé Sinh viên (Student Pass - Free)',
-        price: 0,
-        totalQuantity: 50,
-        soldQuantity: 20,
-        maxPerOrder: 1,
-        maxPerAttendee: 1,
-        isActive: true,
-      },
-    ],
-    schedules: [
-      {
-        id: 'sc-1',
-        startTime: '2026-11-20T08:30:00Z',
-        endTime: '2026-11-20T09:30:00Z',
-        title: 'Keynote: The Future of Agentic AI',
-        speaker: 'Dr. Jane Doe',
-        location: 'Khán phòng Grand Ballroom A',
-      },
-    ],
-  },
-];
+} from '../../src/types/backendDtos';
 
 export const mockPendingPaidRegistration: RegistrationDetailResponse = {
   id: 'reg-pending-001',
@@ -208,3 +133,4 @@ export const mockRefundedRegistration: RegistrationDetailResponse = {
   id: 'reg-refunded-006',
   status: 'REFUNDED',
 };
+
