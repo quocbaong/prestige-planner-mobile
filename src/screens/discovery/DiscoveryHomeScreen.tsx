@@ -36,6 +36,7 @@ import {
   Ticket,
   ChevronRight,
   Sparkles,
+  MessageSquare,
   Music,
   Cpu,
   Trophy,
@@ -311,21 +312,31 @@ export default function DiscoveryHomeScreen() {
             <MapPin size={18} color="#4F46E5" />
             <Text style={styles.locationText}>Hồ Chí Minh, VN</Text>
           </View>
-          <TouchableOpacity
-            style={styles.bellButton}
-            onPress={handleNotificationPress}
-            activeOpacity={0.7}
-            accessibilityLabel={unreadCount > 0 ? `Thông báo, ${unreadCount} chưa đọc` : 'Thông báo'}
-          >
-            <Bell size={20} color="#0F172A" />
-            {unreadCount > 0 && (
-              <View style={styles.unreadBadge}>
-                <Text style={styles.unreadBadgeText}>
-                  {unreadCount > 99 ? '99+' : unreadCount}
-                </Text>
-              </View>
-            )}
-          </TouchableOpacity>
+          <View style={styles.topBarActions}>
+            <TouchableOpacity
+              style={styles.bellButton}
+              onPress={() => router.push('/chat' as any)}
+              activeOpacity={0.7}
+              accessibilityLabel="Hộp thư tin nhắn"
+            >
+              <MessageSquare size={19} color="#0F172A" />
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.bellButton}
+              onPress={handleNotificationPress}
+              activeOpacity={0.7}
+              accessibilityLabel={unreadCount > 0 ? `Thông báo, ${unreadCount} chưa đọc` : 'Thông báo'}
+            >
+              <Bell size={20} color="#0F172A" />
+              {unreadCount > 0 && (
+                <View style={styles.unreadBadge}>
+                  <Text style={styles.unreadBadgeText}>
+                    {unreadCount > 99 ? '99+' : unreadCount}
+                  </Text>
+                </View>
+              )}
+            </TouchableOpacity>
+          </View>
         </View>
 
         <ScrollView
@@ -597,6 +608,17 @@ export default function DiscoveryHomeScreen() {
             )}
           </View>
         </ScrollView>
+
+        {/* Floating AI Assistant Action Button */}
+        <TouchableOpacity
+          style={styles.aiFab}
+          onPress={() => router.push('/ai/chat' as any)}
+          activeOpacity={0.85}
+          accessibilityLabel="Trợ lý sự kiện AI"
+        >
+          <Sparkles size={18} color="#FFFFFF" />
+          <Text style={styles.aiFabText}>Hỏi AI</Text>
+        </TouchableOpacity>
       </View>
     </SafeAreaView>
   );
@@ -616,6 +638,11 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 20,
     paddingVertical: 12,
+  },
+  topBarActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
   },
   locationContainer: {
     flexDirection: 'row',
@@ -1061,5 +1088,27 @@ const styles = StyleSheet.create({
     color: '#92400E',
     fontSize: 11,
     fontWeight: '600',
+  },
+  aiFab: {
+    position: 'absolute',
+    bottom: 24,
+    right: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#7C3AED',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 24,
+    shadowColor: '#7C3AED',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.35,
+    shadowRadius: 8,
+    elevation: 6,
+  },
+  aiFabText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '700',
   },
 });

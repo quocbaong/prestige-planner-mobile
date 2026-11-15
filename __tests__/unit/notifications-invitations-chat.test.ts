@@ -28,6 +28,8 @@ import assert from 'node:assert/strict';
 import { notificationService } from '../../src/services/notificationService';
 import { invitationService } from '../../src/services/invitationService';
 import { chatService, sanitizeContext } from '../../src/services/chatService';
+import { chatSocket } from '../../src/services/chatSocket';
+import { aiService } from '../../src/services/aiService';
 import { NotificationItem, InvitationResponse, ChatMessage } from '../../src/types/backendDtos';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { setActiveAccountId, saveAccountCache, clearAccountCache } from '../../src/services/storage/cacheStorage';
@@ -577,6 +579,183 @@ console.log('7. Testing AI Security Red Line Context Sanitizer (Plan §11, §16)
   const serialized = JSON.stringify(sanitized);
   assert.strictEqual(serialized.includes('SECRET_QR_CREDENTIAL'), false, 'No secret in string');
   assert.strictEqual(serialized.includes('PlaintextPassword'), false, 'No password in string');
+}
+
+// ============================================================================
+// PART 8: Chat Conversations List & Unread Count (chatService.listConversations)
+// ============================================================================
+console.log('8. Testing Chat Conversations List & Unread Count...');
+{
+  globalThis.fetch = async (url: any, opts: any) => {
+    const urlStr = String(url);
+    if (urlStr.includes('/chat/unread-count')) {
+      return new Response(JSON.stringify({ unreadCount: 3 }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+
+    if (urlStr.includes('/chat/conversations')) {
+      return new Response(
+        JSON.stringify({
+          conversations: [
+            {
+              id: 'conv-101',
+              type: 'HUMAN_CHAT',
+              context_type: 'EVENT',
+              context_id: 'e100',
+              topic: 'TICKET_INFO',
+              title: 'Vietnam Tech Summit 2026',
+              unread_count: 2,
+              last_message: {
+                body: 'BTC đã xác nhận đơn vé của bạn.',
+                created_at: '2026-11-15T10:00:00Z',
+                sender_role: 'ORGANIZER',
+              },
+            },
+          ],
+          hasMore: false,
+        }),
+        {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }
+      );
+    }
+
+    return new Response(JSON.stringify({}), { status: 200 });
+  };
+
+  const listRes = await chatService.listConversations();
+  assert.strictEqual(listRes.conversations.length, 1);
+  assert.strictEqual(listRes.conversations[0].id, 'conv-101');
+  assert.strictEqual(listRes.conversations[0].title, 'Vietnam Tech Summit 2026');
+  assert.strictEqual(listRes.conversations[0].unreadCount, 2);
+
+  const unreadCount = await chatService.getUnreadCount();
+  assert.strictEqual(unreadCount, 3);
+}
+
+// ============================================================================
+// PART 9: Real-time Socket.IO Connection Manager (chatSocket)
+// ============================================================================
+console.log('9. Testing Real-time Chat Socket Manager...');
+{
+  let receivedMessage: any = null;
+  const releaseSocket = chatSocket.acquire('user-test-123');
+
+  const unsubscribe = chatSocket.on('message:new', (msg) => {
+    receivedMessage = msg;
+  });
+
+  // Emulate local event dispatch through manager
+  (chatSocket as any).emitLocal('message:new', {
+    id: 'msg-live-1',
+    conversationId: 'conv-101',
+    body: 'Tin nhắn thời gian thực từ Socket.IO',
+    senderRole: 'ORGANIZER',
+  });
+
+  assert.ok(receivedMessage, 'Listener must receive real-time message');
+  assert.strictEqual(receivedMessage.id, 'msg-live-1');
+  assert.strictEqual(receivedMessage.body, 'Tin nhắn thời gian thực từ Socket.IO');
+
+  unsubscribe();
+  releaseSocket();
+}
+
+// ============================================================================
+// PART 10: AI Assistant Service (aiService: chat, answers & handover)
+// ============================================================================
+console.log('10. Testing AI Assistant Service...');
+{
+  globalThis.fetch = async (url: any, opts: any) => {
+    const urlStr = String(url);
+
+    if (urlStr.includes('/chat/ai/conversations')) {
+      return new Response(
+        JSON.stringify({
+          id: 'ai-session-100',
+          type: 'AI_CHAT',
+          locale: 'vi-VN',
+          aiLifecycle: 'OPEN',
+          version: 1,
+          createdAt: '2026-11-15T12:00:00Z',
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+
+    if (urlStr.includes('/handover')) {
+      return new Response(
+        JSON.stringify({
+          operationId: 'op-handover-1',
+          targetConversationId: 'conv-organizer-100',
+          messageSent: true,
+          status: 'CONVERSATION_CREATED',
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+
+    if (urlStr.includes('/messages')) {
+      return new Response(
+        JSON.stringify({
+          message: {
+            id: 'ai-msg-1',
+            body: 'Phản hồi từ trợ lý AI',
+            sender_role: 'ASSISTANT',
+          },
+          messages: [
+            {
+              id: 'ai-msg-1',
+              body: 'Phản hồi từ trợ lý AI về vé',
+              sender_role: 'ASSISTANT',
+              created_at: '2026-11-15T12:01:00Z',
+            },
+          ],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+
+    return new Response(JSON.stringify({}), { status: 200 });
+  };
+
+  // 10.1 Test Knowledge Base Answers
+  const payAnswer = aiService.generateKnowledgeAnswer('Làm sao thanh toán vé qua VietQR PayOS?');
+  assert.ok(payAnswer.includes('VietQR PayOS'), 'Must explain VietQR PayOS payment');
+
+  const qrAnswer = aiService.generateKnowledgeAnswer('Cách quét mã QR check-in tại cổng?');
+  assert.ok(qrAnswer.includes('Mã QR Check-in'), 'Must explain QR check-in');
+
+  const refundAnswer = aiService.generateKnowledgeAnswer('Chính sách hoàn tiền vé?');
+  assert.ok(refundAnswer.includes('hoàn tiền'), 'Must explain refund policy');
+
+  // 10.2 Test AI Conversation Start & Ask AI
+  const aiSession = await aiService.startAiConversation('e100');
+  assert.ok(aiSession.id, 'Must produce valid AI conversation session ID');
+
+  const { userMessage, assistantMessage } = await aiService.askAi(
+    aiSession.id,
+    'Cho tôi hỏi về mã QR check-in',
+    'e100'
+  );
+
+  assert.strictEqual(userMessage.senderRole, 'ATTENDEE');
+  assert.strictEqual(assistantMessage.senderRole, 'ASSISTANT');
+  assert.ok(assistantMessage.body.length > 20, 'Assistant must provide helpful explanation');
+
+  // 10.3 Test Handover to Human Organizer
+  const handoverResult = await aiService.handoverToHuman(aiSession.id, {
+    eventId: 'e100',
+    topic: 'TICKET_INFO',
+    summary: 'Khách cần hỗ trợ đổi loại vé',
+    shareSummary: true,
+  });
+
+  assert.ok(handoverResult.operationId, 'Handover must return valid operationId');
+  assert.strictEqual(handoverResult.messageSent, true);
 }
 
 // Restore fetch

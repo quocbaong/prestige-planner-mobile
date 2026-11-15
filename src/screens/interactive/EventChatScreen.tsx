@@ -40,6 +40,7 @@ import {
   ChevronUp,
 } from 'lucide-react-native';
 import { chatService } from '../../services/chatService';
+import { chatSocket } from '../../services/chatSocket';
 import { eventService } from '../../services/eventService';
 import { EventDetailDTO } from '../../types/events';
 import { ChatMessage } from '../../types/backendDtos';
@@ -316,6 +317,64 @@ export default function EventChatScreen() {
       subscription.remove();
     };
   }, [conversationId, loading, syncNewMessages]);
+
+  // Real-time WebSocket synchronization via chatSocket
+  useEffect(() => {
+    if (!user?.id || !conversationId) return;
+
+    const releaseSocket = chatSocket.acquire(user.id);
+
+    const unsubNewMsg = chatSocket.on('message:new', (payload: any) => {
+      if (!payload || !conversationId) return;
+      const targetConvId = payload.conversationId || payload.conversation_id;
+      if (targetConvId !== conversationId) return;
+
+      const newMsg: ChatMessage = {
+        id: payload.id || `msg_${Date.now()}`,
+        clientMessageId: payload.clientMessageId || payload.client_message_id,
+        conversationId: targetConvId,
+        senderId: payload.senderId || payload.sender_id,
+        body: payload.body || '',
+        createdAt: payload.createdAt || payload.created_at || new Date().toISOString(),
+        seq: payload.seq,
+        status: 'sent',
+      };
+
+      setMessages((prev) => {
+        const updated = [...prev];
+        const matchIndex = updated.findIndex((m) => {
+          if (m.id === newMsg.id) return true;
+          if (newMsg.clientMessageId) {
+            return m.clientMessageId === newMsg.clientMessageId || m.id === newMsg.clientMessageId;
+          }
+          return false;
+        });
+
+        if (matchIndex >= 0) {
+          updated[matchIndex] = newMsg;
+        } else {
+          updated.push(newMsg);
+        }
+        return sortMessagesChronologically(updated);
+      });
+
+      if (newMsg.seq) {
+        try {
+          const s = BigInt(newMsg.seq);
+          const currentMax = lastSyncedSeqRef.current ? BigInt(lastSyncedSeqRef.current) : 0n;
+          if (s > currentMax) lastSyncedSeqRef.current = s.toString();
+          if (newMsg.senderId !== user.id) {
+            chatService.markAsRead(conversationId, Number(s)).catch(() => {});
+          }
+        } catch {}
+      }
+    });
+
+    return () => {
+      unsubNewMsg();
+      releaseSocket();
+    };
+  }, [user?.id, conversationId]);
 
   // 4. Load Older Messages (Pagination with beforeSeq)
   const handleLoadOlder = async () => {

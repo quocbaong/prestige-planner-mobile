@@ -166,12 +166,20 @@ export interface ChatMessage {
 
 export interface ChatConversation {
   id: string;
+  type?: 'HUMAN_CHAT' | 'AI_CHAT';
   contextType: 'EVENT' | 'SERVICE' | 'BOOKING';
   contextId: string;
   topic?: 'TICKET_INFO' | 'EVENT_PROGRAM' | 'REFUND_SUPPORT' | 'OTHER' | string;
   organizerId?: string;
   lastReadSeq?: string;
   unreadCount?: number;
+  title?: string;
+  lastMessage?: {
+    body: string;
+    createdAt: string;
+    senderRole?: string;
+    senderName?: string;
+  };
   participants?: {
     userId: string;
     role: string;
@@ -180,5 +188,21 @@ export interface ChatConversation {
   }[];
   updatedAt?: string;
 }
+
+export interface AiHandoverRequest {
+  eventId: string;
+  topic: 'TICKET_INFO' | 'EVENT_PROGRAM' | 'REFUND_SUPPORT' | 'OTHER';
+  summary: string;
+  shareSummary: true;
+}
+
+export interface AiHandoverResponse {
+  operationId: string;
+  targetConversationId: string;
+  messageSent: boolean;
+  targetMessageId?: string;
+  status: 'PENDING' | 'CONVERSATION_CREATED' | 'DELIVERED' | 'FAILED';
+}
+
 
 

@@ -30,6 +30,43 @@ const testEntries = [
 const reactNativeMockPlugin = {
   name: 'react-native-mocks',
   setup(build) {
+    build.onResolve({ filter: /^socket\.io-client$/ }, () => ({
+      path: 'socket.io-client',
+      namespace: 'socketio-mock',
+    }));
+    build.onLoad({ filter: /.*/, namespace: 'socketio-mock' }, () => ({
+      contents: `
+        class MockSocket {
+          constructor() {
+            this.connected = false;
+            this.listeners = new Map();
+          }
+          on(event, cb) {
+            if (!this.listeners.has(event)) this.listeners.set(event, []);
+            this.listeners.get(event).push(cb);
+            return this;
+          }
+          off(event, cb) {
+            if (!cb) this.listeners.delete(event);
+            else if (this.listeners.has(event)) {
+              this.listeners.set(event, this.listeners.get(event).filter(x => x !== cb));
+            }
+            return this;
+          }
+          emit(event, data) {
+            const cbs = this.listeners.get(event) || [];
+            cbs.forEach(cb => cb(data));
+            return this;
+          }
+          connect() { this.connected = true; return this; }
+          disconnect() { this.connected = false; return this; }
+          removeAllListeners() { this.listeners.clear(); return this; }
+        }
+        export const io = () => new MockSocket();
+        export default io;
+      `,
+      loader: 'js',
+    }));
     build.onResolve({ filter: /^react-native$/ }, () => ({
       path: 'react-native',
       namespace: 'rn-mock',

@@ -75,7 +75,15 @@ export const API_ENDPOINTS = {
     CONVERSATION_DETAIL: (id: string) => `/chat/conversations/${id}`,
     MESSAGES: (conversationId: string) => `/chat/conversations/${conversationId}/messages`,
     READ: (conversationId: string) => `/chat/conversations/${conversationId}/read`,
+    UNREAD_COUNT: '/chat/unread-count',
     SOCKET_PATH: '/api/v1/chat/socket',
+  },
+
+  // AI Assistant Chatbot Service
+  AI: {
+    CONVERSATIONS: '/chat/ai/conversations',
+    HANDOVER: (conversationId: string) => `/chat/conversations/${conversationId}/handover`,
+    CAPABILITIES: '/ai/capabilities',
   },
 } as const;
 

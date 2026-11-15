@@ -35,6 +35,8 @@ import {
   MapPin,
   Globe,
   Bell,
+  MessageSquare,
+  Sparkles,
 } from 'lucide-react-native';
 import { useAuth } from '../../features/auth/useAuth';
 import { notificationService } from '../../services/notificationService';
@@ -221,6 +223,36 @@ export default function ProfileTabScreen() {
                 </Text>
               </View>
             )}
+            <ChevronRight size={18} color="#94A3B8" />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.menuItem}
+            onPress={() => router.push('/chat' as any)}
+            activeOpacity={0.7}
+          >
+            <View style={[styles.menuIconBox, { backgroundColor: '#EEF2FF' }]}>
+              <MessageSquare size={18} color="#4F46E5" />
+            </View>
+            <View style={styles.menuTextBox}>
+              <Text style={styles.menuTitle}>Hộp thư tin nhắn</Text>
+              <Text style={styles.menuSub}>Trao đổi trực tiếp với Ban tổ chức các sự kiện</Text>
+            </View>
+            <ChevronRight size={18} color="#94A3B8" />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.menuItem}
+            onPress={() => router.push('/ai/chat' as any)}
+            activeOpacity={0.7}
+          >
+            <View style={[styles.menuIconBox, { backgroundColor: '#F3E8FF' }]}>
+              <Sparkles size={18} color="#7C3AED" />
+            </View>
+            <View style={styles.menuTextBox}>
+              <Text style={styles.menuTitle}>Trợ lý ảo Prestige AI</Text>
+              <Text style={styles.menuSub}>Hỏi đáp tự động thông minh về vé & sự kiện 24/7</Text>
+            </View>
             <ChevronRight size={18} color="#94A3B8" />
           </TouchableOpacity>
 
