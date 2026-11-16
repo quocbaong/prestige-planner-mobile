@@ -30,6 +30,9 @@ import { invitationService } from '../../src/services/invitationService';
 import { chatService, sanitizeContext } from '../../src/services/chatService';
 import { chatSocket } from '../../src/services/chatSocket';
 import { aiService } from '../../src/services/aiService';
+import { recentlyViewedStorage } from '../../src/services/storage/recentlyViewedStorage';
+import { notificationSettingsStorage } from '../../src/services/storage/notificationSettingsStorage';
+import { ticketTransferStorage } from '../../src/services/storage/ticketTransferStorage';
 import { NotificationItem, InvitationResponse, ChatMessage } from '../../src/types/backendDtos';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { setActiveAccountId, saveAccountCache, clearAccountCache } from '../../src/services/storage/cacheStorage';
@@ -756,6 +759,75 @@ console.log('10. Testing AI Assistant Service...');
 
   assert.ok(handoverResult.operationId, 'Handover must return valid operationId');
   assert.strictEqual(handoverResult.messageSent, true);
+
+  // =========================================================================
+  // 11. Testing Extended Attendee Features: Recently Viewed, Notification Settings & Ticket Transfer
+  // =========================================================================
+  console.log('11. Testing Extended Attendee Features (Recently Viewed, Notification Settings & Ticket Transfer)...');
+
+  // 11.1 Recently Viewed Events
+  await recentlyViewedStorage.clearRecentlyViewed('u-ext');
+  for (let i = 1; i <= 12; i++) {
+    await recentlyViewedStorage.recordRecentlyViewed(
+      {
+        id: `evt-${i}`,
+        title: `Event ${i}`,
+        startDate: '2026-11-20T10:00:00Z',
+        category: 'MUSIC',
+      },
+      'u-ext'
+    );
+  }
+
+  const viewed = await recentlyViewedStorage.getRecentlyViewed('u-ext');
+  assert.strictEqual(viewed.length, 10, 'Recently viewed capped strictly at 10 items');
+  assert.strictEqual(viewed[0].id, 'evt-12', 'Latest viewed event placed at index 0');
+
+  const afterRemove = await recentlyViewedStorage.removeRecentlyViewed('evt-12', 'u-ext');
+  assert.strictEqual(afterRemove.length, 9, 'Removing event reduces list size to 9');
+  assert.strictEqual(afterRemove.some((e) => e.id === 'evt-12'), false, 'Removed event no longer present');
+
+  await recentlyViewedStorage.clearRecentlyViewed('u-ext');
+  const emptyViewed = await recentlyViewedStorage.getRecentlyViewed('u-ext');
+  assert.strictEqual(emptyViewed.length, 0, 'Clearing recently viewed empties the list');
+
+  // 11.2 Notification Settings Preferences
+  const defaultPrefs = await notificationSettingsStorage.getPreferences('u-ext');
+  assert.strictEqual(defaultPrefs.reminder24h, true, 'Default 24h reminder is enabled');
+  assert.strictEqual(defaultPrefs.reminder2h, true, 'Default 2h reminder is enabled');
+  assert.strictEqual(defaultPrefs.ticketPurchased, true, 'Default ticket purchased notification is enabled');
+
+  const updatedPrefs = await notificationSettingsStorage.savePreferences(
+    { reminder24h: false, emailMarketing: true },
+    'u-ext'
+  );
+  assert.strictEqual(updatedPrefs.reminder24h, false, 'Updated 24h reminder saved as disabled');
+  assert.strictEqual(updatedPrefs.reminder2h, true, 'Untouched 2h reminder remains enabled');
+  assert.strictEqual(updatedPrefs.emailMarketing, true, 'Updated email marketing saved as enabled');
+
+  // 11.3 Ticket Transfer & Companion Assignment
+  await ticketTransferStorage.revokeAssignment('TCK-TEST-01', 'u-ext');
+  let initialAssignment = await ticketTransferStorage.getAssignment('TCK-TEST-01', 'u-ext');
+  assert.strictEqual(initialAssignment, null, 'Unassigned ticket returns null');
+
+  await ticketTransferStorage.assignTicket(
+    {
+      ticketCode: 'TCK-TEST-01',
+      companionEmail: 'companion@example.com',
+      companionName: 'Nguyễn Văn Bạn',
+      assignedAt: '2026-11-16T12:00:00Z',
+    },
+    'u-ext'
+  );
+
+  const activeAssignment = await ticketTransferStorage.getAssignment('TCK-TEST-01', 'u-ext');
+  assert.ok(activeAssignment, 'Assigned ticket must return assignment record');
+  assert.strictEqual(activeAssignment?.companionEmail, 'companion@example.com', 'Companion email matches');
+  assert.strictEqual(activeAssignment?.companionName, 'Nguyễn Văn Bạn', 'Companion name matches');
+
+  await ticketTransferStorage.revokeAssignment('TCK-TEST-01', 'u-ext');
+  const revokedAssignment = await ticketTransferStorage.getAssignment('TCK-TEST-01', 'u-ext');
+  assert.strictEqual(revokedAssignment, null, 'Revoked assignment clears companion and returns null');
 }
 
 // Restore fetch
