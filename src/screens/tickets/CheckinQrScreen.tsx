@@ -47,6 +47,7 @@ import { formatDateWithTimezone } from '../../utils/eventHelpers';
 import { copyToClipboard } from '../../utils/idempotency';
 import { activateMaxBrightness, BrightnessController } from '../../utils/screenBrightness';
 import { isDynamicQrSupported } from '../../config/capabilities';
+import { ticketTransferStorage } from '../../services/storage/ticketTransferStorage';
 import { TicketStub } from '../../types/domain';
 
 export default function CheckinQrScreen() {
@@ -133,6 +134,16 @@ export default function CheckinQrScreen() {
 
       setIsOffline(result.isOffline);
 
+      const codeToCheck = result.ticket?.ticketCode || params.ticketCode || ticketId;
+      const assigned = await ticketTransferStorage.getAssignment(codeToCheck);
+      if (assigned) {
+        setVerificationError(
+          `Vé này đã được chuyển giao cho ${assigned.companionEmail}. Mã QR chỉ hiển thị trên máy người nhận để chống quét trùng lặp.`
+        );
+        setVerifiedTicket(null);
+        return;
+      }
+
       if (result.error) {
         setVerificationError(result.error);
         setVerifiedTicket(null);
@@ -151,7 +162,7 @@ export default function CheckinQrScreen() {
         setVerifying(false);
       }
     }
-  }, [ticketId]);
+  }, [ticketId, params.ticketCode]);
 
   useEffect(() => {
     verifyTicket();

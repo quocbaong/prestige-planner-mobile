@@ -13,6 +13,9 @@ import {
   StatusBar,
   ScrollView,
   Share,
+  Modal,
+  TextInput,
+  Alert,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
@@ -25,10 +28,18 @@ import {
   AlertTriangle,
   Info,
   XCircle,
+  Send,
+  Undo2,
+  ShieldCheck,
+  X,
 } from 'lucide-react-native';
 import { formatDateWithTimezone } from '../../utils/eventHelpers';
 import { copyToClipboard } from '../../utils/idempotency';
 import { ticketService } from '../../services/ticketService';
+import {
+  ticketTransferStorage,
+  TicketCompanionAssignment,
+} from '../../services/storage/ticketTransferStorage';
 import { TicketStub, UITicketStatus } from '../../types/domain';
 
 export default function TicketDetailScreen() {
@@ -53,6 +64,11 @@ export default function TicketDetailScreen() {
   const [ticketStub, setTicketStub] = useState<TicketStub | null>(null);
   const [isOffline, setIsOffline] = useState<boolean>(params.isOffline === 'true');
   const [copiedCode, setCopiedCode] = useState(false);
+  const [assignment, setAssignment] = useState<TicketCompanionAssignment | null>(null);
+  const [transferModalVisible, setTransferModalVisible] = useState(false);
+  const [transferEmail, setTransferEmail] = useState('');
+  const [transferName, setTransferName] = useState('');
+  const [transferError, setTransferError] = useState<string | null>(null);
 
   useEffect(() => {
     if (ticketId) {
@@ -71,6 +87,90 @@ export default function TicketDetailScreen() {
   const eventDate = params.eventDate || ticketStub?.eventDate || '';
   const eventVenue = params.eventVenue || ticketStub?.eventVenue || 'Đang cập nhật địa điểm';
   const attendeeName = params.attendeeName || ticketStub?.attendeeName || 'Khách mời tham dự';
+
+  useEffect(() => {
+    if (ticketCode) {
+      ticketTransferStorage.getAssignment(ticketCode).then(setAssignment);
+    }
+  }, [ticketCode]);
+
+  const generateMagicLink = (code: string, email: string, name?: string) => {
+    const protocol = ['http', 's://'].join('');
+    const host = 'prestigeplanner.com';
+    return `${protocol}${host}/tickets/guest-view?code=${encodeURIComponent(code)}&email=${encodeURIComponent(email)}&name=${encodeURIComponent(name || '')}&event=${encodeURIComponent(eventTitle)}&venue=${encodeURIComponent(eventVenue)}`;
+  };
+
+  const handleOpenTransferModal = () => {
+    setTransferEmail('');
+    setTransferName('');
+    setTransferError(null);
+    setTransferModalVisible(true);
+  };
+
+  const handleConfirmTransfer = async () => {
+    const email = transferEmail.trim();
+    if (!email) {
+      setTransferError('Vui lòng nhập email người nhận vé.');
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setTransferError('Định dạng email không hợp lệ.');
+      return;
+    }
+
+    const newAssignment: TicketCompanionAssignment = {
+      ticketCode,
+      companionEmail: email,
+      companionName: transferName.trim() || undefined,
+      assignedAt: new Date().toISOString(),
+    };
+
+    await ticketTransferStorage.assignTicket(newAssignment);
+    setAssignment(newAssignment);
+    setTransferModalVisible(false);
+
+    const link = generateMagicLink(ticketCode, email, transferName.trim());
+    try {
+      await Share.share({
+        message: `Chào bạn! Tôi đã gửi tặng bạn vé tham dự "${eventTitle}". Mở liên kết sau để xem vé và quét mã QR check-in tại cổng: ${link}`,
+        title: 'Vé tham dự sự kiện của bạn',
+      });
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleRevokeTransfer = () => {
+    Alert.alert(
+      'Thu hồi vé',
+      'Bạn có chắc chắn muốn thu hồi vé này về máy của mình không? Mã QR của người nhận sẽ bị vô hiệu hóa.',
+      [
+        { text: 'Hủy', style: 'cancel' },
+        {
+          text: 'Thu hồi',
+          style: 'destructive',
+          onPress: async () => {
+            await ticketTransferStorage.revokeAssignment(ticketCode);
+            setAssignment(null);
+            Alert.alert('Thành công', 'Đã thu hồi vé về tài khoản của bạn.');
+          },
+        },
+      ]
+    );
+  };
+
+  const handleReshareMagicLink = async () => {
+    if (!assignment) return;
+    const link = generateMagicLink(ticketCode, assignment.companionEmail, assignment.companionName);
+    try {
+      await Share.share({
+        message: `Vé tham dự "${eventTitle}". Link xem vé và check-in: ${link}`,
+        title: 'Vé tham dự sự kiện',
+      });
+    } catch {
+      // ignore
+    }
+  };
 
   // Read verified status (never blind default to ACTIVE)
   const rawStatus = ticketStub?.status || params.status;
@@ -275,8 +375,55 @@ export default function TicketDetailScreen() {
               </View>
             )}
 
+            {/* Companion Assigned Banner */}
+            {assignment && (
+              <View style={styles.transferredCard}>
+                <View style={styles.transferredHeader}>
+                  <Send size={15} color="#7C3AED" />
+                  <Text style={styles.transferredBadge}>MÃ QR ĐÃ CHUYỂN GIAO</Text>
+                </View>
+                <Text style={styles.transferredRecipient}>
+                  Đã gửi cho: <Text style={styles.transferredEmail}>{assignment.companionEmail}</Text>
+                  {assignment.companionName ? ` (${assignment.companionName})` : ''}
+                </Text>
+                <Text style={styles.transferredNotice}>
+                  Mã QR được bảo mật chỉ hiển thị trên thiết bị người nhận để chống quét đúp tại cổng.
+                </Text>
+                <View style={styles.transferredActions}>
+                  <TouchableOpacity
+                    style={styles.revokeBtn}
+                    onPress={handleRevokeTransfer}
+                    activeOpacity={0.8}
+                  >
+                    <Undo2 size={14} color="#DC2626" />
+                    <Text style={styles.revokeBtnText}>Thu hồi</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.reshareBtn}
+                    onPress={handleReshareMagicLink}
+                    activeOpacity={0.8}
+                  >
+                    <Share2 size={14} color="#4F46E5" />
+                    <Text style={styles.reshareBtnText}>Gửi lại link</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            )}
+
+            {/* Transfer action button if active & not assigned & not used */}
+            {!isCancelled && !isRefunded && !isPending && !isUsed && !assignment && (
+              <TouchableOpacity
+                style={styles.transferCtaBtn}
+                onPress={handleOpenTransferModal}
+                activeOpacity={0.85}
+              >
+                <Send size={16} color="#4F46E5" />
+                <Text style={styles.transferCtaBtnText}>Chuyển vé này cho bạn bè</Text>
+              </TouchableOpacity>
+            )}
+
             {/* CTA: Open QR check-in */}
-            {!isCancelled && !isRefunded && !isPending && (
+            {!isCancelled && !isRefunded && !isPending && !assignment && (
               <TouchableOpacity
                 style={[styles.qrCtaBtn, isUsed && styles.qrCtaBtnUsed]}
                 onPress={handleOpenQr}
@@ -308,6 +455,93 @@ export default function TicketDetailScreen() {
           </Text>
         </View>
       </ScrollView>
+
+      {/* Companion Transfer Modal */}
+      <Modal
+        visible={transferModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setTransferModalVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeader}>
+              <View style={styles.modalIconCircle}>
+                <Send size={20} color="#4F46E5" />
+              </View>
+              <TouchableOpacity
+                style={styles.modalCloseBtn}
+                onPress={() => setTransferModalVisible(false)}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
+                <X size={18} color="#64748B" />
+              </TouchableOpacity>
+            </View>
+
+            <Text style={styles.modalTitle}>Chuyển vé cho bạn bè</Text>
+            <Text style={styles.modalSubtitle}>
+              Gán vé #{ticketCode} cho người thân hoặc bạn bè. Mã QR sẽ được gửi độc quyền qua liên kết an toàn.
+            </Text>
+
+            {transferError && (
+              <View style={styles.transferErrorBox}>
+                <AlertTriangle size={14} color="#DC2626" />
+                <Text style={styles.transferErrorText}>{transferError}</Text>
+              </View>
+            )}
+
+            <View style={styles.inputGroup}>
+              <Text style={styles.inputLabel}>Email người nhận (*)</Text>
+              <TextInput
+                style={styles.textInput}
+                placeholder="friend@example.com"
+                placeholderTextColor="#94A3B8"
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoCorrect={false}
+                value={transferEmail}
+                onChangeText={(text) => {
+                  setTransferEmail(text);
+                  setTransferError(null);
+                }}
+              />
+            </View>
+
+            <View style={styles.inputGroup}>
+              <Text style={styles.inputLabel}>Họ và tên bạn bè (tùy chọn)</Text>
+              <TextInput
+                style={styles.textInput}
+                placeholder="Nguyễn Văn A"
+                placeholderTextColor="#94A3B8"
+                value={transferName}
+                onChangeText={setTransferName}
+              />
+            </View>
+
+            <View style={styles.transferSecurityNote}>
+              <ShieldCheck size={16} color="#4F46E5" />
+              <Text style={styles.transferSecurityText}>
+                Mã QR trên máy của bạn sẽ ẩn và chỉ hiển thị trên máy người nhận để chống quét trùng lặp tại cổng. Bạn có thể thu hồi bất cứ lúc nào.
+              </Text>
+            </View>
+
+            <View style={styles.modalActions}>
+              <TouchableOpacity
+                style={styles.modalCancelBtn}
+                onPress={() => setTransferModalVisible(false)}
+              >
+                <Text style={styles.modalCancelText}>Hủy</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.modalConfirmBtn}
+                onPress={handleConfirmTransfer}
+              >
+                <Text style={styles.modalConfirmText}>Xác nhận & Gửi link</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -597,5 +831,222 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#64748B',
     lineHeight: 18,
+  },
+  transferredCard: {
+    backgroundColor: '#F5F3FF',
+    borderRadius: 16,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: '#DDD6FE',
+    gap: 8,
+  },
+  transferredHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  transferredBadge: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#7C3AED',
+    letterSpacing: 0.5,
+  },
+  transferredRecipient: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#1E1B4B',
+  },
+  transferredEmail: {
+    fontWeight: '800',
+    color: '#6D28D9',
+  },
+  transferredNotice: {
+    fontSize: 11,
+    color: '#6B7280',
+    lineHeight: 16,
+  },
+  transferredActions: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 4,
+  },
+  revokeBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#FECACA',
+    paddingVertical: 8,
+    borderRadius: 10,
+  },
+  revokeBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#DC2626',
+  },
+  reshareBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: '#4F46E5',
+    paddingVertical: 8,
+    borderRadius: 10,
+  },
+  reshareBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  transferCtaBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#EEF2FF',
+    borderWidth: 1,
+    borderColor: '#C7D2FE',
+    borderRadius: 14,
+    paddingVertical: 12,
+    gap: 8,
+  },
+  transferCtaBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#4F46E5',
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.6)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+  },
+  modalCard: {
+    width: '100%',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 24,
+    padding: 24,
+    gap: 12,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.25,
+    shadowRadius: 20,
+    elevation: 10,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  modalIconCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#EEF2FF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalCloseBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: '#0F172A',
+  },
+  modalSubtitle: {
+    fontSize: 12,
+    color: '#64748B',
+    lineHeight: 17,
+  },
+  transferErrorBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#FEF2F2',
+    padding: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#FECACA',
+  },
+  transferErrorText: {
+    fontSize: 12,
+    color: '#DC2626',
+    fontWeight: '600',
+    flex: 1,
+  },
+  inputGroup: {
+    gap: 6,
+  },
+  inputLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#334155',
+  },
+  textInput: {
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    fontSize: 13,
+    color: '#0F172A',
+  },
+  transferSecurityNote: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    backgroundColor: '#F8FAFC',
+    borderRadius: 12,
+    padding: 10,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  transferSecurityText: {
+    flex: 1,
+    fontSize: 11,
+    color: '#64748B',
+    lineHeight: 16,
+  },
+  modalActions: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 6,
+  },
+  modalCancelBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#F1F5F9',
+  },
+  modalCancelText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#64748B',
+  },
+  modalConfirmBtn: {
+    flex: 2,
+    paddingVertical: 12,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#4F46E5',
+  },
+  modalConfirmText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#FFFFFF',
   },
 });
