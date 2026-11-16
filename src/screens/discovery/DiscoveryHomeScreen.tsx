@@ -45,9 +45,12 @@ import {
   Layers,
   AlertCircle,
   RefreshCw,
+  Clock,
+  X,
 } from 'lucide-react-native';
 import { eventService } from '../../services/eventService';
 import { notificationService } from '../../services/notificationService';
+import { recentlyViewedStorage } from '../../services/storage/recentlyViewedStorage';
 import { EventSummaryDTO } from '../../types/events';
 import { useAuth } from '../../features/auth/useAuth';
 import { getAccountCache } from '../../services/storage/sessionStorage';
@@ -91,6 +94,26 @@ export default function DiscoveryHomeScreen() {
   const [featuredError, setFeaturedError] = useState<string | null>(null);
   const [upcomingTicket, setUpcomingTicket] = useState<TicketStub | null>(null);
   const [unreadCount, setUnreadCount] = useState<number>(0);
+  const [recentlyViewed, setRecentlyViewed] = useState<EventSummaryDTO[]>([]);
+
+  const loadRecentlyViewed = useCallback(async () => {
+    try {
+      const items = await recentlyViewedStorage.getRecentlyViewed();
+      setRecentlyViewed(items);
+    } catch {
+      setRecentlyViewed([]);
+    }
+  }, []);
+
+  const handleClearRecentlyViewed = async () => {
+    await recentlyViewedStorage.clearRecentlyViewed();
+    setRecentlyViewed([]);
+  };
+
+  const handleRemoveRecentlyViewed = async (eventId: string) => {
+    const updated = await recentlyViewedStorage.removeRecentlyViewed(eventId);
+    setRecentlyViewed(updated);
+  };
 
   const requestIdRef = useRef<number>(0);
   const abortControllerRef = useRef<AbortController | null>(null);
@@ -265,11 +288,12 @@ export default function DiscoveryHomeScreen() {
     }
   }, [user?.id]);
 
-  // Synchronize unread badge when Home screen regains focus (e.g. returning from /notifications)
+  // Synchronize unread badge & recently viewed when Home screen regains focus
   useFocusEffect(
     useCallback(() => {
       fetchUnreadCount();
-    }, [fetchUnreadCount])
+      loadRecentlyViewed();
+    }, [fetchUnreadCount, loadRecentlyViewed])
   );
 
   // Background polling every 30s to detect incoming notifications in real time
@@ -287,6 +311,7 @@ export default function DiscoveryHomeScreen() {
       loadData(selectedCategory, debouncedSearch),
       loadQuickTicket(),
       fetchUnreadCount(),
+      loadRecentlyViewed(),
     ]);
   };
 
@@ -475,6 +500,67 @@ export default function DiscoveryHomeScreen() {
               </View>
             </View>
           ) : null}
+
+          {/* Recently Viewed Events Horizontal Carousel */}
+          {recentlyViewed.length > 0 && (
+            <View style={styles.sectionContainer}>
+              <View style={styles.sectionHeader}>
+                <View style={styles.sectionTitleRow}>
+                  <Clock size={16} color="#6366F1" />
+                  <Text style={styles.sectionTitle}>Đã xem gần đây</Text>
+                </View>
+                <TouchableOpacity
+                  onPress={handleClearRecentlyViewed}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                >
+                  <Text style={styles.clearRecentlyViewedText}>Xóa tất cả</Text>
+                </TouchableOpacity>
+              </View>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.recentlyViewedList}
+              >
+                {recentlyViewed.map((item) => (
+                  <TouchableOpacity
+                    key={item.id}
+                    style={styles.recentlyViewedCard}
+                    onPress={() => router.push({ pathname: '/events/[id]', params: { id: item.id } })}
+                    activeOpacity={0.85}
+                  >
+                    <View style={styles.recentlyViewedImageWrapper}>
+                      {resolveEventImageUrl(item.bannerUrl || item.thumbnailUrl) ? (
+                        <Image
+                          source={{ uri: resolveEventImageUrl(item.bannerUrl || item.thumbnailUrl) }}
+                          style={styles.recentlyViewedImage}
+                          resizeMode="cover"
+                        />
+                      ) : (
+                        <View style={styles.recentlyViewedPlaceholder}>
+                          <Sparkles size={20} color="#818CF8" />
+                        </View>
+                      )}
+                      <TouchableOpacity
+                        style={styles.removeRecentlyViewedBtn}
+                        onPress={() => handleRemoveRecentlyViewed(item.id)}
+                        hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                      >
+                        <X size={10} color="#FFFFFF" />
+                      </TouchableOpacity>
+                    </View>
+                    <View style={styles.recentlyViewedInfo}>
+                      <Text style={styles.recentlyViewedTitle} numberOfLines={1}>
+                        {item.title}
+                      </Text>
+                      <Text style={styles.recentlyViewedPrice}>
+                        {formatPrice(item.minPrice)}
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+            </View>
+          )}
 
           {/* Categories Filter Strip */}
           <View style={styles.sectionContainer}>
@@ -1110,5 +1196,69 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 14,
     fontWeight: '700',
+  },
+  clearRecentlyViewedText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#94A3B8',
+  },
+  recentlyViewedList: {
+    paddingHorizontal: 24,
+    gap: 12,
+  },
+  recentlyViewedCard: {
+    width: 140,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 2,
+    elevation: 1,
+  },
+  recentlyViewedImageWrapper: {
+    position: 'relative',
+    width: '100%',
+    height: 90,
+    backgroundColor: '#EEF2F6',
+  },
+  recentlyViewedImage: {
+    width: '100%',
+    height: '100%',
+  },
+  recentlyViewedPlaceholder: {
+    width: '100%',
+    height: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#F1F5F9',
+  },
+  removeRecentlyViewedBtn: {
+    position: 'absolute',
+    top: 6,
+    right: 6,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: 'rgba(15, 23, 42, 0.65)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  recentlyViewedInfo: {
+    padding: 8,
+    gap: 2,
+  },
+  recentlyViewedTitle: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#1E293B',
+  },
+  recentlyViewedPrice: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#4F46E5',
   },
 });

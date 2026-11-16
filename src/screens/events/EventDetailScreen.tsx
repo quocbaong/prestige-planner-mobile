@@ -43,6 +43,7 @@ import {
 } from 'lucide-react-native';
 import { eventService } from '../../services/eventService';
 import { favoritesStorage } from '../../services/storage/favoritesStorage';
+import { recentlyViewedStorage } from '../../services/storage/recentlyViewedStorage';
 import { EventDetailDTO, EventScheduleItem, TicketTypeProjection } from '../../types/events';
 import {
   getTicketTierStatus,
@@ -83,6 +84,7 @@ export default function EventDetailScreen() {
 
       setEvent(detailData);
       setSchedules(schedulesData.length > 0 ? schedulesData : detailData.schedules || []);
+      recentlyViewedStorage.recordRecentlyViewed(detailData).catch(() => {});
     } catch (error: unknown) {
       const msg = error instanceof Error ? error.message : 'Không thể tải thông tin sự kiện.';
       Alert.alert('Lỗi tải dữ liệu', msg, [
