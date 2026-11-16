@@ -15,6 +15,7 @@ import {
   StatusBar,
   ScrollView,
   Alert,
+  Modal,
 } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import {
@@ -37,6 +38,9 @@ import {
   Bell,
   MessageSquare,
   Sparkles,
+  Award,
+  Sliders,
+  X,
 } from 'lucide-react-native';
 import { useAuth } from '../../features/auth/useAuth';
 import { notificationService } from '../../services/notificationService';
@@ -45,6 +49,7 @@ export default function ProfileTabScreen() {
   const router = useRouter();
   const { user, isOffline, logout } = useAuth();
   const [unreadCount, setUnreadCount] = useState<number>(0);
+  const [upgradeModalVisible, setUpgradeModalVisible] = useState<boolean>(false);
 
   const fetchUnreadCount = useCallback(async () => {
     if (!user?.id) {
@@ -257,6 +262,41 @@ export default function ProfileTabScreen() {
           </TouchableOpacity>
 
           <TouchableOpacity
+            style={styles.menuItem}
+            onPress={() => router.push('/profile/notification-settings' as any)}
+            activeOpacity={0.7}
+          >
+            <View style={[styles.menuIconBox, { backgroundColor: '#F1F5F9' }]}>
+              <Sliders size={18} color="#475569" />
+            </View>
+            <View style={styles.menuTextBox}>
+              <Text style={styles.menuTitle}>Cài đặt thông báo & Lịch nhắc</Text>
+              <Text style={styles.menuSub}>Tùy chỉnh thời gian nhắc lịch 24h/2h, khuyến mãi</Text>
+            </View>
+            <ChevronRight size={18} color="#94A3B8" />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.menuItem}
+            onPress={() => setUpgradeModalVisible(true)}
+            activeOpacity={0.7}
+          >
+            <View style={[styles.menuIconBox, { backgroundColor: '#FDF4FF' }]}>
+              <Award size={18} color="#C026D3" />
+            </View>
+            <View style={styles.menuTextBox}>
+              <View style={styles.upgradeTitleRow}>
+                <Text style={styles.menuTitle}>Nâng cấp Nhà tổ chức / Vendor</Text>
+                <View style={styles.webOnlyBadge}>
+                  <Text style={styles.webOnlyBadgeText}>Web</Text>
+                </View>
+              </View>
+              <Text style={styles.menuSub}>Mở rộng quyền hạn đăng bán sự kiện hoặc dịch vụ</Text>
+            </View>
+            <ChevronRight size={18} color="#94A3B8" />
+          </TouchableOpacity>
+
+          <TouchableOpacity
             style={[styles.menuItem, { borderBottomWidth: 0 }]}
             onPress={() => router.push('/profile/support')}
             activeOpacity={0.7}
@@ -320,6 +360,52 @@ export default function ProfileTabScreen() {
           <Text style={styles.logoutText}>Đăng xuất khỏi thiết bị</Text>
         </TouchableOpacity>
       </ScrollView>
+
+      {/* Upgrade Notice Modal (Web-only Feature Notice) */}
+      <Modal
+        visible={upgradeModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setUpgradeModalVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeader}>
+              <View style={styles.modalIconCircle}>
+                <Award size={24} color="#C026D3" />
+              </View>
+              <TouchableOpacity
+                style={styles.modalCloseBtn}
+                onPress={() => setUpgradeModalVisible(false)}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
+                <X size={18} color="#64748B" />
+              </TouchableOpacity>
+            </View>
+
+            <Text style={styles.modalTitle}>Nâng cấp Nhà tổ chức / Vendor</Text>
+
+            <Text style={styles.modalText}>
+              Tính năng đăng ký hồ sơ nâng cấp vai trò Nhà tổ chức (Organizer) hoặc Đối tác dịch vụ (Vendor) yêu cầu đối soát giấy phép kinh doanh, mã số thuế và tài khoản thanh toán doanh nghiệp.
+            </Text>
+
+            <View style={styles.modalInfoBox}>
+              <ShieldCheck size={18} color="#4F46E5" />
+              <Text style={styles.modalInfoText}>
+                Để đảm bảo tính xác thực pháp lý, quy trình thẩm định hồ sơ hiện chỉ được xử lý tập trung trên phiên bản Cổng thông tin Website: prestigeplanner.com
+              </Text>
+            </View>
+
+            <TouchableOpacity
+              style={styles.modalActionBtn}
+              onPress={() => setUpgradeModalVisible(false)}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.modalActionBtnText}>Đã hiểu</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -565,5 +651,104 @@ const styles = StyleSheet.create({
     color: '#DC2626',
     fontSize: 15,
     fontWeight: '600',
+  },
+  upgradeTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  webOnlyBadge: {
+    backgroundColor: '#FDF4FF',
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#F0ABFC',
+  },
+  webOnlyBadgeText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#C026D3',
+    textTransform: 'uppercase',
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.6)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+  },
+  modalCard: {
+    width: '100%',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 24,
+    padding: 24,
+    gap: 14,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.25,
+    shadowRadius: 20,
+    elevation: 10,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  modalIconCircle: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#FDF4FF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalCloseBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: '#0F172A',
+  },
+  modalText: {
+    fontSize: 13,
+    color: '#475569',
+    lineHeight: 20,
+  },
+  modalInfoBox: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    backgroundColor: '#EEF2FF',
+    borderRadius: 14,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#C7D2FE',
+  },
+  modalInfoText: {
+    flex: 1,
+    fontSize: 12,
+    color: '#3730A3',
+    lineHeight: 18,
+    fontWeight: '500',
+  },
+  modalActionBtn: {
+    backgroundColor: '#4F46E5',
+    paddingVertical: 13,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 4,
+  },
+  modalActionBtnText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '700',
   },
 });
