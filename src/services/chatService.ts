@@ -166,6 +166,8 @@ export const chatService = {
       createdAt: m.created_at || m.createdAt || new Date().toISOString(),
       seq: m.seq,
       status: 'sent' as const,
+      payload: m.payload,
+      runId: m.payload?.runId,
     }));
 
     // When sinceSeq is NOT used (initial fetch or beforeSeq), backend returns newest first.

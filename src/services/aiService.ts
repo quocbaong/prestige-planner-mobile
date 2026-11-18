@@ -5,13 +5,29 @@
  * - Starts AI Chat conversation (POST /api/v1/chat/ai/conversations)
  * - Message interchange with AI runner status
  * - Contextual attendee assistance (VietQR payments, ticket QR, refund policies, schedules)
+ * - DeepSeek / Gemini LLM inference via AI backend
+ * - Real-time execution tracking (QUEUED -> RUNNING -> SUCCEEDED)
+ * - Quota & usage accounting (GET /api/v1/ai/usage/me)
+ * - Capabilities discovery (GET /api/v1/ai/capabilities)
+ * - Attendee feedback rating (POST /api/v1/ai/feedback)
+ * - Run retry & cancel (POST /api/v1/chat/conversations/{id}/ai-runs/{runId}/[retry|cancel])
  * - Seamless handover to human organizer (POST /api/v1/chat/conversations/{id}/handover)
  */
 
 import { apiRequest } from './apiClient';
 import { API_ENDPOINTS } from '../constants/apiEndpoints';
-import { ChatMessage, AiHandoverRequest, AiHandoverResponse } from '../types/backendDtos';
+import {
+  ChatMessage,
+  AiHandoverRequest,
+  AiHandoverResponse,
+  AiRunProjection,
+  AiUsageResponse,
+  AiCapabilitiesResponse,
+  AiFeedbackRequest,
+  AiFeedbackResponse,
+} from '../types/backendDtos';
 import { chatService } from './chatService';
+import { chatSocket } from './chatSocket';
 
 export interface AiConversationResponse {
   id: string;
@@ -58,10 +74,64 @@ export const AI_DEFAULT_SUGGESTIONS: AiPromptSuggestion[] = [
 
 export const aiService = {
   /**
+   * Discovers an existing OPEN AI conversation (matches Web FE reuse behavior).
+   * Endpoint: GET /api/v1/chat/conversations?type=AI_CHAT
+   */
+  async findOpenAiConversation(eventId?: string): Promise<AiConversationResponse | null> {
+    try {
+      const res = await apiRequest<{ conversations?: any[]; items?: any[] } | any[]>(
+        API_ENDPOINTS.AI.CONVERSATIONS_LIST
+      );
+      const items: any[] = Array.isArray(res) ? res : (res?.conversations || res?.items || []);
+      const openConv = items.find((c: any) => {
+        const isAi = c.type === 'AI_CHAT';
+        const isOpen = !c.aiLifecycle || c.aiLifecycle === 'OPEN';
+        if (eventId) {
+          return isAi && isOpen && (c.context?.eventId === eventId || c.context_id === eventId);
+        }
+        return isAi && isOpen && !c.context?.eventId && !c.context_id;
+      });
+      if (openConv) {
+        return {
+          id: openConv.id,
+          type: 'AI_CHAT',
+          locale: openConv.locale || 'vi-VN',
+          context: openConv.context,
+          aiLifecycle: openConv.aiLifecycle || 'OPEN',
+          version: openConv.version || 1,
+          createdAt: openConv.createdAt || openConv.created_at || new Date().toISOString(),
+        };
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  },
+
+  /**
+   * Retrieves message history for an AI conversation in chronological order.
+   * Endpoint: GET /api/v1/chat/conversations/{id}/messages?limit=50
+   */
+  async getConversationHistory(conversationId: string, limit = 50): Promise<ChatMessage[]> {
+    try {
+      const res = await chatService.getMessages(conversationId, { limit });
+      return res.messages;
+    } catch {
+      return [];
+    }
+  },
+
+  /**
    * Starts or resumes an AI conversation.
    * Authoritative backend endpoint: POST /api/v1/chat/ai/conversations
    */
   async startAiConversation(eventId?: string): Promise<AiConversationResponse> {
+    // 1. Reuse existing open conversation if present (same as Web FE)
+    const existing = await this.findOpenAiConversation(eventId);
+    if (existing) {
+      return existing;
+    }
+
     const payload: Record<string, any> = {
       locale: 'vi-VN',
     };
@@ -72,9 +142,14 @@ export const aiService = {
       };
     }
 
+    const idempotencyKey = `conv_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+
     try {
       const res = await apiRequest<AiConversationResponse>(API_ENDPOINTS.AI.CONVERSATIONS, {
         method: 'POST',
+        headers: {
+          'Idempotency-Key': idempotencyKey,
+        },
         body: JSON.stringify(payload),
       });
       return res;
@@ -94,13 +169,112 @@ export const aiService = {
   },
 
   /**
+   * Retrieves AI capabilities and operational limits from AI backend.
+   * Endpoint: GET /api/v1/ai/capabilities
+   */
+  async getAiCapabilities(): Promise<AiCapabilitiesResponse | null> {
+    try {
+      return await apiRequest<AiCapabilitiesResponse>(API_ENDPOINTS.AI.CAPABILITIES);
+    } catch {
+      return null;
+    }
+  },
+
+  /**
+   * Retrieves user's AI quota and usage statistics.
+   * Endpoint: GET /api/v1/ai/usage/me?period=DAY
+   */
+  async getAiUsage(period: 'DAY' | 'MONTH' = 'DAY'): Promise<AiUsageResponse | null> {
+    try {
+      return await apiRequest<AiUsageResponse>(API_ENDPOINTS.AI.USAGE_ME(period));
+    } catch {
+      return null;
+    }
+  },
+
+  /**
+   * Submits user feedback (helpful or not) on an AI answer.
+   * Endpoint: POST /api/v1/ai/feedback
+   */
+  async submitFeedback(feedback: AiFeedbackRequest): Promise<AiFeedbackResponse | null> {
+    if (!feedback.runId) return null;
+    try {
+      const idempotencyKey = `fb_${feedback.runId}_${Date.now()}`;
+      return await apiRequest<AiFeedbackResponse>(API_ENDPOINTS.AI.FEEDBACK, {
+        method: 'POST',
+        headers: {
+          'Idempotency-Key': idempotencyKey,
+        },
+        body: JSON.stringify(feedback),
+      });
+    } catch {
+      return null;
+    }
+  },
+
+  /**
+   * Cancels an in-progress AI run.
+   * Endpoint: POST /api/v1/chat/conversations/{id}/ai-runs/{runId}/cancel
+   */
+  async cancelAiRun(
+    conversationId: string,
+    runId: string,
+    expectedVersion = 1
+  ): Promise<AiRunProjection | null> {
+    try {
+      const idempotencyKey = `cancel_${runId}_${Date.now()}`;
+      return await apiRequest<AiRunProjection>(
+        API_ENDPOINTS.AI.CANCEL_RUN(conversationId, runId),
+        {
+          method: 'POST',
+          headers: {
+            'Idempotency-Key': idempotencyKey,
+          },
+          body: JSON.stringify({ expectedVersion }),
+        }
+      );
+    } catch {
+      return null;
+    }
+  },
+
+  /**
+   * Retries a failed or expired AI run.
+   * Endpoint: POST /api/v1/chat/conversations/{id}/ai-runs/{runId}/retry
+   */
+  async retryAiRun(
+    conversationId: string,
+    runId: string,
+    expectedVersion = 1
+  ): Promise<AiRunProjection | null> {
+    try {
+      const idempotencyKey = `retry_${runId}_${Date.now()}`;
+      return await apiRequest<AiRunProjection>(
+        API_ENDPOINTS.AI.RETRY_RUN(conversationId, runId),
+        {
+          method: 'POST',
+          headers: {
+            'Idempotency-Key': idempotencyKey,
+          },
+          body: JSON.stringify({ expectedVersion }),
+        }
+      );
+    } catch {
+      return null;
+    }
+  },
+
+  /**
    * Sends a user prompt to the AI conversation and retrieves the intelligent answer.
    */
   async askAi(
     conversationId: string,
     prompt: string,
-    eventId?: string
-  ): Promise<{ userMessage: ChatMessage; assistantMessage: ChatMessage }> {
+    eventId?: string,
+    options?: {
+      onStatusChange?: (status: string) => void;
+    }
+  ): Promise<{ userMessage: ChatMessage; assistantMessage: ChatMessage; run?: AiRunProjection }> {
     const trimmed = prompt.trim();
     if (!trimmed) {
       throw new Error('Nội dung câu hỏi không được để trống.');
@@ -120,22 +294,49 @@ export const aiService = {
     // If active on backend Gateway
     if (!conversationId.startsWith('ai_conv_')) {
       try {
-        await chatService.sendMessage(conversationId, trimmed, clientMsgId);
-        // Poll for AI response
-        const history = await chatService.getMessages(conversationId, { limit: 10 });
-        const lastMsg = history.messages[history.messages.length - 1];
-        if (lastMsg && lastMsg.senderRole !== 'ATTENDEE') {
+        const sendResult = await apiRequest<{
+          message: any;
+          aiRun?: AiRunProjection;
+        }>(API_ENDPOINTS.CHAT.MESSAGES(conversationId), {
+          method: 'POST',
+          body: JSON.stringify({
+            clientMessageId: clientMsgId,
+            kind: 'TEXT',
+            body: trimmed,
+          }),
+        });
+
+        const run = sendResult?.aiRun;
+        const userSeq = sendResult?.message?.seq;
+        if (run?.status) {
+          options?.onStatusChange?.(run.status);
+        }
+
+        // Wait for real-time backend AI response (DeepSeek / Gemini inference via Socket & Smart Polling)
+        const assistantMsg = await this.waitForAssistantResponse(
+          conversationId,
+          run?.id,
+          userSeq,
+          options?.onStatusChange
+        );
+
+        if (assistantMsg) {
           return {
-            userMessage,
-            assistantMessage: lastMsg,
+            userMessage: {
+              ...userMessage,
+              id: sendResult?.message?.id || clientMsgId,
+              seq: userSeq,
+            },
+            assistantMessage: assistantMsg,
+            run,
           };
         }
       } catch {
-        // Fallback to local intelligent knowledge base
+        // Fallback to local intelligent knowledge base if gateway/worker unreachable
       }
     }
 
-    // Local knowledge base answering engine (conforms to Business Spec §19.2)
+    // Local knowledge base answering engine fallback
     const replyBody = this.generateKnowledgeAnswer(trimmed, eventId);
     const assistantMessage: ChatMessage = {
       id: `ai_resp_${Date.now()}`,
@@ -148,6 +349,107 @@ export const aiService = {
     };
 
     return { userMessage, assistantMessage };
+  },
+
+  /**
+   * Waits for the assistant message via Socket.IO real-time event with smart polling fallback (sinceSeq).
+   */
+  async waitForAssistantResponse(
+    conversationId: string,
+    runId?: string,
+    userSeq?: string | number,
+    onStatusChange?: (status: string) => void
+  ): Promise<ChatMessage | null> {
+    const startTime = Date.now();
+    const maxWaitMs = 25000;
+    const pollIntervalMs = 1500;
+
+    let socketMessage: ChatMessage | null = null;
+    const unsubMessage = chatSocket.on('message:new', (data: any) => {
+      const msg = data?.message;
+      if (
+        msg &&
+        (msg.conversation_id === conversationId || msg.conversationId === conversationId) &&
+        (msg.sender_role === 'ASSISTANT' ||
+          msg.senderRole === 'ASSISTANT' ||
+          msg.sender_role === 'AI_ASSISTANT' ||
+          msg.senderRole === 'AI_ASSISTANT')
+      ) {
+        socketMessage = {
+          id: msg.id,
+          conversationId,
+          body: msg.body,
+          senderRole: 'ASSISTANT',
+          senderName: 'Prestige AI Assistant',
+          createdAt: msg.created_at || msg.createdAt || new Date().toISOString(),
+          status: 'sent',
+          seq: msg.seq,
+          runId: runId || msg.payload?.runId,
+          payload: msg.payload,
+        };
+      }
+    });
+
+    const unsubStatus = chatSocket.on('ai:status', (data: any) => {
+      if (
+        (data?.conversationId === conversationId || data?.conversation_id === conversationId) &&
+        data?.status
+      ) {
+        onStatusChange?.(data.status);
+      }
+    });
+
+    try {
+      while (Date.now() - startTime < maxWaitMs) {
+        if (socketMessage) {
+          return socketMessage;
+        }
+
+        // Smart polling: fetch messages created after user message using sinceSeq
+        try {
+          const fetchOptions: { sinceSeq?: string; limit: number } = { limit: 10 };
+          if (userSeq !== undefined && userSeq !== null) {
+            fetchOptions.sinceSeq = String(userSeq);
+          }
+          const history = await chatService.getMessages(conversationId, fetchOptions);
+          const aiMsg = history.messages.find(
+            (m) => m.senderRole === 'ASSISTANT' || m.senderRole === 'AI_ASSISTANT'
+          );
+          if (aiMsg) {
+            return {
+              ...aiMsg,
+              senderName: 'Prestige AI Assistant',
+              runId: runId || aiMsg.payload?.runId,
+            };
+          }
+        } catch {
+          // Continue polling
+        }
+
+        // Check run status if runId provided
+        if (runId) {
+          try {
+            const runStatus = await apiRequest<AiRunProjection>(
+              API_ENDPOINTS.AI.RUN_STATUS(conversationId, runId)
+            );
+            if (runStatus?.status) {
+              onStatusChange?.(runStatus.status);
+              if (['FAILED', 'CANCELLED', 'EXPIRED'].includes(runStatus.status)) {
+                break;
+              }
+            }
+          } catch {
+            // Ignore run lookup errors
+          }
+        }
+
+        await new Promise((r) => setTimeout(r, pollIntervalMs));
+      }
+      return null;
+    } finally {
+      unsubMessage();
+      unsubStatus();
+    }
   },
 
   /**
