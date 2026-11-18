@@ -92,7 +92,7 @@ export default function LoginScreen() {
               <Mail size={20} color="#6B7280" style={styles.inputIcon} />
               <TextInput
                 style={styles.textInput}
-                placeholder="vidu@prestigeplanner.vn"
+                placeholder="email@prestigeplanner.vn"
                 placeholderTextColor="#9CA3AF"
                 value={email}
                 onChangeText={(val) => {
@@ -109,15 +109,7 @@ export default function LoginScreen() {
 
           {/* Password Input */}
           <View style={styles.inputGroup}>
-            <View style={styles.labelRow}>
-              <Text style={styles.inputLabel}>Mật khẩu</Text>
-              <TouchableOpacity
-                onPress={() => router.push('/(auth)/forgot-password')}
-                disabled={loading}
-              >
-                <Text style={styles.forgotPasswordText}>Quên mật khẩu?</Text>
-              </TouchableOpacity>
-            </View>
+            <Text style={styles.inputLabel}>Mật khẩu</Text>
             <View style={styles.inputWrapper}>
               <Lock size={20} color="#6B7280" style={styles.inputIcon} />
               <TextInput
@@ -140,6 +132,13 @@ export default function LoginScreen() {
                 {showPassword ? <EyeOff size={20} color="#6B7280" /> : <Eye size={20} color="#6B7280" />}
               </TouchableOpacity>
             </View>
+            <TouchableOpacity
+              style={styles.forgotPasswordButton}
+              onPress={() => router.push('/(auth)/forgot-password')}
+              disabled={loading}
+            >
+              <Text style={styles.forgotPasswordText}>Quên mật khẩu?</Text>
+            </TouchableOpacity>
           </View>
 
           {/* Submit Button */}
@@ -230,22 +229,21 @@ const styles = StyleSheet.create({
   inputGroup: {
     marginBottom: 18,
   },
-  labelRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
   inputLabel: {
     fontSize: 14,
     fontWeight: '600',
     color: '#334155',
     marginBottom: 8,
   },
+  forgotPasswordButton: {
+    alignSelf: 'flex-end',
+    marginTop: 8,
+    paddingVertical: 2,
+  },
   forgotPasswordText: {
     fontSize: 13,
     color: '#4F46E5',
-    fontWeight: '500',
+    fontWeight: '600',
   },
   inputWrapper: {
     flexDirection: 'row',
