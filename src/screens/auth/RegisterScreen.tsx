@@ -12,6 +12,7 @@ import {
   ScrollView,
   Alert,
   StatusBar,
+  Modal,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { User, Mail, Lock, Phone, Eye, EyeOff, UserPlus } from 'lucide-react-native';
@@ -90,7 +91,6 @@ export default function RegisterScreen() {
     } catch (error: unknown) {
       const msg = error instanceof Error ? error.message : 'Đăng ký không thành công.';
       setErrorMessage(msg);
-      Alert.alert('Đăng ký thất bại', msg);
     } finally {
       setLoading(false);
     }
@@ -122,12 +122,6 @@ export default function RegisterScreen() {
           <Text style={styles.cardSubtitle}>
             Tham gia ngay để khám phá các sự kiện mới
           </Text>
-
-          {Boolean(errorMessage) && (
-            <View style={styles.errorBanner}>
-              <Text style={styles.errorText}>{errorMessage}</Text>
-            </View>
-          )}
 
           {/* Full Name Input */}
           <View style={styles.inputGroup}>
@@ -281,6 +275,33 @@ export default function RegisterScreen() {
           </TouchableOpacity>
         </View>
       </ScrollView>
+
+      {/* Notification Modal */}
+      <Modal
+        visible={Boolean(errorMessage)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setErrorMessage('')}
+      >
+        <TouchableOpacity
+          style={styles.modalOverlay}
+          activeOpacity={1}
+          onPress={() => setErrorMessage('')}
+        >
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>Thông báo</Text>
+            <Text style={styles.modalText}>{errorMessage}</Text>
+
+            <TouchableOpacity
+              style={styles.modalActionBtn}
+              onPress={() => setErrorMessage('')}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.modalActionBtnText}>Đã hiểu</Text>
+            </TouchableOpacity>
+          </View>
+        </TouchableOpacity>
+      </Modal>
     </KeyboardAvoidingView>
   );
 }
@@ -327,20 +348,8 @@ const styles = StyleSheet.create({
   cardSubtitle: {
     fontSize: 13,
     color: '#64748B',
-    marginBottom: 12,
-  },
-  errorBanner: {
-    backgroundColor: '#FEF2F2',
-    borderRadius: 8,
-    padding: 10,
-    marginBottom: 10,
-    borderLeftWidth: 4,
-    borderLeftColor: '#EF4444',
-  },
-  errorText: {
-    color: '#DC2626',
-    fontSize: 12,
-    lineHeight: 16,
+    lineHeight: 18,
+    marginBottom: 16,
   },
   inputGroup: {
     marginBottom: 9,
@@ -412,6 +421,52 @@ const styles = StyleSheet.create({
     color: '#4F46E5',
     fontSize: 14,
     fontWeight: '700',
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.4)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+  },
+  modalCard: {
+    width: '100%',
+    maxWidth: 300,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 20,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.12,
+    shadowRadius: 10,
+    elevation: 5,
+  },
+  modalTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: '#0F172A',
+    marginBottom: 8,
+    textAlign: 'left',
+  },
+  modalText: {
+    fontSize: 14,
+    color: '#475569',
+    lineHeight: 20,
+    marginBottom: 18,
+    textAlign: 'left',
+  },
+  modalActionBtn: {
+    width: '100%',
+    backgroundColor: '#4F46E5',
+    paddingVertical: 10,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalActionBtnText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '600',
   },
 });
 
