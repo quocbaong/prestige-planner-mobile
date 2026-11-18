@@ -11,6 +11,7 @@ import {
   ScrollView,
   Alert,
   StatusBar,
+  Image,
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Mail, Lock, Eye, EyeOff, LogIn } from 'lucide-react-native';
@@ -66,8 +67,12 @@ export default function LoginScreen() {
       <StatusBar barStyle="dark-content" backgroundColor="#F8FAFC" />
       <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
         <View style={styles.header}>
-          <Text style={styles.brandTitle}>Prestige Planner</Text>
-          <Text style={styles.tagline}>Dành cho Người tham dự sự kiện (Attendee)</Text>
+          <Image
+            source={require('../../assets/logo.png')}
+            style={styles.logo}
+            resizeMode="contain"
+            accessibilityLabel="Prestige Planner"
+          />
         </View>
 
         <View style={styles.card}>
@@ -179,19 +184,12 @@ const styles = StyleSheet.create({
   },
   header: {
     alignItems: 'center',
-    marginBottom: 32,
+    marginBottom: 30,
   },
-  brandTitle: {
-    fontSize: 28,
-    fontWeight: '800',
-    color: '#0F172A',
-    letterSpacing: -0.5,
-  },
-  tagline: {
-    fontSize: 14,
-    color: '#64748B',
-    marginTop: 6,
-    textAlign: 'center',
+  logo: {
+    width: 300,
+    height: 60,
+    maxWidth: '100%',
   },
   card: {
     backgroundColor: '#FFFFFF',
