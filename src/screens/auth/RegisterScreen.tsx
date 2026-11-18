@@ -14,7 +14,7 @@ import {
   StatusBar,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { User, Mail, Lock, Phone, Eye, EyeOff, UserPlus, ArrowLeft } from 'lucide-react-native';
+import { User, Mail, Lock, Phone, Eye, EyeOff, UserPlus } from 'lucide-react-native';
 import { useAuth } from '../../features/auth/useAuth';
 
 export default function RegisterScreen() {
@@ -27,6 +27,7 @@ export default function RegisterScreen() {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
@@ -36,13 +37,19 @@ export default function RegisterScreen() {
     const trimmedEmail = email.trim().toLowerCase();
     const trimmedPhone = phone.trim();
 
-    if (!trimmedName || !trimmedEmail || !password || !confirmPassword) {
-      setErrorMessage('Vui lòng điền đầy đủ các thông tin bắt buộc.');
+    if (!trimmedName || !trimmedEmail || !trimmedPhone || !password || !confirmPassword) {
+      setErrorMessage('Vui lòng điền đầy đủ tất cả các thông tin bắt buộc.');
       return;
     }
 
     if (!/\S+@\S+\.\S+/.test(trimmedEmail)) {
       setErrorMessage('Địa chỉ email không đúng định dạng.');
+      return;
+    }
+
+    const cleanPhone = trimmedPhone.replace(/[\s.-]/g, '');
+    if (!/^(0|\+84)[0-9]{9}$/.test(cleanPhone)) {
+      setErrorMessage('Số điện thoại không đúng định dạng (ví dụ: 0912345678).');
       return;
     }
 
@@ -62,7 +69,7 @@ export default function RegisterScreen() {
         fullName: trimmedName,
         email: trimmedEmail,
         password,
-        phone: trimmedPhone || undefined,
+        phone: cleanPhone,
       });
 
       Alert.alert(
@@ -95,17 +102,12 @@ export default function RegisterScreen() {
       style={styles.keyboardContainer}
     >
       <StatusBar barStyle="dark-content" backgroundColor="#F8FAFC" />
-      <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
-        {/* Back Button */}
-        <TouchableOpacity
-          style={styles.backButton}
-          onPress={() => router.back()}
-          disabled={loading}
-        >
-          <ArrowLeft size={20} color="#4F46E5" />
-          <Text style={styles.backButtonText}>Quay lại Đăng nhập</Text>
-        </TouchableOpacity>
-
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        bounces={false}
+      >
         <View style={styles.header}>
           <Image
             source={require('../../assets/logo.png')}
@@ -118,7 +120,7 @@ export default function RegisterScreen() {
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Đăng ký tài khoản</Text>
           <Text style={styles.cardSubtitle}>
-            Tham gia ngay để nhận vé điện tử và cập nhật sự kiện
+            Tham gia ngay để khám phá các sự kiện mới
           </Text>
 
           {Boolean(errorMessage) && (
@@ -129,7 +131,9 @@ export default function RegisterScreen() {
 
           {/* Full Name Input */}
           <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>Họ và tên *</Text>
+            <Text style={styles.inputLabel}>
+              Họ và tên <Text style={styles.requiredStar}>*</Text>
+            </Text>
             <View style={styles.inputWrapper}>
               <User size={20} color="#6B7280" style={styles.inputIcon} />
               <TextInput
@@ -149,7 +153,9 @@ export default function RegisterScreen() {
 
           {/* Email Input */}
           <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>Email *</Text>
+            <Text style={styles.inputLabel}>
+              Email <Text style={styles.requiredStar}>*</Text>
+            </Text>
             <View style={styles.inputWrapper}>
               <Mail size={20} color="#6B7280" style={styles.inputIcon} />
               <TextInput
@@ -171,7 +177,9 @@ export default function RegisterScreen() {
 
           {/* Phone Input */}
           <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>Số điện thoại (tùy chọn)</Text>
+            <Text style={styles.inputLabel}>
+              Số điện thoại <Text style={styles.requiredStar}>*</Text>
+            </Text>
             <View style={styles.inputWrapper}>
               <Phone size={20} color="#6B7280" style={styles.inputIcon} />
               <TextInput
@@ -179,7 +187,10 @@ export default function RegisterScreen() {
                 placeholder="Số điện thoại"
                 placeholderTextColor="#9CA3AF"
                 value={phone}
-                onChangeText={setPhone}
+                onChangeText={(val) => {
+                  setPhone(val);
+                  if (errorMessage) setErrorMessage('');
+                }}
                 keyboardType="phone-pad"
                 editable={!loading}
               />
@@ -188,12 +199,14 @@ export default function RegisterScreen() {
 
           {/* Password Input */}
           <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>Mật khẩu * (tối thiểu 6 ký tự)</Text>
+            <Text style={styles.inputLabel}>
+              Mật khẩu <Text style={styles.requiredStar}>*</Text>
+            </Text>
             <View style={styles.inputWrapper}>
               <Lock size={20} color="#6B7280" style={styles.inputIcon} />
               <TextInput
                 style={styles.textInput}
-                placeholder="••••••••"
+                placeholder="Tối thiểu 6 ký tự"
                 placeholderTextColor="#9CA3AF"
                 value={password}
                 onChangeText={(val) => {
@@ -215,22 +228,30 @@ export default function RegisterScreen() {
 
           {/* Confirm Password Input */}
           <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>Xác nhận mật khẩu *</Text>
+            <Text style={styles.inputLabel}>
+              Xác nhận mật khẩu <Text style={styles.requiredStar}>*</Text>
+            </Text>
             <View style={styles.inputWrapper}>
               <Lock size={20} color="#6B7280" style={styles.inputIcon} />
               <TextInput
                 style={styles.textInput}
-                placeholder="••••••••"
+                placeholder="Nhập lại mật khẩu"
                 placeholderTextColor="#9CA3AF"
                 value={confirmPassword}
                 onChangeText={(val) => {
                   setConfirmPassword(val);
                   if (errorMessage) setErrorMessage('');
                 }}
-                secureTextEntry={!showPassword}
+                secureTextEntry={!showConfirmPassword}
                 autoCapitalize="none"
                 editable={!loading}
               />
+              <TouchableOpacity
+                onPress={() => setShowConfirmPassword(!showConfirmPassword)}
+                style={styles.eyeIcon}
+              >
+                {showConfirmPassword ? <EyeOff size={20} color="#6B7280" /> : <Eye size={20} color="#6B7280" />}
+              </TouchableOpacity>
             </View>
           </View>
 
@@ -254,7 +275,7 @@ export default function RegisterScreen() {
 
         {/* Footer */}
         <View style={styles.footer}>
-          <Text style={styles.footerText}>Đã có tài khoản?</Text>
+          <Text style={styles.footerText}>Bạn đã có tài khoản?</Text>
           <TouchableOpacity onPress={() => router.replace('/(auth)/login')} disabled={loading}>
             <Text style={styles.signupLink}> Đăng nhập tại đây</Text>
           </TouchableOpacity>
@@ -272,33 +293,23 @@ const styles = StyleSheet.create({
   scrollContent: {
     flexGrow: 1,
     justifyContent: 'center',
-    padding: 24,
-    paddingTop: 48,
-  },
-  backButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: 20,
-  },
-  backButtonText: {
-    color: '#4F46E5',
-    fontSize: 14,
-    fontWeight: '600',
+    paddingHorizontal: 20,
+    paddingVertical: 14,
   },
   header: {
     alignItems: 'center',
-    marginBottom: 20,
+    marginBottom: 12,
   },
   logo: {
-    width: 300,
-    height: 60,
-    maxWidth: '100%',
+    width: 275,
+    height: 56,
+    maxWidth: '90%',
   },
   card: {
     backgroundColor: '#FFFFFF',
     borderRadius: 20,
-    padding: 24,
+    paddingHorizontal: 20,
+    paddingVertical: 16,
     borderWidth: 1,
     borderColor: '#E2E8F0',
     shadowColor: '#000',
@@ -311,34 +322,38 @@ const styles = StyleSheet.create({
     fontSize: 22,
     fontWeight: '700',
     color: '#0F172A',
-    marginBottom: 6,
+    marginBottom: 4,
   },
   cardSubtitle: {
-    fontSize: 14,
+    fontSize: 13,
     color: '#64748B',
-    marginBottom: 20,
+    marginBottom: 12,
   },
   errorBanner: {
     backgroundColor: '#FEF2F2',
     borderRadius: 8,
-    padding: 12,
-    marginBottom: 16,
+    padding: 10,
+    marginBottom: 10,
     borderLeftWidth: 4,
     borderLeftColor: '#EF4444',
   },
   errorText: {
     color: '#DC2626',
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: 12,
+    lineHeight: 16,
   },
   inputGroup: {
-    marginBottom: 16,
+    marginBottom: 9,
   },
   inputLabel: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '600',
     color: '#334155',
-    marginBottom: 8,
+    marginBottom: 4,
+  },
+  requiredStar: {
+    color: '#EF4444',
+    fontWeight: '700',
   },
   inputWrapper: {
     flexDirection: 'row',
@@ -348,7 +363,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#E2E8F0',
     paddingHorizontal: 14,
-    height: 50,
+    height: 46,
   },
   inputIcon: {
     marginRight: 10,
@@ -356,7 +371,7 @@ const styles = StyleSheet.create({
   textInput: {
     flex: 1,
     color: '#0F172A',
-    fontSize: 15,
+    fontSize: 14,
   },
   eyeIcon: {
     padding: 6,
@@ -364,10 +379,10 @@ const styles = StyleSheet.create({
   primaryButton: {
     backgroundColor: '#4F46E5',
     borderRadius: 12,
-    height: 52,
+    height: 48,
     justifyContent: 'center',
     alignItems: 'center',
-    marginTop: 10,
+    marginTop: 8,
   },
   buttonDisabled: {
     opacity: 0.6,
@@ -379,15 +394,15 @@ const styles = StyleSheet.create({
   },
   primaryButtonText: {
     color: '#FFFFFF',
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '700',
   },
   footer: {
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    marginTop: 24,
-    marginBottom: 16,
+    marginTop: 12,
+    marginBottom: 4,
   },
   footerText: {
     color: '#64748B',
