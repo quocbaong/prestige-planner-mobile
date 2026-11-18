@@ -65,7 +65,12 @@ export default function LoginScreen() {
       style={styles.keyboardContainer}
     >
       <StatusBar barStyle="dark-content" backgroundColor="#F8FAFC" />
-      <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        bounces={false}
+      >
         <View style={styles.header}>
           <Image
             source={require('../../assets/logo.png')}
@@ -161,7 +166,7 @@ export default function LoginScreen() {
 
         {/* Register Navigation Footer */}
         <View style={styles.footer}>
-          <Text style={styles.footerText}>Chưa có tài khoản?</Text>
+          <Text style={styles.footerText}>Bạn chưa có tài khoản?</Text>
           <TouchableOpacity onPress={() => router.push('/(auth)/register')} disabled={loading}>
             <Text style={styles.signupLink}> Đăng ký tài khoản mới</Text>
           </TouchableOpacity>
@@ -179,21 +184,23 @@ const styles = StyleSheet.create({
   scrollContent: {
     flexGrow: 1,
     justifyContent: 'center',
-    padding: 24,
+    paddingHorizontal: 20,
+    paddingVertical: 14,
   },
   header: {
     alignItems: 'center',
-    marginBottom: 30,
+    marginBottom: 12,
   },
   logo: {
-    width: 300,
-    height: 60,
-    maxWidth: '100%',
+    width: 275,
+    height: 56,
+    maxWidth: '90%',
   },
   card: {
     backgroundColor: '#FFFFFF',
     borderRadius: 20,
-    padding: 24,
+    paddingHorizontal: 20,
+    paddingVertical: 16,
     borderWidth: 1,
     borderColor: '#E2E8F0',
     shadowColor: '#000',
@@ -206,38 +213,38 @@ const styles = StyleSheet.create({
     fontSize: 22,
     fontWeight: '700',
     color: '#0F172A',
-    marginBottom: 6,
+    marginBottom: 4,
   },
   cardSubtitle: {
-    fontSize: 14,
+    fontSize: 13,
     color: '#64748B',
-    marginBottom: 20,
+    marginBottom: 14,
   },
   errorBanner: {
     backgroundColor: '#FEF2F2',
     borderRadius: 8,
-    padding: 12,
-    marginBottom: 16,
+    padding: 10,
+    marginBottom: 12,
     borderLeftWidth: 4,
     borderLeftColor: '#EF4444',
   },
   errorText: {
     color: '#DC2626',
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: 12,
+    lineHeight: 16,
   },
   inputGroup: {
-    marginBottom: 18,
+    marginBottom: 14,
   },
   inputLabel: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '600',
     color: '#334155',
-    marginBottom: 8,
+    marginBottom: 6,
   },
   forgotPasswordButton: {
     alignSelf: 'flex-end',
-    marginTop: 8,
+    marginTop: 6,
     paddingVertical: 2,
   },
   forgotPasswordText: {
@@ -253,7 +260,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#E2E8F0',
     paddingHorizontal: 14,
-    height: 52,
+    height: 46,
   },
   inputIcon: {
     marginRight: 10,
@@ -261,7 +268,7 @@ const styles = StyleSheet.create({
   textInput: {
     flex: 1,
     color: '#0F172A',
-    fontSize: 15,
+    fontSize: 14,
   },
   eyeIcon: {
     padding: 6,
@@ -269,7 +276,7 @@ const styles = StyleSheet.create({
   primaryButton: {
     backgroundColor: '#4F46E5',
     borderRadius: 12,
-    height: 52,
+    height: 48,
     justifyContent: 'center',
     alignItems: 'center',
     marginTop: 8,
@@ -284,14 +291,15 @@ const styles = StyleSheet.create({
   },
   primaryButtonText: {
     color: '#FFFFFF',
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '700',
   },
   footer: {
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    marginTop: 24,
+    marginTop: 14,
+    marginBottom: 6,
   },
   footerText: {
     color: '#64748B',
