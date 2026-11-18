@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   View,
   Text,
+  Image,
   TextInput,
   TouchableOpacity,
   StyleSheet,
@@ -106,8 +107,12 @@ export default function RegisterScreen() {
         </TouchableOpacity>
 
         <View style={styles.header}>
-          <Text style={styles.brandTitle}>Prestige Planner</Text>
-          <Text style={styles.tagline}>Tạo tài khoản Người tham dự sự kiện (Role: ATTENDEE)</Text>
+          <Image
+            source={require('../../assets/logo.png')}
+            style={styles.logo}
+            resizeMode="contain"
+            accessibilityLabel="Prestige Planner"
+          />
         </View>
 
         <View style={styles.card}>
@@ -129,7 +134,7 @@ export default function RegisterScreen() {
               <User size={20} color="#6B7280" style={styles.inputIcon} />
               <TextInput
                 style={styles.textInput}
-                placeholder="Nguyễn Văn A"
+                placeholder="Họ và tên"
                 placeholderTextColor="#9CA3AF"
                 value={fullName}
                 onChangeText={(val) => {
@@ -149,7 +154,7 @@ export default function RegisterScreen() {
               <Mail size={20} color="#6B7280" style={styles.inputIcon} />
               <TextInput
                 style={styles.textInput}
-                placeholder="vidu@prestigeplanner.vn"
+                placeholder="email@prestigeplanner.vn"
                 placeholderTextColor="#9CA3AF"
                 value={email}
                 onChangeText={(val) => {
@@ -171,7 +176,7 @@ export default function RegisterScreen() {
               <Phone size={20} color="#6B7280" style={styles.inputIcon} />
               <TextInput
                 style={styles.textInput}
-                placeholder="0912345678"
+                placeholder="Số điện thoại"
                 placeholderTextColor="#9CA3AF"
                 value={phone}
                 onChangeText={setPhone}
@@ -283,19 +288,12 @@ const styles = StyleSheet.create({
   },
   header: {
     alignItems: 'center',
-    marginBottom: 24,
+    marginBottom: 20,
   },
-  brandTitle: {
-    fontSize: 26,
-    fontWeight: '800',
-    color: '#0F172A',
-    letterSpacing: -0.5,
-  },
-  tagline: {
-    fontSize: 13,
-    color: '#64748B',
-    marginTop: 4,
-    textAlign: 'center',
+  logo: {
+    width: 300,
+    height: 60,
+    maxWidth: '100%',
   },
   card: {
     backgroundColor: '#FFFFFF',
