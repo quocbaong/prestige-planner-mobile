@@ -37,7 +37,7 @@ import {
   Globe,
   Bell,
   MessageSquare,
-  Sparkles,
+  Bot,
   Award,
   Sliders,
   X,
@@ -252,7 +252,7 @@ export default function ProfileTabScreen() {
             activeOpacity={0.7}
           >
             <View style={[styles.menuIconBox, { backgroundColor: '#F3E8FF' }]}>
-              <Sparkles size={18} color="#7C3AED" />
+              <Bot size={18} color="#7C3AED" />
             </View>
             <View style={styles.menuTextBox}>
               <Text style={styles.menuTitle}>Trợ lý ảo Prestige AI</Text>

@@ -32,6 +32,8 @@ import {
   Undo2,
   ShieldCheck,
   X,
+  Bot,
+  ArrowRight,
 } from 'lucide-react-native';
 import { formatDateWithTimezone } from '../../utils/eventHelpers';
 import { copyToClipboard } from '../../utils/idempotency';
@@ -454,6 +456,26 @@ export default function TicketDetailScreen() {
             3. Trường hợp mất sóng mạng, ứng dụng vẫn hỗ trợ Safe Offline Pass với thông tin vé đã lưu trên thiết bị.
           </Text>
         </View>
+
+        {/* AI Assistant Help for Ticket */}
+        <TouchableOpacity
+          style={styles.aiTicketHelpBtn}
+          onPress={() =>
+            router.push({
+              pathname: '/ai/chat',
+              params: {
+                initialPrompt: `Tôi cần trợ giúp về vé ${ticketCode} (${eventTitle}) và quy trình check-in`,
+              },
+            })
+          }
+          activeOpacity={0.85}
+        >
+          <View style={styles.aiTicketHelpLeft}>
+            <Bot size={16} color="#7C3AED" />
+            <Text style={styles.aiTicketHelpText}>Thắc mắc về vé? Hỏi trợ lý AI</Text>
+          </View>
+          <ArrowRight size={14} color="#7C3AED" />
+        </TouchableOpacity>
       </ScrollView>
 
       {/* Companion Transfer Modal */}
@@ -831,6 +853,30 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#64748B',
     lineHeight: 18,
+  },
+  aiTicketHelpBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#F5F3FF',
+    borderRadius: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderWidth: 1,
+    borderColor: '#DDD6FE',
+    width: '100%',
+    maxWidth: 360,
+    marginTop: 4,
+  },
+  aiTicketHelpLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  aiTicketHelpText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#7C3AED',
   },
   transferredCard: {
     backgroundColor: '#F5F3FF',

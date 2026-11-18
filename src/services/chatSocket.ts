@@ -126,6 +126,7 @@ class ChatSocketManager {
         'typing',
         'user:presence',
         'sync:required',
+        'ai:status',
       ];
 
       for (const ev of serverEvents) {

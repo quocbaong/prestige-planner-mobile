@@ -36,6 +36,7 @@ import {
   Ticket,
   ChevronRight,
   Sparkles,
+  Bot,
   MessageSquare,
   Music,
   Cpu,
@@ -702,8 +703,7 @@ export default function DiscoveryHomeScreen() {
           activeOpacity={0.85}
           accessibilityLabel="Trợ lý sự kiện AI"
         >
-          <Sparkles size={18} color="#FFFFFF" />
-          <Text style={styles.aiFabText}>Hỏi AI</Text>
+          <Bot size={24} color="#FFFFFF" />
         </TouchableOpacity>
       </View>
     </SafeAreaView>
@@ -1179,23 +1179,18 @@ const styles = StyleSheet.create({
     position: 'absolute',
     bottom: 24,
     right: 20,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+    width: 52,
+    height: 52,
+    borderRadius: 26,
     backgroundColor: '#7C3AED',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
     shadowColor: '#7C3AED',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.35,
     shadowRadius: 8,
     elevation: 6,
-  },
-  aiFabText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '700',
+    zIndex: 99,
   },
   clearRecentlyViewedText: {
     fontSize: 12,

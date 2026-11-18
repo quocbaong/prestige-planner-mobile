@@ -39,7 +39,9 @@ import {
   User,
   ShieldCheck,
   Sparkles,
+  Bot,
   MessageSquare,
+  ArrowRight,
 } from 'lucide-react-native';
 import { eventService } from '../../services/eventService';
 import { favoritesStorage } from '../../services/storage/favoritesStorage';
@@ -194,6 +196,22 @@ export default function EventDetailScreen() {
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.iconButton}
+            onPress={() =>
+              router.push({
+                pathname: '/ai/chat',
+                params: {
+                  eventId: id,
+                  initialPrompt: `Tư vấn thông tin và lịch trình sự kiện ${event.title}`,
+                },
+              })
+            }
+            activeOpacity={0.8}
+            accessibilityLabel="Hỏi trợ lý AI"
+          >
+            <Bot size={20} color="#C084FC" />
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.iconButton}
             onPress={() => router.push({ pathname: '/chat/[eventId]', params: { eventId: id } })}
             activeOpacity={0.8}
             accessibilityLabel="Nhắn tin với Ban tổ chức"
@@ -273,6 +291,32 @@ export default function EventDetailScreen() {
               </TouchableOpacity>
             </View>
           </View>
+
+          {/* Ask AI Assistant Quick Action */}
+          <TouchableOpacity
+            style={styles.aiAssistantBanner}
+            onPress={() =>
+              router.push({
+                pathname: '/ai/chat',
+                params: {
+                  eventId: id,
+                  initialPrompt: `Tư vấn giúp tôi về lịch trình và quy định tham gia sự kiện ${event.title}`,
+                },
+              })
+            }
+            activeOpacity={0.85}
+          >
+            <View style={styles.aiBannerLeft}>
+              <View style={styles.aiBannerIcon}>
+                <Bot size={18} color="#7C3AED" />
+              </View>
+              <View style={styles.aiBannerText}>
+                <Text style={styles.aiBannerTitle}>Hỏi trợ lý AI về sự kiện này</Text>
+                <Text style={styles.aiBannerSubtitle}>Giải đáp nhanh lịch trình, quy định & cách mua vé</Text>
+              </View>
+            </View>
+            <ArrowRight size={16} color="#7C3AED" />
+          </TouchableOpacity>
 
           {/* Interactive Navigation Tabs */}
           <View style={styles.tabBar}>
@@ -614,6 +658,45 @@ const styles = StyleSheet.create({
     color: '#4F46E5',
     fontSize: 12,
     fontWeight: '600',
+  },
+  aiAssistantBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#F5F3FF',
+    borderRadius: 14,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: '#DDD6FE',
+    marginTop: 4,
+    marginBottom: 4,
+  },
+  aiBannerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    flex: 1,
+  },
+  aiBannerIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#EDE9FE',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  aiBannerText: {
+    flex: 1,
+    gap: 2,
+  },
+  aiBannerTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#6D28D9',
+  },
+  aiBannerSubtitle: {
+    fontSize: 12,
+    color: '#7C3AED',
   },
   tabBar: {
     flexDirection: 'row',

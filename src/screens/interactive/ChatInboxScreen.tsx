@@ -24,7 +24,7 @@ import { useRouter, useFocusEffect } from 'expo-router';
 import {
   ArrowLeft,
   MessageSquare,
-  Sparkles,
+  Bot,
   ChevronRight,
   Building,
 } from 'lucide-react-native';
@@ -146,7 +146,7 @@ export default function ChatInboxScreen() {
         >
           <View style={styles.aiBannerLeft}>
             <View style={styles.aiIconCircle}>
-              <Sparkles size={20} color="#7C3AED" />
+              <Bot size={20} color="#7C3AED" />
             </View>
             <View style={styles.aiBannerText}>
               <View style={styles.aiBadgeRow}>
