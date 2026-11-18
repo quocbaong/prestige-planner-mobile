@@ -334,10 +334,12 @@ export default function DiscoveryHomeScreen() {
       <View style={styles.container}>
         {/* Top Bar */}
         <View style={styles.topBar}>
-          <View style={styles.locationContainer}>
-            <MapPin size={18} color="#4F46E5" />
-            <Text style={styles.locationText}>Hồ Chí Minh, VN</Text>
-          </View>
+          <Image
+            source={require('../../assets/logo.png')}
+            style={styles.appLogo}
+            resizeMode="contain"
+            accessibilityLabel="Prestige Planner"
+          />
           <View style={styles.topBarActions}>
             <TouchableOpacity
               style={styles.bellButton}
@@ -730,15 +732,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
   },
-  locationContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  locationText: {
-    color: '#0F172A',
-    fontSize: 15,
-    fontWeight: '700',
+  appLogo: {
+    width: 145,
+    height: 32,
   },
   bellButton: {
     width: 38,
