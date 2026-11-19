@@ -16,6 +16,7 @@ import {
   Linking,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import { SUPPORT_EMAIL } from '@/config/support';
 import {
   ArrowLeft,
   HelpCircle,
@@ -84,7 +85,10 @@ export default function SupportScreen() {
   };
 
   const handleSendEmail = () => {
-    Linking.openURL('mailto:support@prestigeplanner.vn?subject=Yeu%20cau%20ho%20tro%20Prestige%20Planner').catch(() => {});
+    if (!SUPPORT_EMAIL) return;
+    Linking.openURL(
+      `mailto:${SUPPORT_EMAIL}?subject=Yeu%20cau%20ho%20tro%20Prestige%20Planner`
+    ).catch(() => {});
   };
 
   return (
@@ -123,15 +127,17 @@ export default function SupportScreen() {
               </View>
             </TouchableOpacity>
 
-            <TouchableOpacity style={styles.contactAction} onPress={handleSendEmail} activeOpacity={0.8}>
-              <View style={[styles.contactIconCircle, { backgroundColor: '#EFF6FF' }]}>
-                <Mail size={18} color="#2563EB" />
-              </View>
-              <View>
-                <Text style={styles.contactLabel}>Email CSKH</Text>
-                <Text style={styles.contactValue}>support@prestigeplanner.vn</Text>
-              </View>
-            </TouchableOpacity>
+            {SUPPORT_EMAIL ? (
+              <TouchableOpacity style={styles.contactAction} onPress={handleSendEmail} activeOpacity={0.8}>
+                <View style={[styles.contactIconCircle, { backgroundColor: '#EFF6FF' }]}>
+                  <Mail size={18} color="#2563EB" />
+                </View>
+                <View>
+                  <Text style={styles.contactLabel}>Email CSKH</Text>
+                  <Text style={styles.contactValue}>{SUPPORT_EMAIL}</Text>
+                </View>
+              </TouchableOpacity>
+            ) : null}
           </View>
 
           <View style={styles.workHoursRow}>
