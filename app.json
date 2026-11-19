@@ -13,7 +13,7 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "vn.prestigeplanner.mobile",
-      "associatedDomains": ["applinks:prestigeplanner.vn"]
+      "associatedDomains": ["applinks:prestigeplanner.id.vn"]
     },
     "android": {
       "package": "vn.prestigeplanner.mobile",
@@ -24,7 +24,7 @@
           "data": [
             {
               "scheme": "https",
-              "host": "prestigeplanner.vn",
+              "host": "prestigeplanner.id.vn",
               "pathPrefix": "/invitations"
             }
           ],
