@@ -1,0 +1,91 @@
+name: Build mobile APK
+
+# Run by hand from the Actions tab; the branch picker chooses the code to build.
+# The APK is built on Expo's servers (EAS, profile "preview" in eas.json), which also hold the
+# Android signing key. Needs the EXPO_TOKEN repository secret (an Expo access token).
+on:
+  workflow_dispatch:
+    inputs:
+      build_apk:
+        description: "Start an EAS APK build after the checks pass. Untick to run the checks only."
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-mobile-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run check:boundary
+      - run: npm run test:unit
+      - run: npm run audit:policy
+      # The contract test compares the mobile DTOs with the Java sources of the private backend
+      # repository, so it needs a token that can read that repository (BACKEND_READ_TOKEN).
+      - name: Check for backend access
+        id: backend
+        env:
+          BACKEND_READ_TOKEN: ${{ secrets.BACKEND_READ_TOKEN }}
+        run: |
+          if [ -n "$BACKEND_READ_TOKEN" ]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Contract test SKIPPED: add the BACKEND_READ_TOKEN secret to compare against the backend DTOs"
+          fi
+      - uses: actions/checkout@v7
+        if: steps.backend.outputs.available == 'true'
+        with:
+          repository: ${{ github.repository_owner }}/prestige-planner-backend
+          ref: ${{ vars.BACKEND_REF || 'develop' }}
+          token: ${{ secrets.BACKEND_READ_TOKEN }}
+          path: .backend
+          # Only the Java sources; wildcards need non-cone mode.
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*/src/main/java/
+      - if: steps.backend.outputs.available == 'true'
+        run: npm run test:contract
+        env:
+          BACKEND_SOURCE_ROOT: ${{ github.workspace }}/.backend
+
+  build:
+    needs: check
+    if: inputs.build_apk
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: expo/expo-github-action@v9
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      # --no-wait: the build runs on Expo's servers, so waiting here would only burn Actions
+      # minutes while it sits in the free-tier queue. The summary links to the build page,
+      # where the APK download and install QR code appear when it finishes.
+      - name: Start EAS build
+        run: |
+          eas build --platform android --profile preview --non-interactive --no-wait --json \
+            --message "${GITHUB_REF_NAME}@${GITHUB_SHA::7}" > build.json
+          id=$(jq -r '.[0].id // empty' build.json)
+          [ -n "$id" ] || { echo "::error::EAS did not return a build id"; cat build.json; exit 1; }
+          url="https://expo.dev/accounts/qubaon/projects/prestige-planner-mobile/builds/$id"
+          echo "EAS build started: $url"
+          echo "### APK build started" >> "$GITHUB_STEP_SUMMARY"
+          echo "[$url]($url) — the APK and its install QR code appear there when the build finishes." >> "$GITHUB_STEP_SUMMARY"
