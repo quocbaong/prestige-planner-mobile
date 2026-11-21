@@ -3,7 +3,7 @@
     "appVersionSource": "remote"
   },
   "build": {
-    "preview": {
+    "production": {
       "distribution": "internal",
       "autoIncrement": true,
       "android": {
