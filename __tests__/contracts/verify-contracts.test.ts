@@ -43,7 +43,7 @@ import {
   mockPaidRegistration,
   mockCancelledRegistration,
   mockRefundedRegistration,
-} from '../../src/services/mocks/mockData';
+} from './orderFixtures';
 import { RegisterEventRequest, PaymentAuthorizationResponse } from '../../src/types/backendDtos';
 import { TokenRefreshResponse } from '../../src/types/auth';
 

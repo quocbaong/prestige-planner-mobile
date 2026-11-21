@@ -156,22 +156,50 @@ export interface ChatMessage {
   conversationId?: string;
   senderId?: string;
   senderName?: string;
-  senderRole?: 'ATTENDEE' | 'ORGANIZER' | 'ADMIN' | string;
+  senderRole?: 'ATTENDEE' | 'ORGANIZER' | 'ADMIN' | 'ASSISTANT' | 'AI_ASSISTANT' | string;
   body: string;
   kind?: 'TEXT' | 'IMAGE' | 'ATTACHMENT';
   createdAt: string;
   seq?: string | number;
   status?: 'sending' | 'sent' | 'error';
+  runId?: string;
+  payload?: {
+    schemaVersion?: number;
+    turnId?: string;
+    runId?: string;
+    outcome?: 'ANSWERED' | 'NEEDS_CLARIFICATION' | 'INSUFFICIENT_EVIDENCE' | 'BLOCKED' | string;
+    citations?: {
+      id?: string;
+      title?: string;
+      sourceType?: string;
+      excerpt?: string;
+    }[];
+    cards?: {
+      type?: 'EVENT' | 'ORDER' | 'TICKET';
+      resourceId?: string;
+      title?: string;
+      status?: string;
+    }[];
+  };
+  rating?: 'HELPFUL' | 'NOT_HELPFUL';
 }
 
 export interface ChatConversation {
   id: string;
+  type?: 'HUMAN_CHAT' | 'AI_CHAT';
   contextType: 'EVENT' | 'SERVICE' | 'BOOKING';
   contextId: string;
   topic?: 'TICKET_INFO' | 'EVENT_PROGRAM' | 'REFUND_SUPPORT' | 'OTHER' | string;
   organizerId?: string;
   lastReadSeq?: string;
   unreadCount?: number;
+  title?: string;
+  lastMessage?: {
+    body: string;
+    createdAt: string;
+    senderRole?: string;
+    senderName?: string;
+  };
   participants?: {
     userId: string;
     role: string;
@@ -180,5 +208,73 @@ export interface ChatConversation {
   }[];
   updatedAt?: string;
 }
+
+export interface AiHandoverRequest {
+  eventId: string;
+  topic: 'TICKET_INFO' | 'EVENT_PROGRAM' | 'REFUND_SUPPORT' | 'OTHER';
+  summary: string;
+  shareSummary: true;
+}
+
+export interface AiHandoverResponse {
+  operationId: string;
+  targetConversationId: string;
+  messageSent: boolean;
+  targetMessageId?: string;
+  status: 'PENDING' | 'CONVERSATION_CREATED' | 'DELIVERED' | 'FAILED';
+}
+
+export interface AiRunProjection {
+  id: string;
+  turnId: string;
+  attempt: number;
+  status: 'QUEUED' | 'RUNNING' | 'SUCCEEDED' | 'FAILED' | 'CANCELLED' | 'EXPIRED';
+  deliveryStatus: 'PENDING' | 'COMMITTED' | 'SUPPRESSED' | 'FAILED';
+  version: number;
+  deadlineAt?: string;
+  errorCode?: string | null;
+  retryable?: boolean | null;
+}
+
+export interface AiUsageResponse {
+  periodStart: string;
+  periodEnd: string;
+  resetAt: string;
+  currency: string;
+  estimatedCost: string;
+  settledCost: string;
+  unreportedCalls: number;
+  requestCount: number;
+  inputTokens: number;
+  outputTokens: number;
+  remainingRuns: number;
+}
+
+export interface AiCapabilitiesResponse {
+  schemaVersion: number;
+  features: Record<string, { enabled: boolean; reasonCode?: string | null }>;
+  limits: {
+    messageMaxChars: number;
+    briefMaxChars: number;
+    maxActiveRunsPerUser: number;
+    pollingInitialMs: number;
+    pollingMaxMs: number;
+  };
+}
+
+export interface AiFeedbackRequest {
+  runId: string;
+  rating: 'HELPFUL' | 'NOT_HELPFUL';
+  reasonCode?: 'INCORRECT' | 'IRRELEVANT' | 'MISSING_SOURCE' | 'UNSAFE' | 'OTHER';
+  comment?: string;
+}
+
+export interface AiFeedbackResponse {
+  id: string;
+  runId: string;
+  rating: string;
+  updatedAt: string;
+}
+
 
 

@@ -75,7 +75,22 @@ export const API_ENDPOINTS = {
     CONVERSATION_DETAIL: (id: string) => `/chat/conversations/${id}`,
     MESSAGES: (conversationId: string) => `/chat/conversations/${conversationId}/messages`,
     READ: (conversationId: string) => `/chat/conversations/${conversationId}/read`,
+    UNREAD_COUNT: '/chat/unread-count',
     SOCKET_PATH: '/api/v1/chat/socket',
+  },
+
+  // AI Assistant Chatbot Service
+  AI: {
+    CONVERSATIONS: '/chat/ai/conversations',
+    CONVERSATIONS_LIST: '/chat/conversations?type=AI_CHAT',
+    ARCHIVE_CONVERSATION: (id: string) => `/chat/ai/conversations/${id}/archive`,
+    RUN_STATUS: (conversationId: string, runId: string) => `/chat/conversations/${conversationId}/ai-runs/${runId}`,
+    RETRY_RUN: (conversationId: string, runId: string) => `/chat/conversations/${conversationId}/ai-runs/${runId}/retry`,
+    CANCEL_RUN: (conversationId: string, runId: string) => `/chat/conversations/${conversationId}/ai-runs/${runId}/cancel`,
+    HANDOVER: (conversationId: string) => `/chat/conversations/${conversationId}/handover`,
+    CAPABILITIES: '/ai/capabilities',
+    USAGE_ME: (period: 'DAY' | 'MONTH' = 'DAY') => `/ai/usage/me?period=${period}`,
+    FEEDBACK: '/ai/feedback',
   },
 } as const;
 

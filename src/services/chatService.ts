@@ -12,7 +12,7 @@
 import { apiRequest } from './apiClient';
 import { API_ENDPOINTS } from '../constants/apiEndpoints';
 import { GATEWAY_BASE_URL } from '../config/gateway';
-import { ChatMessage } from '../types/backendDtos';
+import { ChatMessage, ChatConversation } from '../types/backendDtos';
 
 // Forbidden sensitive keys that MUST NEVER be forwarded to chat/context
 const SENSITIVE_KEY_PATTERNS = [
@@ -138,6 +138,8 @@ export const chatService = {
         client_message_id?: string;
         conversation_id?: string;
         sender_id?: string;
+        sender_name?: string;
+        sender_role?: string;
         body: string;
         kind?: string;
         seq?: string;
@@ -152,15 +154,20 @@ export const chatService = {
     });
 
     const rawList = res?.messages || [];
-    const mapped: ChatMessage[] = rawList.map((m) => ({
+    const mapped: ChatMessage[] = rawList.map((m: any) => ({
       id: m.id,
-      clientMessageId: m.client_message_id,
-      conversationId: m.conversation_id,
-      senderId: m.sender_id,
+      clientMessageId: m.client_message_id || m.clientMessageId,
+      conversationId: m.conversation_id || m.conversationId,
+      senderId: m.sender_id || m.senderId,
+      senderName: m.sender_name || m.senderName,
+      senderRole: m.sender_role || m.senderRole,
       body: m.body,
-      createdAt: m.created_at || new Date().toISOString(),
+      kind: m.kind,
+      createdAt: m.created_at || m.createdAt || new Date().toISOString(),
       seq: m.seq,
       status: 'sent' as const,
+      payload: m.payload,
+      runId: m.payload?.runId,
     }));
 
     // When sinceSeq is NOT used (initial fetch or beforeSeq), backend returns newest first.
@@ -239,5 +246,79 @@ export const chatService = {
       method: 'POST',
       body: JSON.stringify({ seq }),
     });
+  },
+
+  /**
+   * Lists conversations for the authenticated attendee.
+   * Authoritative backend endpoint: GET /api/v1/chat/conversations
+   */
+  async listConversations(options: { filter?: 'all' | 'unread'; limit?: number; cursor?: string } = {}): Promise<{
+    conversations: ChatConversation[];
+    hasMore: boolean;
+    nextCursor?: string;
+  }> {
+    const queryParts: string[] = [];
+    if (options.filter) queryParts.push(`filter=${options.filter}`);
+    if (options.limit) queryParts.push(`limit=${options.limit}`);
+    if (options.cursor) queryParts.push(`cursor=${options.cursor}`);
+
+    const queryStr = queryParts.length > 0 ? `?${queryParts.join('&')}` : '';
+    const endpoint = `${API_ENDPOINTS.CHAT.CONVERSATIONS}${queryStr}`;
+
+    try {
+      const res = await apiRequest<{
+        conversations?: any[];
+        items?: any[];
+        hasMore?: boolean;
+        nextCursor?: string;
+      }>(endpoint, { method: 'GET' });
+
+      const rawList = res?.conversations || res?.items || [];
+      const mapped: ChatConversation[] = rawList.map((c) => ({
+        id: c.id || c.conversation_id,
+        type: c.type || (c.is_ai ? 'AI_CHAT' : 'HUMAN_CHAT'),
+        contextType: c.context_type || c.contextType || 'EVENT',
+        contextId: c.context_id || c.contextId || '',
+        topic: c.topic || 'TICKET_INFO',
+        title: c.title || c.event_title || c.eventTitle || 'Trao đổi sự kiện',
+        organizerId: c.organizer_id || c.organizerId,
+        unreadCount: typeof c.unread_count === 'number' ? c.unread_count : typeof c.unreadCount === 'number' ? c.unreadCount : 0,
+        lastReadSeq: c.last_read_seq || c.lastReadSeq,
+        lastMessage: c.last_message || c.lastMessage ? {
+          body: c.last_message?.body || c.lastMessage?.body || '',
+          createdAt: c.last_message?.created_at || c.lastMessage?.createdAt || new Date().toISOString(),
+          senderRole: c.last_message?.sender_role || c.lastMessage?.senderRole,
+          senderName: c.last_message?.sender_name || c.lastMessage?.senderName,
+        } : undefined,
+        updatedAt: c.updated_at || c.updatedAt,
+      }));
+
+      return {
+        conversations: mapped,
+        hasMore: Boolean(res?.hasMore),
+        nextCursor: res?.nextCursor,
+      };
+    } catch {
+      return {
+        conversations: [],
+        hasMore: false,
+      };
+    }
+  },
+
+  /**
+   * Gets total unread message count across all conversations.
+   * Authoritative backend endpoint: GET /api/v1/chat/unread-count
+   */
+  async getUnreadCount(): Promise<number> {
+    try {
+      const res = await apiRequest<{ unreadCount?: number; count?: number }>(
+        API_ENDPOINTS.CHAT.UNREAD_COUNT,
+        { method: 'GET' }
+      );
+      return res?.unreadCount ?? res?.count ?? 0;
+    } catch {
+      return 0;
+    }
   },
 };
