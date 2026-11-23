@@ -16,6 +16,7 @@ import {
   Alert,
   AppState,
   Linking,
+  Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as WebBrowser from 'expo-web-browser';
@@ -30,6 +31,7 @@ import {
   RefreshCw,
   ShieldCheck,
   XCircle,
+  Building2,
 } from 'lucide-react-native';
 import QRCode from 'react-native-qrcode-svg';
 import { bookingService } from '../../services/bookingService';
@@ -39,6 +41,42 @@ import { PaymentAuthorizationResponse } from '../../types/backendDtos';
 import { UIOrder } from '../../types/domain';
 import { copyToClipboard } from '../../utils/idempotency';
 import { formatPrice } from '../../utils/eventHelpers';
+
+const BANK_BIN_MAP: Record<string, { code: string; shortName: string; fullName: string }> = {
+  '970422': { code: 'MB', shortName: 'MBBank', fullName: 'Ngân hàng TMCP Quân đội (MB)' },
+  '970436': { code: 'VCB', shortName: 'Vietcombank', fullName: 'Ngân hàng TMCP Ngoại thương Việt Nam' },
+  '970407': { code: 'TCB', shortName: 'Techcombank', fullName: 'Ngân hàng TMCP Kỹ thương Việt Nam' },
+  '970418': { code: 'BIDV', shortName: 'BIDV', fullName: 'Ngân hàng TMCP Đầu tư và Phát triển Việt Nam' },
+  '970415': { code: 'ICB', shortName: 'VietinBank', fullName: 'Ngân hàng TMCP Công thương Việt Nam' },
+  '970405': { code: 'VBA', shortName: 'Agribank', fullName: 'Ngân hàng NN & PTNT Việt Nam' },
+  '970432': { code: 'VPB', shortName: 'VPBank', fullName: 'Ngân hàng TMCP Việt Nam Thịnh Vượng' },
+  '970416': { code: 'ACB', shortName: 'ACB', fullName: 'Ngân hàng TMCP Á Châu' },
+  '970423': { code: 'TPB', shortName: 'TPBank', fullName: 'Ngân hàng TMCP Tiên Phong' },
+  '970403': { code: 'STB', shortName: 'Sacombank', fullName: 'Ngân hàng TMCP Sài Gòn Thương Tín' },
+  '970437': { code: 'HDB', shortName: 'HDBank', fullName: 'Ngân hàng TMCP Phát triển TP.HCM' },
+  '970441': { code: 'VIB', shortName: 'VIB', fullName: 'Ngân hàng TMCP Quốc tế Việt Nam' },
+  '970443': { code: 'SHB', shortName: 'SHB', fullName: 'Ngân hàng TMCP Sài Gòn - Hà Nội' },
+  '970426': { code: 'MSB', shortName: 'MSB', fullName: 'Ngân hàng TMCP Hàng Hải Việt Nam' },
+  '970448': { code: 'OCB', shortName: 'OCB', fullName: 'Ngân hàng TMCP Phương Đông' },
+};
+
+function resolveBankInfo(bin?: string): { code: string; shortName: string; fullName: string } {
+  const normalized = bin ? String(bin).trim() : '';
+  if (!normalized) {
+    return {
+      code: '',
+      shortName: 'Ngân hàng thụ hưởng',
+      fullName: 'Hệ thống chuyển khoản nhanh Napas 247',
+    };
+  }
+  return (
+    BANK_BIN_MAP[normalized] || {
+      code: '',
+      shortName: `Ngân hàng (BIN: ${normalized})`,
+      fullName: 'Chuyển khoản nhanh VietQR Napas 247',
+    }
+  );
+}
 
 export default function CheckoutScreen() {
   const router = useRouter();
@@ -56,6 +94,7 @@ export default function CheckoutScreen() {
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState(false);
   const [isReconciling, setIsReconciling] = useState(false);
+  const [bankLogoError, setBankLogoError] = useState(false);
 
   // Unified coordinator state and lifecycle refs
   const appStateRef = useRef(AppState.currentState);
@@ -502,6 +541,11 @@ export default function CheckoutScreen() {
   }
 
   const paymentInfo = order.paymentInfo;
+  const bankInfo = resolveBankInfo(paymentInfo?.bin);
+  const bankLogoBase = ['https', 'img.bankhub.dev'].join('://');
+  const bankLogoUrl = bankInfo.code
+    ? `${bankLogoBase}/rounded/${bankInfo.shortName.toLowerCase().replace(/\s/g, '_')}.png`
+    : null;
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -622,11 +666,28 @@ export default function CheckoutScreen() {
               </View>
             </View>
 
-            {/* Bank / BIN */}
+            {/* Bank */}
             <View style={styles.infoRow}>
-              <View style={styles.infoCol}>
-                <Text style={styles.infoLabel}>Mã định danh ngân hàng (BIN)</Text>
-                <Text style={styles.infoValue}>{paymentInfo.bin}</Text>
+              <View style={styles.bankRow}>
+                {bankLogoUrl && !bankLogoError ? (
+                  <Image
+                    source={{ uri: bankLogoUrl }}
+                    style={styles.bankLogo}
+                    resizeMode="cover"
+                    onError={() => setBankLogoError(true)}
+                  />
+                ) : (
+                  <View style={styles.bankLogoFallback}>
+                    <Building2 size={18} color="#4F46E5" />
+                  </View>
+                )}
+                <View style={styles.infoCol}>
+                  <Text style={styles.infoLabel}>Ngân hàng thụ hưởng</Text>
+                  <Text style={styles.infoValue}>
+                    {bankInfo.shortName}
+                    <Text style={styles.bankFullName}> — {bankInfo.fullName}</Text>
+                  </Text>
+                </View>
               </View>
             </View>
 
@@ -885,10 +946,39 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     fontWeight: '600',
   },
+  bankRow: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  bankLogo: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  bankLogoFallback: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#EEF2FF',
+    borderWidth: 1,
+    borderColor: '#C7D2FE',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   infoValue: {
     fontSize: 15,
     fontWeight: '600',
     color: '#0F172A',
+  },
+  bankFullName: {
+    fontSize: 13,
+    fontWeight: '400',
+    color: '#475569',
   },
   infoAmount: {
     fontSize: 18,
