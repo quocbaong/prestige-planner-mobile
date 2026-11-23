@@ -309,7 +309,7 @@ export default function ProfileTabScreen() {
           <Text style={styles.sectionHeader}>Hệ thống</Text>
           <View style={styles.infoRow}>
             <Text style={styles.infoLabel}>Phiên bản:</Text>
-            <Text style={styles.infoValue}>1.0.0 (Release 1 Attendee)</Text>
+            <Text style={styles.infoValue}>1.0.0</Text>
           </View>
           <View style={styles.infoRow}>
             <Text style={styles.infoLabel}>Cổng kết nối:</Text>
