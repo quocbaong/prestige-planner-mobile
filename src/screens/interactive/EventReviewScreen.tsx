@@ -489,7 +489,7 @@ export default function EventReviewScreen() {
 
               <View style={styles.ratingDescBadge}>
                 <Text style={styles.ratingDescLabel}>
-                  {rating}/5 · {ratingLabels[rating] || 'Tuyệt vời'}
+                  {ratingLabels[rating] || 'Tuyệt vời'}
                 </Text>
               </View>
             </View>
