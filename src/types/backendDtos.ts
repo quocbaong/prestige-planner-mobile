@@ -111,6 +111,10 @@ export interface UpdateProfileRequest {
   fullName?: string;
   phone?: string;
   address?: string;
+  dob?: string | null;
+  gender?: string;
+  interests?: string;
+  bio?: string;
 }
 
 export interface UserProfileResponse {
@@ -122,6 +126,10 @@ export interface UserProfileResponse {
   phone?: string;
   address?: string;
   website?: string;
+  dob?: string;
+  gender?: string;
+  interests?: string;
+  bio?: string;
 }
 
 export interface NotificationItem {
