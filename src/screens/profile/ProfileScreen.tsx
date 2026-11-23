@@ -320,7 +320,7 @@ export default function ProfileTabScreen() {
         {/* Logout Button */}
         <TouchableOpacity style={styles.logoutButton} onPress={handleLogout} activeOpacity={0.8}>
           <LogOut size={18} color="#EF4444" />
-          <Text style={styles.logoutText}>Đăng xuất khỏi thiết bị</Text>
+          <Text style={styles.logoutText}>Đăng xuất</Text>
         </TouchableOpacity>
       </ScrollView>
 
