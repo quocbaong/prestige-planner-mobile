@@ -658,7 +658,7 @@ export default function EventChatScreen() {
                     <Text style={[styles.messageText, isMe ? styles.textUser : styles.textOrganizer]}>
                       {item.body}
                     </Text>
-                    <Text style={styles.messageTime}>
+                    <Text style={[styles.messageTime, isMe ? styles.messageTimeUser : styles.messageTimeOrganizer]}>
                       {item.createdAt ? new Date(item.createdAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : ''}
                       {item.status === 'sending' ? ' • Đang gửi...' : ''}
                       {item.status === 'error' ? ' • Lỗi' : ''}
@@ -913,9 +913,15 @@ const styles = StyleSheet.create({
   },
   messageTime: {
     fontSize: 10,
-    color: '#64748B',
+    fontWeight: '600',
     marginTop: 4,
     alignSelf: 'flex-end',
+  },
+  messageTimeUser: {
+    color: 'rgba(255, 255, 255, 0.88)',
+  },
+  messageTimeOrganizer: {
+    color: '#475569',
   },
   centerBox: {
     flex: 1,

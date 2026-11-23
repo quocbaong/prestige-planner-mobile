@@ -480,7 +480,8 @@ const styles = StyleSheet.create({
   },
   timeText: {
     fontSize: 11,
-    color: '#94A3B8',
+    fontWeight: '600',
+    color: '#475569',
   },
   unreadPill: {
     backgroundColor: '#EF4444',
