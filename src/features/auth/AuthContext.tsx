@@ -27,6 +27,7 @@ export interface AuthContextType {
   isOffline: boolean;
   isLoading: boolean;
   login: (credentials: LoginRequest) => Promise<void>;
+  googleLogin: (idToken: string) => Promise<void>;
   register: (payload: Omit<RegisterRequest, 'role'> & { phone?: string }) => Promise<{ email: string }>;
   verifyOtp: (email: string, otp: string) => Promise<{ message: string }>;
   resendOtp: (email: string) => Promise<void>;
@@ -104,6 +105,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setIsLoading(true);
     try {
       const auth = await authService.login(credentials);
+      if (auth.user) {
+        setUser(auth.user);
+      }
+      setIsOffline(false);
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  const googleLogin = useCallback(async (idToken: string) => {
+    setIsLoading(true);
+    try {
+      const auth = await authService.googleLogin(idToken);
       if (auth.user) {
         setUser(auth.user);
       }
@@ -236,6 +250,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       isOffline,
       isLoading,
       login,
+      googleLogin,
       register,
       verifyOtp,
       resendOtp,
@@ -250,6 +265,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       isOffline,
       isLoading,
       login,
+      googleLogin,
       register,
       verifyOtp,
       resendOtp,

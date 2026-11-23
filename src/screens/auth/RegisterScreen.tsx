@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -17,10 +17,11 @@ import {
 import { useRouter } from 'expo-router';
 import { User, Mail, Lock, Phone, Eye, EyeOff, UserPlus } from 'lucide-react-native';
 import { useAuth } from '../../features/auth/useAuth';
+import GoogleAuthButton from '../../components/auth/GoogleAuthButton';
 
 export default function RegisterScreen() {
   const router = useRouter();
-  const { register } = useAuth();
+  const { register, googleLogin } = useAuth();
 
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -95,6 +96,24 @@ export default function RegisterScreen() {
       setLoading(false);
     }
   };
+
+  const handleGoogleToken = useCallback(
+    async (token: string) => {
+      setErrorMessage('');
+      setLoading(true);
+      try {
+        await googleLogin(token);
+        router.replace('/(tabs)');
+      } catch (error: unknown) {
+        const msg =
+          error instanceof Error ? error.message : 'Đăng ký với Google không thành công.';
+        setErrorMessage(msg);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [googleLogin, router]
+  );
 
   return (
     <KeyboardAvoidingView
@@ -265,6 +284,13 @@ export default function RegisterScreen() {
               </View>
             )}
           </TouchableOpacity>
+
+          <GoogleAuthButton
+            mode="register"
+            disabled={loading}
+            onTokenReceived={handleGoogleToken}
+            onError={setErrorMessage}
+          />
         </View>
 
         {/* Footer */}
