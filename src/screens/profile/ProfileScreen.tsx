@@ -22,8 +22,6 @@ import {
   User,
   LogOut,
   ShieldCheck,
-  Mail,
-  Phone,
   Wifi,
   WifiOff,
   Ticket,
@@ -33,8 +31,6 @@ import {
   Star,
   HelpCircle,
   ChevronRight,
-  MapPin,
-  Globe,
   Bell,
   MessageSquare,
   Bot,
@@ -306,35 +302,6 @@ export default function ProfileTabScreen() {
             </View>
             <ChevronRight size={18} color="#94A3B8" />
           </TouchableOpacity>
-        </View>
-
-        {/* Contact Details Overview */}
-        <View style={styles.section}>
-          <Text style={styles.sectionHeader}>Thông tin liên hệ</Text>
-          <View style={styles.infoRow}>
-            <Mail size={16} color="#94A3B8" />
-            <Text style={styles.infoLabel}>Email:</Text>
-            <Text style={styles.infoValue}>{user?.email || 'Chưa cập nhật'}</Text>
-          </View>
-          <View style={styles.infoRow}>
-            <Phone size={16} color="#94A3B8" />
-            <Text style={styles.infoLabel}>Điện thoại:</Text>
-            <Text style={styles.infoValue}>{user?.phone || 'Chưa cập nhật'}</Text>
-          </View>
-          {user?.address && (
-            <View style={styles.infoRow}>
-              <MapPin size={16} color="#94A3B8" />
-              <Text style={styles.infoLabel}>Địa chỉ:</Text>
-              <Text style={styles.infoValue}>{user.address}</Text>
-            </View>
-          )}
-          {user?.website && (
-            <View style={styles.infoRow}>
-              <Globe size={16} color="#94A3B8" />
-              <Text style={styles.infoLabel}>Quan tâm:</Text>
-              <Text style={styles.infoValue}>{user.website}</Text>
-            </View>
-          )}
         </View>
 
         {/* App Version Info */}
