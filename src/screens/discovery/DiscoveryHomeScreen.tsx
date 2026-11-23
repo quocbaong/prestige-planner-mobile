@@ -33,7 +33,6 @@ import {
   Search,
   Filter,
   Calendar,
-  Ticket,
   Sparkles,
   Bot,
   MessageSquare,
@@ -683,9 +682,6 @@ export default function DiscoveryHomeScreen() {
               onPress={() => router.push('/(tabs)/tickets')}
               activeOpacity={0.85}
             >
-              <View style={styles.quickTicketIconContainer}>
-                <Ticket size={22} color="#6366F1" />
-              </View>
               <View style={styles.quickTicketInfo}>
                 <Text style={styles.quickTicketBadge}>Vé sắp diễn ra</Text>
                 <Text style={styles.quickTicketTitle} numberOfLines={1}>
@@ -703,23 +699,22 @@ export default function DiscoveryHomeScreen() {
               hitSlop={8}
               accessibilityLabel="Đóng vé sắp diễn ra"
             >
-              <X size={18} color="#6366F1" />
+              <X size={13} color="#CBD5E1" />
             </TouchableOpacity>
           </View>
         )}
 
         {/* Floating AI Assistant Action Button */}
-        <TouchableOpacity
-          style={[
-            styles.aiFab,
-            upcomingTicket && !upcomingTicketDismissed && styles.aiFabWithTicket,
-          ]}
-          onPress={() => router.push('/ai/chat' as any)}
-          activeOpacity={0.85}
-          accessibilityLabel="Trợ lý sự kiện AI"
-        >
-          <Bot size={24} color="#FFFFFF" />
-        </TouchableOpacity>
+        {(!upcomingTicket || upcomingTicketDismissed) && (
+          <TouchableOpacity
+            style={styles.aiFab}
+            onPress={() => router.push('/ai/chat' as any)}
+            activeOpacity={0.85}
+            accessibilityLabel="Trợ lý sự kiện AI"
+          >
+            <Bot size={24} color="#FFFFFF" />
+          </TouchableOpacity>
+        )}
       </View>
     </SafeAreaView>
   );
@@ -843,41 +838,31 @@ const styles = StyleSheet.create({
     bottom: 12,
     left: 16,
     right: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#EEF2FF',
+    backgroundColor: '#0F172A',
     paddingVertical: 12,
     paddingHorizontal: 14,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#C7D2FE',
-    gap: 10,
-    shadowColor: '#1E1B4B',
+    borderColor: '#334155',
+    shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.12,
+    shadowOpacity: 0.2,
     shadowRadius: 8,
-    elevation: 5,
+    elevation: 6,
     zIndex: 98,
   },
   quickTicketContent: {
     flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
+    paddingRight: 24,
   },
   quickTicketCloseBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: '#E0E7FF',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  quickTicketIconContainer: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: '#E0E7FF',
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: '#1E293B',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -887,18 +872,18 @@ const styles = StyleSheet.create({
   },
   quickTicketBadge: {
     fontSize: 11,
-    color: '#4F46E5',
+    color: '#38BDF8',
     fontWeight: '700',
     textTransform: 'uppercase',
   },
   quickTicketTitle: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#1E1B4B',
+    color: '#F8FAFC',
   },
   quickTicketMeta: {
     fontSize: 12,
-    color: '#4338CA',
+    color: '#CBD5E1',
   },
   sectionContainer: {
     gap: 12,
@@ -1224,9 +1209,6 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 6,
     zIndex: 99,
-  },
-  aiFabWithTicket: {
-    bottom: 102,
   },
   clearRecentlyViewedText: {
     fontSize: 12,
