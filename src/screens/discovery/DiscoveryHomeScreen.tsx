@@ -44,12 +44,10 @@ import {
   Layers,
   AlertCircle,
   RefreshCw,
-  Clock,
   X,
 } from 'lucide-react-native';
 import { eventService } from '../../services/eventService';
 import { notificationService } from '../../services/notificationService';
-import { recentlyViewedStorage } from '../../services/storage/recentlyViewedStorage';
 import { EventSummaryDTO } from '../../types/events';
 import { useAuth } from '../../features/auth/useAuth';
 import { getAccountCache } from '../../services/storage/sessionStorage';
@@ -65,6 +63,7 @@ import {
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const BANNER_CARD_WIDTH = Math.min(SCREEN_WIDTH - 48, 320);
+const PROMO_BANNER_WIDTH = SCREEN_WIDTH - 40;
 
 const CATEGORIES = [
   { key: 'ALL', label: 'Tất cả', icon: Layers },
@@ -80,6 +79,8 @@ export default function DiscoveryHomeScreen() {
   const { user } = useAuth();
 
   const [featuredEvents, setFeaturedEvents] = useState<EventSummaryDTO[]>([]);
+  const [latestBannerEvents, setLatestBannerEvents] = useState<EventSummaryDTO[]>([]);
+  const [activeBannerIndex, setActiveBannerIndex] = useState<number>(0);
   const [events, setEvents] = useState<EventSummaryDTO[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -94,30 +95,38 @@ export default function DiscoveryHomeScreen() {
   const [upcomingTicket, setUpcomingTicket] = useState<TicketStub | null>(null);
   const [upcomingTicketDismissed, setUpcomingTicketDismissed] = useState<boolean>(false);
   const [unreadCount, setUnreadCount] = useState<number>(0);
-  const [recentlyViewed, setRecentlyViewed] = useState<EventSummaryDTO[]>([]);
-
-  const loadRecentlyViewed = useCallback(async () => {
-    try {
-      const items = await recentlyViewedStorage.getRecentlyViewed();
-      setRecentlyViewed(items);
-    } catch {
-      setRecentlyViewed([]);
-    }
-  }, []);
-
-  const handleClearRecentlyViewed = async () => {
-    await recentlyViewedStorage.clearRecentlyViewed();
-    setRecentlyViewed([]);
-  };
-
-  const handleRemoveRecentlyViewed = async (eventId: string) => {
-    const updated = await recentlyViewedStorage.removeRecentlyViewed(eventId);
-    setRecentlyViewed(updated);
-  };
 
   const requestIdRef = useRef<number>(0);
   const abortControllerRef = useRef<AbortController | null>(null);
   const paginationControllerRef = useRef<AbortController | null>(null);
+  const bannerScrollRef = useRef<ScrollView | null>(null);
+
+  const bannerSlides = latestBannerEvents
+    .map((item) => ({
+      event: item,
+      imageUrl: resolveEventImageUrl(item.bannerUrl || item.thumbnailUrl),
+    }))
+    .filter((entry): entry is { event: EventSummaryDTO; imageUrl: string } => Boolean(entry.imageUrl))
+    .slice(0, 3);
+
+  // Auto-advance discovery banner across the 3 newest events
+  useEffect(() => {
+    if (bannerSlides.length <= 1) {
+      setActiveBannerIndex(0);
+      return;
+    }
+    const interval = setInterval(() => {
+      setActiveBannerIndex((prev) => {
+        const next = (prev + 1) % bannerSlides.length;
+        bannerScrollRef.current?.scrollTo({
+          x: next * PROMO_BANNER_WIDTH,
+          animated: true,
+        });
+        return next;
+      });
+    }, 4500);
+    return () => clearInterval(interval);
+  }, [bannerSlides.length]);
 
   // Debounce search query by 300ms
   useEffect(() => {
@@ -192,6 +201,9 @@ export default function DiscoveryHomeScreen() {
         setFeaturedEvents(newFeatured);
       }
       setEvents(pageRes.content || []);
+      if (cat === 'ALL' && !search.trim()) {
+        setLatestBannerEvents((pageRes.content || []).slice(0, 3));
+      }
       setPage(0);
       setTotalPages(pageRes.totalPages || 1);
       setError(null);
@@ -288,12 +300,11 @@ export default function DiscoveryHomeScreen() {
     }
   }, [user?.id]);
 
-  // Synchronize unread badge & recently viewed when Home screen regains focus
+  // Synchronize unread badge when Home screen regains focus
   useFocusEffect(
     useCallback(() => {
       fetchUnreadCount();
-      loadRecentlyViewed();
-    }, [fetchUnreadCount, loadRecentlyViewed])
+    }, [fetchUnreadCount])
   );
 
   // Background polling every 30s to detect incoming notifications in real time
@@ -311,7 +322,6 @@ export default function DiscoveryHomeScreen() {
       loadData(selectedCategory, debouncedSearch),
       loadQuickTicket(),
       fetchUnreadCount(),
-      loadRecentlyViewed(),
     ]);
   };
 
@@ -480,66 +490,71 @@ export default function DiscoveryHomeScreen() {
             </View>
           ) : null}
 
-          {/* Recently Viewed Events Horizontal Carousel */}
-          {recentlyViewed.length > 0 && (
-            <View style={styles.sectionContainer}>
-              <View style={styles.sectionHeader}>
-                <View style={styles.sectionTitleRow}>
-                  <Clock size={16} color="#6366F1" />
-                  <Text style={styles.sectionTitle}>Đã xem gần đây</Text>
-                </View>
-                <TouchableOpacity
-                  onPress={handleClearRecentlyViewed}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          {/* Discovery Banner (3 Newest Events Carousel with Static Fallback) */}
+          <View style={styles.promoBanner}>
+            {bannerSlides.length > 0 ? (
+              <>
+                <ScrollView
+                  ref={bannerScrollRef}
+                  horizontal
+                  pagingEnabled
+                  showsHorizontalScrollIndicator={false}
+                  onMomentumScrollEnd={(e) => {
+                    const index = Math.round(
+                      e.nativeEvent.contentOffset.x / PROMO_BANNER_WIDTH
+                    );
+                    setActiveBannerIndex(
+                      Math.max(0, Math.min(index, bannerSlides.length - 1))
+                    );
+                  }}
                 >
-                  <Text style={styles.clearRecentlyViewedText}>Xóa tất cả</Text>
-                </TouchableOpacity>
-              </View>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.recentlyViewedList}
-              >
-                {recentlyViewed.map((item) => (
-                  <TouchableOpacity
-                    key={item.id}
-                    style={styles.recentlyViewedCard}
-                    onPress={() => router.push({ pathname: '/events/[id]', params: { id: item.id } })}
-                    activeOpacity={0.85}
-                  >
-                    <View style={styles.recentlyViewedImageWrapper}>
-                      {resolveEventImageUrl(item.bannerUrl || item.thumbnailUrl) ? (
-                        <Image
-                          source={{ uri: resolveEventImageUrl(item.bannerUrl || item.thumbnailUrl) }}
-                          style={styles.recentlyViewedImage}
-                          resizeMode="cover"
-                        />
-                      ) : (
-                        <View style={styles.recentlyViewedPlaceholder}>
-                          <Sparkles size={20} color="#818CF8" />
+                  {bannerSlides.map(({ event, imageUrl }) => (
+                    <TouchableOpacity
+                      key={event.id}
+                      style={styles.promoBannerSlide}
+                      onPress={() =>
+                        router.push({ pathname: '/events/[id]', params: { id: event.id } })
+                      }
+                      activeOpacity={0.9}
+                    >
+                      <Image
+                        source={{ uri: imageUrl }}
+                        style={styles.promoBannerImage}
+                        resizeMode="cover"
+                      />
+                      <View style={styles.promoBannerOverlay}>
+                        <View style={styles.promoBannerTag}>
+                          <Text style={styles.promoBannerTagText}>MỚI NHẤT</Text>
                         </View>
-                      )}
-                      <TouchableOpacity
-                        style={styles.removeRecentlyViewedBtn}
-                        onPress={() => handleRemoveRecentlyViewed(item.id)}
-                        hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                      >
-                        <X size={10} color="#FFFFFF" />
-                      </TouchableOpacity>
-                    </View>
-                    <View style={styles.recentlyViewedInfo}>
-                      <Text style={styles.recentlyViewedTitle} numberOfLines={1}>
-                        {item.title}
-                      </Text>
-                      <Text style={styles.recentlyViewedPrice}>
-                        {formatPrice(item.minPrice)}
-                      </Text>
-                    </View>
-                  </TouchableOpacity>
-                ))}
-              </ScrollView>
-            </View>
-          )}
+                        <Text style={styles.promoBannerTitle} numberOfLines={1}>
+                          {event.title}
+                        </Text>
+                      </View>
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+                {bannerSlides.length > 1 && (
+                  <View style={styles.promoBannerDots}>
+                    {bannerSlides.map(({ event }, idx) => (
+                      <View
+                        key={event.id}
+                        style={[
+                          styles.promoBannerDot,
+                          idx === activeBannerIndex && styles.promoBannerDotActive,
+                        ]}
+                      />
+                    ))}
+                  </View>
+                )}
+              </>
+            ) : (
+              <Image
+                source={require('../../../assets/discovery-banner.jpg')}
+                style={styles.promoBannerImage}
+                resizeMode="cover"
+              />
+            )}
+          </View>
 
           {/* Categories Filter Strip */}
           <View style={styles.sectionContainer}>
@@ -1210,68 +1225,73 @@ const styles = StyleSheet.create({
     elevation: 6,
     zIndex: 99,
   },
-  clearRecentlyViewedText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#94A3B8',
-  },
-  recentlyViewedList: {
-    paddingHorizontal: 24,
-    gap: 12,
-  },
-  recentlyViewedCard: {
-    width: 140,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 2,
-    elevation: 1,
-  },
-  recentlyViewedImageWrapper: {
+  promoBanner: {
     position: 'relative',
-    width: '100%',
-    height: 90,
-    backgroundColor: '#EEF2F6',
+    marginHorizontal: 20,
+    height: 156,
+    borderRadius: 18,
+    overflow: 'hidden',
+    backgroundColor: '#1E1B4B',
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.14,
+    shadowRadius: 10,
+    elevation: 4,
   },
-  recentlyViewedImage: {
+  promoBannerSlide: {
+    width: PROMO_BANNER_WIDTH,
+    height: '100%',
+    position: 'relative',
+  },
+  promoBannerImage: {
     width: '100%',
     height: '100%',
   },
-  recentlyViewedPlaceholder: {
-    width: '100%',
-    height: '100%',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#F1F5F9',
-  },
-  removeRecentlyViewedBtn: {
+  promoBannerOverlay: {
     position: 'absolute',
-    top: 6,
-    right: 6,
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    backgroundColor: 'rgba(15, 23, 42, 0.65)',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    backgroundColor: 'rgba(15, 23, 42, 0.56)',
+    gap: 3,
+  },
+  promoBannerTag: {
+    alignSelf: 'flex-start',
+    backgroundColor: '#4F46E5',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  promoBannerTagText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    letterSpacing: 0.4,
+  },
+  promoBannerTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#FFFFFF',
+    paddingRight: 40,
+  },
+  promoBannerDots: {
+    position: 'absolute',
+    right: 12,
+    bottom: 12,
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: 5,
   },
-  recentlyViewedInfo: {
-    padding: 8,
-    gap: 2,
+  promoBannerDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: 'rgba(255, 255, 255, 0.45)',
   },
-  recentlyViewedTitle: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#1E293B',
-  },
-  recentlyViewedPrice: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#4F46E5',
+  promoBannerDotActive: {
+    width: 14,
+    backgroundColor: '#FFFFFF',
   },
 });
