@@ -134,5 +134,24 @@ export const userService = {
     const res = await authService.resetPassword(email, otp.trim(), newPassword);
     return { success: true, message: res.message };
   },
+
+  /**
+   * Changes password for the authenticated user using POST /api/v1/auth/change-password.
+   * Backend validates currentPassword (@NotBlank) and newPassword (@Size(min = 6, max = 72)).
+   */
+  async changePassword(
+    currentPassword: string,
+    newPassword: string
+  ): Promise<{ success: boolean; message: string }> {
+    if (!currentPassword || !currentPassword.trim()) {
+      throw new Error('Vui lòng nhập mật khẩu hiện tại.');
+    }
+    if (!newPassword || newPassword.length < 6 || newPassword.length > 72) {
+      throw new Error('Mật khẩu mới phải từ 6 đến 72 ký tự.');
+    }
+
+    const res = await authService.changePassword(currentPassword, newPassword);
+    return { success: true, message: res.message };
+  },
 };
 

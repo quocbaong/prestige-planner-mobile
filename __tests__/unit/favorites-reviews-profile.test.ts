@@ -531,9 +531,51 @@ console.log('\n10. Testing Profile Update Computation Independence (Round 2 Issu
   console.log('   ✓ Profile update computed and saved independently of React state setter.');
 }
 
+// ==========================================
+// TEST 11: Authenticated Change Password Contract (POST /auth/change-password)
+// ==========================================
+console.log('\n11. Testing Authenticated Change Password Contract...');
+{
+  let changeCalled = false;
+  let changePayload: any = null;
+
+  globalThis.fetch = async (url: RequestInfo | URL, init?: RequestInit) => {
+    const urlStr = url.toString();
+    if (urlStr.includes('/auth/change-password')) {
+      changeCalled = true;
+      changePayload = init?.body ? JSON.parse(init.body as string) : null;
+      return new Response('Password changed successfully', { status: 200 });
+    }
+    return new Response(JSON.stringify({}), { status: 200 });
+  };
+
+  await assert.rejects(
+    async () => {
+      await userService.changePassword('   ', 'new-secret');
+    },
+    /Vui lòng nhập mật khẩu hiện tại/
+  );
+
+  await assert.rejects(
+    async () => {
+      await userService.changePassword('old-secret', '12345');
+    },
+    /Mật khẩu mới phải từ 6 đến 72 ký tự/
+  );
+
+  const changeRes = await userService.changePassword('old-secret', 'new-secret');
+  assert.strictEqual(changeCalled, true);
+  assert.strictEqual(changePayload.currentPassword, 'old-secret');
+  assert.strictEqual(changePayload.newPassword, 'new-secret');
+  assert.strictEqual(changeRes.success, true);
+  assert.ok(changeRes.message.includes('Password changed successfully'));
+
+  console.log('   ✓ Authenticated change-password contract verified.');
+}
+
 // Restore global fetch
 globalThis.fetch = originalFetch;
 
 console.log('\n============================================================');
-console.log('✓ ALL 10 MILESTONE 5 FAVORITES, REVIEWS & PROFILE TESTS PASSED (100%)');
+console.log('✓ ALL 11 MILESTONE 5 FAVORITES, REVIEWS & PROFILE TESTS PASSED (100%)');
 console.log('============================================================\n');

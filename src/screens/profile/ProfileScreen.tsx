@@ -164,8 +164,8 @@ export default function ProfileTabScreen() {
               <Edit3 size={18} color="#4F46E5" />
             </View>
             <View style={styles.menuTextBox}>
-              <Text style={styles.menuTitle}>Chỉnh sửa thông tin</Text>
-              <Text style={styles.menuSub}>Cập nhật tên, số điện thoại, địa chỉ</Text>
+              <Text style={styles.menuTitle}>Thông tin cá nhân</Text>
+              <Text style={styles.menuSub}>Xem và cập nhật thông tin hồ sơ</Text>
             </View>
             <ChevronRight size={18} color="#94A3B8" />
           </TouchableOpacity>

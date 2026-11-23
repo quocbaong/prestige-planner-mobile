@@ -20,7 +20,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { ArrowLeft, User, Phone, MapPin, Mail, CheckCircle2, Calendar, Sparkles, FileText, X, ChevronDown, ChevronUp } from 'lucide-react-native';
+import { ArrowLeft, User, Phone, MapPin, Mail, CheckCircle2, Calendar, Sparkles, FileText, X, ChevronDown, ChevronUp, Edit3 } from 'lucide-react-native';
 import { useAuth } from '../../features/auth/useAuth';
 import { userService } from '../../services/userService';
 import { getCurrentSessionGeneration } from '../../services/apiClient';
@@ -64,12 +64,25 @@ export default function EditProfileScreen() {
   const [bio, setBio] = useState<string>(user?.bio || '');
   const [dobModalVisible, setDobModalVisible] = useState<boolean>(false);
   const [dobPickerMode, setDobPickerMode] = useState<'day' | 'month' | 'year'>('day');
+  const [isEditing, setIsEditing] = useState<boolean>(false);
   const initialDob = parseIsoDate(user?.dob);
   const [pickerYear, setPickerYear] = useState<number>(initialDob.year);
   const [pickerMonth, setPickerMonth] = useState<number>(initialDob.month);
   const [pickerDay, setPickerDay] = useState<number>(initialDob.day);
   const [loading, setLoading] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const handleCancelEdit = () => {
+    setFullName(user?.fullName || '');
+    setPhone(user?.phone || '');
+    setAddress(user?.address || '');
+    setDob(user?.dob || '');
+    setGender(user?.gender || '');
+    setInterests(user?.interests || '');
+    setBio(user?.bio || '');
+    setErrorMsg(null);
+    setIsEditing(false);
+  };
 
   const openDobPicker = () => {
     const parsed = parseIsoDate(dob);
@@ -147,9 +160,8 @@ export default function EditProfileScreen() {
         return;
       }
 
-      Alert.alert('Thành công', 'Thông tin cá nhân đã được cập nhật.', [
-        { text: 'Đóng', onPress: () => router.back() },
-      ]);
+      setIsEditing(false);
+      Alert.alert('Thành công', 'Thông tin cá nhân đã được cập nhật.');
     } catch (err: unknown) {
       if (requestGen === getCurrentSessionGeneration()) {
         const msg = err instanceof Error ? err.message : 'Không thể lưu thay đổi.';
@@ -175,7 +187,9 @@ export default function EditProfileScreen() {
         >
           <ArrowLeft size={20} color="#0F172A" />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Chỉnh sửa hồ sơ</Text>
+        <Text style={styles.headerTitle}>
+          {isEditing ? 'Chỉnh sửa thông tin' : 'Thông tin cá nhân'}
+        </Text>
         <View style={{ width: 40 }} />
       </View>
 
@@ -206,15 +220,16 @@ export default function EditProfileScreen() {
 
           {/* Full Name Field */}
           <View style={styles.inputGroup}>
-            <Text style={styles.label}>Họ và tên *</Text>
-            <View style={styles.inputBox}>
+            <Text style={styles.label}>Họ và tên{isEditing ? ' *' : ''}</Text>
+            <View style={[styles.inputBox, !isEditing && styles.inputBoxReadOnly]}>
               <User size={18} color="#818CF8" />
               <TextInput
                 style={styles.input}
-                placeholder="Nhập họ và tên..."
-                placeholderTextColor="#64748B"
+                placeholder={isEditing ? 'Nhập họ và tên...' : 'Chưa cập nhật'}
+                placeholderTextColor={isEditing ? '#64748B' : '#94A3B8'}
                 value={fullName}
                 onChangeText={setFullName}
+                editable={isEditing}
                 autoCapitalize="words"
                 maxLength={200}
               />
@@ -224,14 +239,15 @@ export default function EditProfileScreen() {
           {/* Phone Field */}
           <View style={styles.inputGroup}>
             <Text style={styles.label}>Số điện thoại</Text>
-            <View style={styles.inputBox}>
+            <View style={[styles.inputBox, !isEditing && styles.inputBoxReadOnly]}>
               <Phone size={18} color="#818CF8" />
               <TextInput
                 style={styles.input}
-                placeholder="Nhập số điện thoại liên hệ..."
-                placeholderTextColor="#64748B"
+                placeholder={isEditing ? 'Nhập số điện thoại liên hệ...' : 'Chưa cập nhật'}
+                placeholderTextColor={isEditing ? '#64748B' : '#94A3B8'}
                 value={phone}
                 onChangeText={setPhone}
+                editable={isEditing}
                 keyboardType="phone-pad"
                 maxLength={20}
               />
@@ -241,14 +257,15 @@ export default function EditProfileScreen() {
           {/* Address Field */}
           <View style={styles.inputGroup}>
             <Text style={styles.label}>Địa chỉ</Text>
-            <View style={styles.inputBox}>
+            <View style={[styles.inputBox, !isEditing && styles.inputBoxReadOnly]}>
               <MapPin size={18} color="#818CF8" />
               <TextInput
                 style={styles.input}
-                placeholder="Nhập địa chỉ cư trú..."
-                placeholderTextColor="#64748B"
+                placeholder={isEditing ? 'Nhập địa chỉ cư trú...' : 'Chưa cập nhật'}
+                placeholderTextColor={isEditing ? '#64748B' : '#94A3B8'}
                 value={address}
                 onChangeText={setAddress}
+                editable={isEditing}
                 maxLength={1000}
               />
             </View>
@@ -257,18 +274,19 @@ export default function EditProfileScreen() {
           {/* Date of Birth Selector */}
           <View style={styles.inputGroup}>
             <Text style={styles.label}>Ngày sinh</Text>
-            <View style={styles.inputBox}>
+            <View style={[styles.inputBox, !isEditing && styles.inputBoxReadOnly]}>
               <TouchableOpacity
                 style={styles.dobTrigger}
                 onPress={openDobPicker}
+                disabled={!isEditing}
                 activeOpacity={0.75}
               >
                 <Calendar size={18} color="#818CF8" />
-                <Text style={[styles.input, !dob && styles.placeholderText]}>
-                  {dob ? formatDisplayDate(dob) : 'Chọn ngày sinh...'}
+                <Text style={[styles.input, !dob && (isEditing ? styles.placeholderText : styles.readOnlyEmptyText)]}>
+                  {dob ? formatDisplayDate(dob) : isEditing ? 'Chọn ngày sinh...' : 'Chưa cập nhật'}
                 </Text>
               </TouchableOpacity>
-              {Boolean(dob) && (
+              {isEditing && Boolean(dob) && (
                 <TouchableOpacity
                   onPress={() => setDob('')}
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -289,8 +307,13 @@ export default function EditProfileScreen() {
                 return (
                   <TouchableOpacity
                     key={option}
-                    style={[styles.genderChip, isSelected && styles.genderChipActive]}
+                    style={[
+                      styles.genderChip,
+                      !isEditing && styles.genderChipReadOnly,
+                      isSelected && styles.genderChipActive,
+                    ]}
                     onPress={() => setGender(isSelected ? '' : option)}
+                    disabled={!isEditing}
                     activeOpacity={0.8}
                   >
                     <Text style={[styles.genderChipText, isSelected && styles.genderChipTextActive]}>
@@ -305,14 +328,15 @@ export default function EditProfileScreen() {
           {/* Interests Field */}
           <View style={styles.inputGroup}>
             <Text style={styles.label}>Sở thích</Text>
-            <View style={styles.inputBox}>
+            <View style={[styles.inputBox, !isEditing && styles.inputBoxReadOnly]}>
               <Sparkles size={18} color="#818CF8" />
               <TextInput
                 style={styles.input}
-                placeholder="VD: Âm nhạc, Công nghệ, Workshop..."
-                placeholderTextColor="#64748B"
+                placeholder={isEditing ? 'VD: Âm nhạc, Công nghệ, Workshop...' : 'Chưa cập nhật'}
+                placeholderTextColor={isEditing ? '#64748B' : '#94A3B8'}
                 value={interests}
                 onChangeText={setInterests}
+                editable={isEditing}
                 maxLength={1000}
               />
             </View>
@@ -321,14 +345,15 @@ export default function EditProfileScreen() {
           {/* Bio Field */}
           <View style={styles.inputGroup}>
             <Text style={styles.label}>Giới thiệu bản thân</Text>
-            <View style={[styles.inputBox, styles.textAreaBox]}>
+            <View style={[styles.inputBox, styles.textAreaBox, !isEditing && styles.inputBoxReadOnly]}>
               <FileText size={18} color="#818CF8" style={styles.textAreaIcon} />
               <TextInput
                 style={[styles.input, styles.textAreaInput]}
-                placeholder="Chia sẻ ngắn gọn về bạn..."
-                placeholderTextColor="#64748B"
+                placeholder={isEditing ? 'Chia sẻ ngắn gọn về bạn...' : 'Chưa cập nhật'}
+                placeholderTextColor={isEditing ? '#64748B' : '#94A3B8'}
                 value={bio}
                 onChangeText={setBio}
+                editable={isEditing}
                 multiline
                 numberOfLines={3}
                 textAlignVertical="top"
@@ -337,22 +362,43 @@ export default function EditProfileScreen() {
             </View>
           </View>
 
-          {/* Save Button */}
-          <TouchableOpacity
-            style={[styles.saveBtn, loading && styles.saveBtnDisabled]}
-            onPress={handleSave}
-            disabled={loading}
-            activeOpacity={0.8}
-          >
-            {loading ? (
-              <ActivityIndicator size="small" color="#FFFFFF" />
-            ) : (
-              <>
-                <CheckCircle2 size={18} color="#FFFFFF" />
-                <Text style={styles.saveBtnText}>Lưu thay đổi</Text>
-              </>
-            )}
-          </TouchableOpacity>
+          {/* Action Buttons */}
+          {isEditing ? (
+            <View style={styles.actionRow}>
+              <TouchableOpacity
+                style={styles.cancelEditBtn}
+                onPress={handleCancelEdit}
+                disabled={loading}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.cancelEditBtnText}>Hủy</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.saveBtn, styles.saveBtnInRow, loading && styles.saveBtnDisabled]}
+                onPress={handleSave}
+                disabled={loading}
+                activeOpacity={0.8}
+              >
+                {loading ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <>
+                    <CheckCircle2 size={18} color="#FFFFFF" />
+                    <Text style={styles.saveBtnText}>Lưu thay đổi</Text>
+                  </>
+                )}
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <TouchableOpacity
+              style={styles.saveBtn}
+              onPress={() => setIsEditing(true)}
+              activeOpacity={0.8}
+            >
+              <Edit3 size={18} color="#FFFFFF" />
+              <Text style={styles.saveBtnText}>Chỉnh sửa</Text>
+            </TouchableOpacity>
+          )}
         </ScrollView>
       </KeyboardAvoidingView>
 
@@ -788,6 +834,36 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#FFFFFF',
   },
+  inputBoxReadOnly: {
+    backgroundColor: '#F8FAFC',
+    borderColor: '#E2E8F0',
+  },
+  readOnlyEmptyText: {
+    color: '#94A3B8',
+  },
+  genderChipReadOnly: {
+    backgroundColor: '#F8FAFC',
+  },
+  actionRow: {
+    flexDirection: 'row',
+    gap: 12,
+    marginTop: 12,
+  },
+  cancelEditBtn: {
+    flex: 1,
+    height: 52,
+    borderRadius: 12,
+    backgroundColor: '#F1F5F9',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cancelEditBtnText: {
+    color: '#475569',
+    fontSize: 15,
+    fontWeight: '600',
+  },
   saveBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -797,6 +873,10 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     gap: 8,
     marginTop: 12,
+  },
+  saveBtnInRow: {
+    flex: 2,
+    marginTop: 0,
   },
   saveBtnDisabled: {
     opacity: 0.6,
