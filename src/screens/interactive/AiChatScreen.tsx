@@ -59,6 +59,7 @@ export default function AiChatScreen() {
   const [sending, setSending] = useState<boolean>(false);
   const [usage, setUsage] = useState<AiUsageResponse | null>(null);
   const [ratedMessages, setRatedMessages] = useState<Record<string, 'HELPFUL' | 'NOT_HELPFUL'>>({});
+  const [feedbackErrorId, setFeedbackErrorId] = useState<string | null>(null);
 
   const flatListRef = useRef<FlatList<ChatMessage>>(null);
 
@@ -255,17 +256,19 @@ export default function AiChatScreen() {
     };
   }, [eventId, user, user?.fullName, initialPrompt, fetchUsage]);
 
-  // Submit feedback rating to backend
-  const handleFeedback = async (msgId: string, runId: string, rating: 'HELPFUL' | 'NOT_HELPFUL') => {
-    setRatedMessages((prev) => ({ ...prev, [msgId]: rating }));
+  // Submit feedback rating to backend; only mark rated if backend confirms success
+  const handleFeedback = async (msgId: string, runId: string | undefined, rating: 'HELPFUL' | 'NOT_HELPFUL') => {
+    if (!runId) return;
+    setFeedbackErrorId(null);
     try {
       await aiService.submitFeedback({
         runId,
         rating,
         reasonCode: rating === 'NOT_HELPFUL' ? 'INCORRECT' : undefined,
       });
+      setRatedMessages((prev) => ({ ...prev, [msgId]: rating }));
     } catch {
-      // Non-blocking
+      setFeedbackErrorId(msgId);
     }
   };
 
@@ -407,31 +410,36 @@ export default function AiChatScreen() {
                     {/* Feedback Rating & Handover Actions for AI Responses */}
                     {!isUser && item.id !== 'ai_welcome' && item.status !== 'error' && (
                       <View style={styles.feedbackFooter}>
-                        <View style={styles.feedbackButtons}>
-                          {rating ? (
-                            <Text style={styles.ratedText}>
-                              {rating === 'HELPFUL' ? '✓ Đã đánh giá hữu ích' : '✓ Cảm ơn góp ý của bạn'}
-                            </Text>
-                          ) : (
-                            <>
-                              <Text style={styles.feedbackPrompt}>Câu trả lời có ích?</Text>
-                              <TouchableOpacity
-                                style={styles.thumbBtn}
-                                onPress={() => handleFeedback(item.id, item.runId || item.id, 'HELPFUL')}
-                                activeOpacity={0.7}
-                              >
-                                <ThumbsUp size={14} color="#64748B" />
-                              </TouchableOpacity>
-                              <TouchableOpacity
-                                style={styles.thumbBtn}
-                                onPress={() => handleFeedback(item.id, item.runId || item.id, 'NOT_HELPFUL')}
-                                activeOpacity={0.7}
-                              >
-                                <ThumbsDown size={14} color="#64748B" />
-                              </TouchableOpacity>
-                            </>
-                          )}
-                        </View>
+                        {Boolean(item.runId) && (
+                          <View style={styles.feedbackButtons}>
+                            {rating ? (
+                              <Text style={styles.ratedText}>
+                                {rating === 'HELPFUL' ? '✓ Đã đánh giá hữu ích' : '✓ Cảm ơn góp ý của bạn'}
+                              </Text>
+                            ) : (
+                              <>
+                                <Text style={styles.feedbackPrompt}>Câu trả lời có ích?</Text>
+                                <TouchableOpacity
+                                  style={styles.thumbBtn}
+                                  onPress={() => handleFeedback(item.id, item.runId, 'HELPFUL')}
+                                  activeOpacity={0.7}
+                                >
+                                  <ThumbsUp size={14} color="#64748B" />
+                                </TouchableOpacity>
+                                <TouchableOpacity
+                                  style={styles.thumbBtn}
+                                  onPress={() => handleFeedback(item.id, item.runId, 'NOT_HELPFUL')}
+                                  activeOpacity={0.7}
+                                >
+                                  <ThumbsDown size={14} color="#64748B" />
+                                </TouchableOpacity>
+                                {feedbackErrorId === item.id && (
+                                  <Text style={styles.feedbackErrorText}>Gửi thất bại, thử lại</Text>
+                                )}
+                              </>
+                            )}
+                          </View>
+                        )}
 
                         <View style={styles.handoverPrompt}>
                           <TouchableOpacity
@@ -714,6 +722,10 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '600',
     color: '#059669',
+  },
+  feedbackErrorText: {
+    fontSize: 11,
+    color: '#DC2626',
   },
   handoverPrompt: {
     marginTop: 2,

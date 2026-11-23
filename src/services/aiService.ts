@@ -196,20 +196,19 @@ export const aiService = {
    * Submits user feedback (helpful or not) on an AI answer.
    * Endpoint: POST /api/v1/ai/feedback
    */
-  async submitFeedback(feedback: AiFeedbackRequest): Promise<AiFeedbackResponse | null> {
-    if (!feedback.runId) return null;
-    try {
-      const idempotencyKey = `fb_${feedback.runId}_${Date.now()}`;
-      return await apiRequest<AiFeedbackResponse>(API_ENDPOINTS.AI.FEEDBACK, {
-        method: 'POST',
-        headers: {
-          'Idempotency-Key': idempotencyKey,
-        },
-        body: JSON.stringify(feedback),
-      });
-    } catch {
-      return null;
+  async submitFeedback(feedback: AiFeedbackRequest): Promise<AiFeedbackResponse> {
+    const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (!feedback.runId || !uuidPattern.test(feedback.runId)) {
+      throw new Error('Không thể gửi đánh giá cho tin nhắn chưa có mã phiên AI hợp lệ.');
     }
+    const idempotencyKey = `fb_${feedback.runId}_${Date.now()}`;
+    return await apiRequest<AiFeedbackResponse>(API_ENDPOINTS.AI.FEEDBACK, {
+      method: 'POST',
+      headers: {
+        'Idempotency-Key': idempotencyKey,
+      },
+      body: JSON.stringify(feedback),
+    });
   },
 
   /**
