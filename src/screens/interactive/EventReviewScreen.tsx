@@ -342,12 +342,10 @@ export default function EventReviewScreen() {
                     </Text>
                     {item.hasReviewed ? (
                       <View style={styles.reviewedPill}>
-                        <CheckCircle2 size={13} color="#059669" />
                         <Text style={styles.reviewedPillText}>Đã đánh giá</Text>
                       </View>
                     ) : (
                       <View style={styles.pendingPill}>
-                        <Sparkles size={12} color="#D97706" />
                         <Text style={styles.pendingPillText}>Chờ đánh giá</Text>
                       </View>
                     )}
