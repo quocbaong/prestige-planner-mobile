@@ -587,10 +587,6 @@ export default function CheckoutScreen() {
             <Text style={styles.qrInstruction}>
               Mở ứng dụng Ngân hàng hoặc Ví điện tử để quét mã VietQR PayOS
             </Text>
-            <View style={styles.autoDetectRow}>
-              <ActivityIndicator size="small" color="#10B981" />
-              <Text style={styles.autoDetectText}>Hệ thống tự động nhận diện thanh toán (2.5s)</Text>
-            </View>
           </View>
         )}
 
@@ -863,20 +859,6 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     lineHeight: 19,
     paddingHorizontal: 16,
-  },
-  autoDetectRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: '#ECFDF5',
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    borderRadius: 20,
-  },
-  autoDetectText: {
-    color: '#059669',
-    fontSize: 12,
-    fontWeight: '600',
   },
   detailsCard: {
     backgroundColor: '#FFFFFF',
