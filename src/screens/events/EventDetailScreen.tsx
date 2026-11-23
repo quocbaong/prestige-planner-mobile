@@ -25,7 +25,7 @@ import {
   Dimensions,
   Alert,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   ArrowLeft,
@@ -65,6 +65,7 @@ type ActiveTab = 'DESCRIPTION' | 'SCHEDULE' | 'TICKETS';
 
 export default function EventDetailScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
 
   const [event, setEvent] = useState<EventDetailDTO | null>(null);
@@ -158,30 +159,30 @@ export default function EventDetailScreen() {
 
   if (loading) {
     return (
-      <View style={styles.loadingScreen}>
+      <SafeAreaView style={styles.loadingScreen} edges={['top', 'bottom']}>
         <ActivityIndicator size="large" color="#6366F1" />
         <Text style={styles.loadingText}>Đang tải chi tiết sự kiện...</Text>
-      </View>
+      </SafeAreaView>
     );
   }
 
   if (!event) {
     return (
-      <View style={styles.loadingScreen}>
+      <SafeAreaView style={styles.loadingScreen} edges={['top', 'bottom']}>
         <Text style={styles.errorText}>Không tìm thấy thông tin sự kiện.</Text>
         <TouchableOpacity style={styles.backHomeBtn} onPress={() => router.back()}>
           <Text style={styles.backHomeBtnText}>Quay lại</Text>
         </TouchableOpacity>
-      </View>
+      </SafeAreaView>
     );
   }
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
       <StatusBar barStyle="dark-content" backgroundColor="#F8FAFC" />
 
       {/* Floating Top Action Bar */}
-      <View style={styles.floatingTopBar}>
+      <View style={[styles.floatingTopBar, { top: insets.top + 10 }]}>
         <TouchableOpacity style={styles.iconButton} onPress={() => router.back()} activeOpacity={0.8}>
           <ArrowLeft size={20} color="#FFFFFF" />
         </TouchableOpacity>
@@ -520,7 +521,6 @@ const styles = StyleSheet.create({
   },
   floatingTopBar: {
     position: 'absolute',
-    top: 10,
     left: 16,
     right: 16,
     zIndex: 10,
@@ -541,7 +541,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   scrollContent: {
-    paddingBottom: 90,
+    paddingBottom: 24,
   },
   bannerContainer: {
     width: SCREEN_WIDTH,
@@ -887,10 +887,6 @@ const styles = StyleSheet.create({
     color: '#64748B',
   },
   stickyBottomBar: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
     backgroundColor: '#FFFFFF',
     borderTopWidth: 1,
     borderTopColor: '#E2E8F0',
