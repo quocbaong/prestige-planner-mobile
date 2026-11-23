@@ -11,12 +11,12 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
-  SafeAreaView,
   StatusBar,
   ScrollView,
   Image,
   ActivityIndicator,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { ArrowLeft, Search, X, MapPin, Calendar, Layers, AlertCircle, RefreshCw } from 'lucide-react-native';
 import { eventService } from '../../services/eventService';
