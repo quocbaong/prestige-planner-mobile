@@ -480,7 +480,6 @@ export default function AiChatScreen() {
                     <Bot size={18} color="#FFFFFF" />
                   </View>
                   <View style={[styles.bubble, styles.assistantBubble, styles.typingBubble]}>
-                    <ActivityIndicator size="small" color="#7C3AED" />
                     <Text style={styles.typingText}>
                       Prestige Planner AI đang suy nghĩ...
                     </Text>
