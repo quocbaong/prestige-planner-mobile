@@ -34,7 +34,6 @@ import {
   Filter,
   Calendar,
   Ticket,
-  ChevronRight,
   Sparkles,
   Bot,
   MessageSquare,
@@ -94,6 +93,7 @@ export default function DiscoveryHomeScreen() {
   const [error, setError] = useState<string | null>(null);
   const [featuredError, setFeaturedError] = useState<string | null>(null);
   const [upcomingTicket, setUpcomingTicket] = useState<TicketStub | null>(null);
+  const [upcomingTicketDismissed, setUpcomingTicketDismissed] = useState<boolean>(false);
   const [unreadCount, setUnreadCount] = useState<number>(0);
   const [recentlyViewed, setRecentlyViewed] = useState<EventSummaryDTO[]>([]);
 
@@ -400,29 +400,6 @@ export default function DiscoveryHomeScreen() {
             </TouchableOpacity>
           </View>
 
-          {/* Quick Ticket Widget (If upcoming ticket exists) */}
-          {upcomingTicket && (
-            <TouchableOpacity
-              style={styles.quickTicketWidget}
-              onPress={() => router.push('/(tabs)/tickets')}
-              activeOpacity={0.85}
-            >
-              <View style={styles.quickTicketIconContainer}>
-                <Ticket size={24} color="#6366F1" />
-              </View>
-              <View style={styles.quickTicketInfo}>
-                <Text style={styles.quickTicketBadge}>Vé sắp diễn ra</Text>
-                <Text style={styles.quickTicketTitle} numberOfLines={1}>
-                  {upcomingTicket.eventTitle}
-                </Text>
-                <Text style={styles.quickTicketMeta}>
-                  {upcomingTicket.ticketTypeName} • {upcomingTicket.eventVenue}
-                </Text>
-              </View>
-              <ChevronRight size={20} color="#94A3B8" />
-            </TouchableOpacity>
-          )}
-
           {/* Featured Events Horizontal Carousel */}
           {featuredEvents.length > 0 ? (
             <View style={styles.sectionContainer}>
@@ -698,9 +675,45 @@ export default function DiscoveryHomeScreen() {
           </View>
         </ScrollView>
 
+        {/* Bottom Quick Ticket Bar (Right above bottom tab bar) */}
+        {upcomingTicket && !upcomingTicketDismissed && (
+          <View style={styles.quickTicketWidget}>
+            <TouchableOpacity
+              style={styles.quickTicketContent}
+              onPress={() => router.push('/(tabs)/tickets')}
+              activeOpacity={0.85}
+            >
+              <View style={styles.quickTicketIconContainer}>
+                <Ticket size={22} color="#6366F1" />
+              </View>
+              <View style={styles.quickTicketInfo}>
+                <Text style={styles.quickTicketBadge}>Vé sắp diễn ra</Text>
+                <Text style={styles.quickTicketTitle} numberOfLines={1}>
+                  {upcomingTicket.eventTitle}
+                </Text>
+                <Text style={styles.quickTicketMeta} numberOfLines={1}>
+                  {upcomingTicket.ticketTypeName} • {upcomingTicket.eventVenue}
+                </Text>
+              </View>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.quickTicketCloseBtn}
+              onPress={() => setUpcomingTicketDismissed(true)}
+              activeOpacity={0.7}
+              hitSlop={8}
+              accessibilityLabel="Đóng vé sắp diễn ra"
+            >
+              <X size={18} color="#6366F1" />
+            </TouchableOpacity>
+          </View>
+        )}
+
         {/* Floating AI Assistant Action Button */}
         <TouchableOpacity
-          style={styles.aiFab}
+          style={[
+            styles.aiFab,
+            upcomingTicket && !upcomingTicketDismissed && styles.aiFabWithTicket,
+          ]}
           onPress={() => router.push('/ai/chat' as any)}
           activeOpacity={0.85}
           accessibilityLabel="Trợ lý sự kiện AI"
@@ -826,15 +839,39 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   quickTicketWidget: {
+    position: 'absolute',
+    bottom: 12,
+    left: 16,
+    right: 16,
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#EEF2FF',
-    marginHorizontal: 20,
-    padding: 14,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
     borderRadius: 14,
     borderWidth: 1,
     borderColor: '#C7D2FE',
+    gap: 10,
+    shadowColor: '#1E1B4B',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.12,
+    shadowRadius: 8,
+    elevation: 5,
+    zIndex: 98,
+  },
+  quickTicketContent: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 12,
+  },
+  quickTicketCloseBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: '#E0E7FF',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   quickTicketIconContainer: {
     width: 42,
@@ -1187,6 +1224,9 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 6,
     zIndex: 99,
+  },
+  aiFabWithTicket: {
+    bottom: 102,
   },
   clearRecentlyViewedText: {
     fontSize: 12,
