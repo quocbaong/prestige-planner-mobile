@@ -37,7 +37,6 @@ import {
   Calendar,
   MapPin,
   User,
-  Ticket as TicketIcon,
   XCircle,
   RefreshCw,
 } from 'lucide-react-native';
@@ -456,7 +455,6 @@ export default function CheckinQrScreen() {
                 {verifiedTicket.eventTitle}
               </Text>
               <View style={styles.tierPill}>
-                <TicketIcon size={14} color="#6366F1" />
                 <Text style={styles.tierPillText}>{verifiedTicket.ticketTypeName}</Text>
               </View>
             </View>
@@ -537,7 +535,7 @@ export default function CheckinQrScreen() {
               <Text style={styles.codeLabel}>Mã số vé:</Text>
               <TouchableOpacity style={styles.codeBadge} onPress={handleCopyCode}>
                 <Text style={styles.codeValue}>{verifiedTicket.ticketCode}</Text>
-                <Text style={styles.copyHint}>{copiedCode ? 'Đã sao chép!' : 'Chạm để chép'}</Text>
+                {copiedCode && <Text style={styles.copyHint}>Đã sao chép!</Text>}
               </TouchableOpacity>
             </View>
           </View>
