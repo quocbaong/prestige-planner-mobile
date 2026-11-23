@@ -410,31 +410,33 @@ export default function TicketDetailScreen() {
               </View>
             )}
 
-            {/* Transfer action button if active & not assigned & not used */}
-            {!isCancelled && !isRefunded && !isPending && !isUsed && !assignment && (
-              <TouchableOpacity
-                style={styles.transferCtaBtn}
-                onPress={handleOpenTransferModal}
-                activeOpacity={0.85}
-              >
-                <Send size={16} color="#4F46E5" />
-                <Text style={styles.transferCtaBtnText}>Chuyển vé này cho bạn bè</Text>
-              </TouchableOpacity>
-            )}
+            <View style={styles.ctaGroup}>
+              {/* Transfer action button if active & not assigned & not used */}
+              {!isCancelled && !isRefunded && !isPending && !isUsed && !assignment && (
+                <TouchableOpacity
+                  style={styles.transferCtaBtn}
+                  onPress={handleOpenTransferModal}
+                  activeOpacity={0.85}
+                >
+                  <Send size={16} color="#4F46E5" />
+                  <Text style={styles.transferCtaBtnText}>Chuyển vé này cho bạn bè</Text>
+                </TouchableOpacity>
+              )}
 
-            {/* CTA: Open QR check-in */}
-            {!isCancelled && !isRefunded && !isPending && !assignment && (
-              <TouchableOpacity
-                style={[styles.qrCtaBtn, isUsed && styles.qrCtaBtnUsed]}
-                onPress={handleOpenQr}
-                activeOpacity={0.85}
-              >
-                <QrCode size={20} color="#FFFFFF" />
-                <Text style={styles.qrCtaBtnText}>
-                  {isUsed ? 'Xem lại mã QR đã quét' : 'Mở mã QR Check-in tại cổng'}
-                </Text>
-              </TouchableOpacity>
-            )}
+              {/* CTA: Open QR check-in */}
+              {!isCancelled && !isRefunded && !isPending && !assignment && (
+                <TouchableOpacity
+                  style={[styles.qrCtaBtn, isUsed && styles.qrCtaBtnUsed]}
+                  onPress={handleOpenQr}
+                  activeOpacity={0.85}
+                >
+                  <QrCode size={20} color="#FFFFFF" />
+                  <Text style={styles.qrCtaBtnText}>
+                    {isUsed ? 'Xem lại mã QR đã quét' : 'Mở mã QR Check-in tại cổng'}
+                  </Text>
+                </TouchableOpacity>
+              )}
+            </View>
           </View>
         </View>
 
@@ -810,6 +812,9 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     paddingVertical: 14,
     gap: 8,
+  },
+  ctaGroup: {
+    gap: 10,
   },
   qrCtaBtnUsed: {
     backgroundColor: '#94A3B8',
