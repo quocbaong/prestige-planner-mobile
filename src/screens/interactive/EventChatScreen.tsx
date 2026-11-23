@@ -913,15 +913,15 @@ const styles = StyleSheet.create({
   },
   messageTime: {
     fontSize: 10,
-    fontWeight: '600',
+    fontWeight: '500',
     marginTop: 4,
     alignSelf: 'flex-end',
   },
   messageTimeUser: {
-    color: 'rgba(255, 255, 255, 0.88)',
+    color: '#C7D2FE',
   },
   messageTimeOrganizer: {
-    color: '#475569',
+    color: '#64748B',
   },
   centerBox: {
     flex: 1,
