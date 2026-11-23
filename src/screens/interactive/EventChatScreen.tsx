@@ -48,11 +48,27 @@ import { useAuth } from '../../features/auth/useAuth';
 
 type ChatTopic = 'TICKET_INFO' | 'EVENT_PROGRAM' | 'REFUND_SUPPORT' | 'OTHER';
 
-const TOPIC_CHIPS: { id: ChatTopic; label: string }[] = [
-  { id: 'TICKET_INFO', label: '🎟️ Thông tin vé' },
-  { id: 'EVENT_PROGRAM', label: '⏰ Lịch trình' },
-  { id: 'REFUND_SUPPORT', label: '💳 Hỗ trợ hoàn vé' },
-  { id: 'OTHER', label: '💬 Thắc mắc khác' },
+const QUICK_QUESTION_CHIPS: { id: ChatTopic; label: string; prompt: string }[] = [
+  {
+    id: 'TICKET_INFO',
+    label: '🎟️ Thông tin vé',
+    prompt: 'Cho mình hỏi thêm thông tin về các hạng vé và quyền lợi của sự kiện này ạ.',
+  },
+  {
+    id: 'EVENT_PROGRAM',
+    label: '⏰ Lịch trình',
+    prompt: 'Cho mình hỏi chi tiết lịch trình và thời gian check-in của sự kiện này ạ.',
+  },
+  {
+    id: 'REFUND_SUPPORT',
+    label: '💳 Hỗ trợ hoàn vé',
+    prompt: 'Mình cần hỗ trợ kiểm tra hoặc hoàn/đổi vé cho sự kiện này ạ.',
+  },
+  {
+    id: 'OTHER',
+    label: '💬 Thắc mắc khác',
+    prompt: 'Mình có một số thắc mắc cần Ban tổ chức giải đáp thêm về sự kiện ạ.',
+  },
 ];
 
 /**
@@ -94,7 +110,6 @@ export default function EventChatScreen() {
   const { user } = useAuth();
 
   const [event, setEvent] = useState<EventDetailDTO | null>(null);
-  const [selectedTopic, setSelectedTopic] = useState<ChatTopic>('TICKET_INFO');
   const [conversationId, setConversationId] = useState<string | null>(null);
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -110,6 +125,7 @@ export default function EventChatScreen() {
 
   // References for concurrency and session guard
   const flatListRef = useRef<FlatList<ChatMessage>>(null);
+  const inputRef = useRef<TextInput>(null);
   const topicRequestIdRef = useRef<number>(0);
   const activeSendIdRef = useRef<number>(0);
   const activeUserRef = useRef<string | undefined>(user?.id);
@@ -217,11 +233,11 @@ export default function EventChatScreen() {
     }
   }, [eventId]);
 
-  // Session & Topic trigger
+  // Session trigger: open the single event conversation with Organizer once per user/event
   useEffect(() => {
     activeUserRef.current = user?.id;
-    loadConversationForTopic(selectedTopic);
-  }, [user?.id, selectedTopic, loadConversationForTopic]);
+    loadConversationForTopic('TICKET_INFO');
+  }, [user?.id, loadConversationForTopic]);
 
   // 3. Live Synchronization: Polling for new organizer messages while in screen
   const syncNewMessages = useCallback(async () => {
@@ -532,31 +548,21 @@ export default function EventChatScreen() {
         </View>
       </View>
 
-      {/* Topic Selection Chips */}
+      {/* Quick Question Suggestion Chips */}
       <View style={styles.topicsContainer}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.topicsScroll}>
-          {TOPIC_CHIPS.map((topic) => (
+          {QUICK_QUESTION_CHIPS.map((chip) => (
             <TouchableOpacity
-              key={topic.id}
-              style={[
-                styles.topicChip,
-                selectedTopic === topic.id && styles.topicChipActive,
-              ]}
+              key={chip.id}
+              style={styles.topicChip}
               onPress={() => {
-                if (selectedTopic !== topic.id) {
-                  setSelectedTopic(topic.id);
-                }
+                setInputText(chip.prompt);
+                inputRef.current?.focus();
               }}
+              disabled={sending || loading || !conversationId || !user?.id}
               activeOpacity={0.7}
             >
-              <Text
-                style={[
-                  styles.topicChipText,
-                  selectedTopic === topic.id && styles.topicChipTextActive,
-                ]}
-              >
-                {topic.label}
-              </Text>
+              <Text style={styles.topicChipText}>{chip.label}</Text>
             </TouchableOpacity>
           ))}
         </ScrollView>
@@ -579,7 +585,7 @@ export default function EventChatScreen() {
             <Text style={styles.centerText}>{errorMsg}</Text>
             <TouchableOpacity
               style={styles.retryBtn}
-              onPress={() => loadConversationForTopic(selectedTopic)}
+              onPress={() => loadConversationForTopic('TICKET_INFO')}
               activeOpacity={0.8}
             >
               <RefreshCw size={16} color="#FFFFFF" />
@@ -671,6 +677,7 @@ export default function EventChatScreen() {
         {/* Input Bar */}
         <View style={styles.inputContainer}>
           <TextInput
+            ref={inputRef}
             style={styles.textInput}
             value={inputText}
             onChangeText={setInputText}
@@ -784,17 +791,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#E2E8F0',
   },
-  topicChipActive: {
-    backgroundColor: '#4F46E5',
-    borderColor: '#4F46E5',
-  },
   topicChipText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#64748B',
-  },
-  topicChipTextActive: {
-    color: '#FFFFFF',
+    color: '#475569',
   },
   messagesContainer: {
     padding: 16,
