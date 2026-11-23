@@ -112,6 +112,11 @@ export default function EventChatScreen() {
 
   const [event, setEvent] = useState<EventDetailDTO | null>(null);
   const [conversationId, setConversationId] = useState<string | null>(null);
+  const [organizerUserId, setOrganizerUserId] = useState<string | null>(null);
+  const [organizerPresence, setOrganizerPresence] = useState<{
+    online: boolean;
+    lastSeenAt: string | null;
+  } | null>(null);
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputText, setInputText] = useState<string>('');
@@ -166,6 +171,8 @@ export default function EventChatScreen() {
 
     // Immediately reset state to prevent sending messages into stale conversation or displaying wrong messages
     setConversationId(null);
+    setOrganizerUserId(null);
+    setOrganizerPresence(null);
     setMessages([]);
     setHasMoreOlder(false);
     setNextBeforeSeq(null);
@@ -195,11 +202,22 @@ export default function EventChatScreen() {
 
       setConversationId(conv.id);
 
-      // Load initial message history (backend returns newest first; chatService reverses to chronological)
-      const history = await chatService.getMessages(conv.id, { limit: 30 });
+      // Load initial message history and conversation detail (for organizer presence) in parallel
+      const [history, detail] = await Promise.all([
+        chatService.getMessages(conv.id, { limit: 30 }),
+        chatService.getConversationDetail(conv.id),
+      ]);
 
       if (topicRequestIdRef.current !== currentSeq || activeUserRef.current !== requestAccountId) {
         return;
+      }
+
+      if (detail.organizerId) {
+        setOrganizerUserId(detail.organizerId);
+        const cachedPresence = chatSocket.getUserPresence(detail.organizerId);
+        if (cachedPresence) {
+          setOrganizerPresence(cachedPresence);
+        }
       }
 
       setMessages(sortMessagesChronologically(history.messages));
@@ -386,11 +404,22 @@ export default function EventChatScreen() {
       }
     });
 
+    const unsubPresence = chatSocket.on('user:presence', (payload: any) => {
+      if (!organizerUserId || !payload?.userId) return;
+      if (String(payload.userId) === String(organizerUserId)) {
+        setOrganizerPresence({
+          online: Boolean(payload.online),
+          lastSeenAt: payload.lastSeenAt || null,
+        });
+      }
+    });
+
     return () => {
       unsubNewMsg();
+      unsubPresence();
       releaseSocket();
     };
-  }, [user?.id, conversationId]);
+  }, [user?.id, conversationId, organizerUserId]);
 
   // 4. Load Older Messages (Pagination with beforeSeq)
   const handleLoadOlder = async () => {
@@ -561,8 +590,19 @@ export default function EventChatScreen() {
             {event?.title || 'Ban tổ chức sự kiện'}
           </Text>
           <View style={styles.statusRow}>
-            <View style={styles.onlineDot} />
-            <Text style={styles.statusText}>Kênh hỗ trợ Ban tổ chức</Text>
+            <View
+              style={[
+                styles.statusDot,
+                organizerPresence?.online ? styles.onlineDot : styles.offlineDot,
+              ]}
+            />
+            <Text style={styles.statusText}>
+              {organizerPresence
+                ? organizerPresence.online
+                  ? 'Đang hoạt động'
+                  : 'Ngoại tuyến'
+                : 'Kênh hỗ trợ Ban tổ chức'}
+            </Text>
           </View>
         </View>
       </View>
@@ -768,11 +808,16 @@ const styles = StyleSheet.create({
     gap: 6,
     marginTop: 2,
   },
+  statusDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+  },
   onlineDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
     backgroundColor: '#10B981',
+  },
+  offlineDot: {
+    backgroundColor: '#94A3B8',
   },
   statusText: {
     fontSize: 11,
