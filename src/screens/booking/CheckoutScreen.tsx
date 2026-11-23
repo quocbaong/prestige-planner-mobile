@@ -42,6 +42,9 @@ import { UIOrder } from '../../types/domain';
 import { copyToClipboard } from '../../utils/idempotency';
 import { formatPrice } from '../../utils/eventHelpers';
 
+const VIETQR_PRO_FRAME = require('../../../assets/payos/VietQRPro.jpg');
+const VIETQR_LOGO = require('../../../assets/payos/logovietQR.png');
+
 const BANK_BIN_MAP: Record<string, { code: string; shortName: string; fullName: string }> = {
   '970422': { code: 'MB', shortName: 'MBBank', fullName: 'Ngân hàng TMCP Quân đội (MB)' },
   '970436': { code: 'VCB', shortName: 'Vietcombank', fullName: 'Ngân hàng TMCP Ngoại thương Việt Nam' },
@@ -95,6 +98,7 @@ export default function CheckoutScreen() {
   const [cancelling, setCancelling] = useState(false);
   const [isReconciling, setIsReconciling] = useState(false);
   const [bankLogoError, setBankLogoError] = useState(false);
+  const [bankFrameLogoError, setBankFrameLogoError] = useState(false);
 
   // Unified coordinator state and lifecycle refs
   const appStateRef = useRef(AppState.currentState);
@@ -546,6 +550,9 @@ export default function CheckoutScreen() {
   const bankLogoUrl = bankInfo.code
     ? `${bankLogoBase}/rounded/${bankInfo.shortName.toLowerCase().replace(/\s/g, '_')}.png`
     : null;
+  const bankFrameLogoUrl = bankInfo.code
+    ? `${bankLogoBase}/${bankInfo.code.toUpperCase()}.png`
+    : null;
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -617,16 +624,41 @@ export default function CheckoutScreen() {
           </View>
         )}
 
-        {/* VietQR SVG Card (Shown when paymentInfo exists and not expired) */}
+        {/* VietQR PRO Frame Card (Matches Web CheckoutPage) */}
         {paymentInfo && !isAwaitingRecon && (
           <View style={styles.qrCard}>
-            <View style={styles.qrContainer}>
-              <QRCode
-                value={paymentInfo.qrPayload}
-                size={210}
-                backgroundColor="#FFFFFF"
-                color="#0F172A"
+            <View style={styles.vietQrFrame}>
+              <Image
+                source={VIETQR_PRO_FRAME}
+                style={styles.vietQrFrameBg}
+                resizeMode="contain"
               />
+              <View style={styles.vietQrCenterOverlay}>
+                <View style={styles.vietQrBox}>
+                  <QRCode
+                    value={paymentInfo.qrPayload}
+                    size={182}
+                    ecl="H"
+                    backgroundColor="#FFFFFF"
+                    color="#0F172A"
+                  />
+                  <Image
+                    source={VIETQR_LOGO}
+                    style={styles.vietQrCenterLogo}
+                    resizeMode="contain"
+                  />
+                </View>
+              </View>
+              {bankFrameLogoUrl && !bankFrameLogoError && (
+                <View style={styles.vietQrBankFooter}>
+                  <Image
+                    source={{ uri: bankFrameLogoUrl }}
+                    style={styles.vietQrBankFooterImg}
+                    resizeMode="contain"
+                    onError={() => setBankFrameLogoError(true)}
+                  />
+                </View>
+              )}
             </View>
             <Text style={styles.qrInstruction}>
               Mở ứng dụng Ngân hàng hoặc Ví điện tử để quét mã VietQR PayOS
@@ -890,12 +922,48 @@ const styles = StyleSheet.create({
     shadowRadius: 12,
     elevation: 4,
   },
-  qrContainer: {
+  vietQrFrame: {
+    width: 280,
+    height: 280,
+    position: 'relative',
+    borderRadius: 10,
+    overflow: 'hidden',
     backgroundColor: '#FFFFFF',
-    padding: 14,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
+  },
+  vietQrFrameBg: {
+    width: '100%',
+    height: '100%',
+  },
+  vietQrCenterOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  vietQrBox: {
+    width: '65%',
+    height: '65%',
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  vietQrCenterLogo: {
+    position: 'absolute',
+    width: '20%',
+    height: '20%',
+  },
+  vietQrBankFooter: {
+    position: 'absolute',
+    bottom: '1%',
+    right: '23%',
+    height: '10%',
+    width: 64,
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+  },
+  vietQrBankFooterImg: {
+    width: '100%',
+    height: '100%',
   },
   qrInstruction: {
     color: '#0F172A',
