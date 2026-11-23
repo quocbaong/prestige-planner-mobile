@@ -37,12 +37,11 @@ import {
   ThumbsUp,
   ThumbsDown,
   RotateCcw,
-  X,
   BookOpen,
 } from 'lucide-react-native';
 import { aiService, AI_DEFAULT_SUGGESTIONS } from '../../services/aiService';
 import { chatSocket } from '../../services/chatSocket';
-import { ChatMessage, AiUsageResponse, AiRunProjection } from '../../types/backendDtos';
+import { ChatMessage, AiUsageResponse } from '../../types/backendDtos';
 import { useAuth } from '../../features/auth/useAuth';
 
 export default function AiChatScreen() {
@@ -58,7 +57,6 @@ export default function AiChatScreen() {
   const [inputText, setInputText] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(true);
   const [sending, setSending] = useState<boolean>(false);
-  const [activeRun, setActiveRun] = useState<AiRunProjection | null>(null);
   const [usage, setUsage] = useState<AiUsageResponse | null>(null);
   const [ratedMessages, setRatedMessages] = useState<Record<string, 'HELPFUL' | 'NOT_HELPFUL'>>({});
 
@@ -99,10 +97,6 @@ export default function AiChatScreen() {
 
       try {
         const result = await aiService.askAi(activeConvId, text, eventId);
-
-        if (result.run) {
-          setActiveRun(result.run);
-        }
 
         setMessages((prev) => {
           const filtered = prev.filter((m) => m.id !== tempUserMsg.id);
@@ -260,14 +254,6 @@ export default function AiChatScreen() {
       isMounted = false;
     };
   }, [eventId, user, user?.fullName, initialPrompt, fetchUsage]);
-
-  // Cancel in-progress AI run
-  const handleCancelRun = async () => {
-    if (conversationId && activeRun?.id) {
-      await aiService.cancelAiRun(conversationId, activeRun.id);
-    }
-    setSending(false);
-  };
 
   // Submit feedback rating to backend
   const handleFeedback = async (msgId: string, runId: string, rating: 'HELPFUL' | 'NOT_HELPFUL') => {
@@ -498,14 +484,6 @@ export default function AiChatScreen() {
                     <Text style={styles.typingText}>
                       Prestige Planner AI đang suy nghĩ...
                     </Text>
-                    <TouchableOpacity
-                      style={styles.cancelButton}
-                      onPress={handleCancelRun}
-                      activeOpacity={0.7}
-                    >
-                      <X size={13} color="#64748B" />
-                      <Text style={styles.cancelButtonText}>Hủy</Text>
-                    </TouchableOpacity>
                   </View>
                 </View>
               ) : null
@@ -776,20 +754,6 @@ const styles = StyleSheet.create({
   },
   typingText: {
     fontSize: 13,
-    color: '#64748B',
-  },
-  cancelButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 2,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
-    backgroundColor: '#F1F5F9',
-    marginLeft: 4,
-  },
-  cancelButtonText: {
-    fontSize: 11,
     color: '#64748B',
   },
   suggestionsContainer: {
