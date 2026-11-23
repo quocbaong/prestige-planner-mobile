@@ -604,15 +604,13 @@ export default function CheckoutScreen() {
               <TouchableOpacity
                 style={styles.copyBtn}
                 onPress={() => handleCopy('accountNumber', paymentInfo.accountNumber)}
+                accessibilityLabel="Sao chép số tài khoản"
               >
                 {copiedField === 'accountNumber' ? (
                   <Check size={16} color="#10B981" />
                 ) : (
-                  <Copy size={16} color="#818CF8" />
+                  <Copy size={16} color="#4F46E5" />
                 )}
-                <Text style={[styles.copyBtnText, copiedField === 'accountNumber' && styles.copyBtnSuccess]}>
-                  {copiedField === 'accountNumber' ? 'Đã chép' : 'Chép'}
-                </Text>
               </TouchableOpacity>
             </View>
 
@@ -638,19 +636,6 @@ export default function CheckoutScreen() {
                 <Text style={styles.infoLabel}>Số tiền chính xác</Text>
                 <Text style={styles.infoAmount}>{formatPrice(paymentInfo.amount)}</Text>
               </View>
-              <TouchableOpacity
-                style={styles.copyBtn}
-                onPress={() => handleCopy('amount', paymentInfo.amount.toString())}
-              >
-                {copiedField === 'amount' ? (
-                  <Check size={16} color="#10B981" />
-                ) : (
-                  <Copy size={16} color="#818CF8" />
-                )}
-                <Text style={[styles.copyBtnText, copiedField === 'amount' && styles.copyBtnSuccess]}>
-                  {copiedField === 'amount' ? 'Đã chép' : 'Chép'}
-                </Text>
-              </TouchableOpacity>
             </View>
 
             {/* Transfer Description */}
@@ -662,15 +647,13 @@ export default function CheckoutScreen() {
               <TouchableOpacity
                 style={styles.copyBtn}
                 onPress={() => handleCopy('description', paymentInfo.description)}
+                accessibilityLabel="Sao chép nội dung chuyển khoản"
               >
                 {copiedField === 'description' ? (
                   <Check size={16} color="#10B981" />
                 ) : (
-                  <Copy size={16} color="#818CF8" />
+                  <Copy size={16} color="#4F46E5" />
                 )}
-                <Text style={[styles.copyBtnText, copiedField === 'description' && styles.copyBtnSuccess]}>
-                  {copiedField === 'description' ? 'Đã chép' : 'Chép'}
-                </Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -919,22 +902,13 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   copyBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    width: 36,
+    height: 36,
+    borderRadius: 10,
     backgroundColor: '#EEF2FF',
-    paddingVertical: 6,
-    paddingHorizontal: 10,
-    borderRadius: 6,
-    gap: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
     marginLeft: 8,
-  },
-  copyBtnText: {
-    color: '#4F46E5',
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  copyBtnSuccess: {
-    color: '#059669',
   },
   securityNotice: {
     flexDirection: 'row',
