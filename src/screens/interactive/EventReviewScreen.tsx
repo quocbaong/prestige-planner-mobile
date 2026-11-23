@@ -465,20 +465,22 @@ export default function EventReviewScreen() {
               <Text style={styles.cardHeading}>Mức độ hài lòng của bạn</Text>
               <Text style={styles.cardSub}>Chạm vào ngôi sao tương ứng với trải nghiệm</Text>
 
-              <View style={styles.starsRow}>
+              <View style={styles.starsContainer}>
                 {[1, 2, 3, 4, 5].map((starVal) => {
                   const isSelected = starVal <= rating;
                   return (
                     <TouchableOpacity
                       key={starVal}
-                      style={[styles.starCircle, isSelected && styles.starCircleSelected]}
+                      style={styles.starBtn}
                       onPress={() => handleRatingChange(starVal)}
-                      activeOpacity={0.75}
+                      activeOpacity={0.7}
+                      hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
                     >
                       <Star
-                        size={26}
+                        size={34}
+                        strokeWidth={1.75}
                         color={isSelected ? '#F59E0B' : '#CBD5E1'}
-                        fill={isSelected ? '#F59E0B' : 'transparent'}
+                        fill={isSelected ? '#F59E0B' : '#F1F5F9'}
                       />
                     </TouchableOpacity>
                   );
@@ -487,7 +489,7 @@ export default function EventReviewScreen() {
 
               <View style={styles.ratingDescBadge}>
                 <Text style={styles.ratingDescLabel}>
-                  {rating}.0 / 5 — {ratingLabels[rating] || 'Tuyệt vời'}
+                  {rating}/5 · {ratingLabels[rating] || 'Tuyệt vời'}
                 </Text>
               </View>
             </View>
@@ -819,24 +821,21 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#64748B',
   },
-  starsRow: {
+  starsContainer: {
     flexDirection: 'row',
-    gap: 10,
-    marginVertical: 10,
-  },
-  starCircle: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: '#F8FAFC',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    paddingVertical: 12,
+    paddingHorizontal: 18,
+    gap: 10,
+    marginVertical: 8,
   },
-  starCircleSelected: {
-    backgroundColor: '#FFFBEB',
-    borderColor: '#FDE68A',
+  starBtn: {
+    padding: 2,
   },
   ratingDescBadge: {
     backgroundColor: '#FFFBEB',
