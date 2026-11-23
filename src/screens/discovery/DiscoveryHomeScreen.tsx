@@ -490,71 +490,63 @@ export default function DiscoveryHomeScreen() {
             </View>
           ) : null}
 
-          {/* Discovery Banner (3 Newest Events Carousel with Static Fallback) */}
-          <View style={styles.promoBanner}>
-            {bannerSlides.length > 0 ? (
-              <>
-                <ScrollView
-                  ref={bannerScrollRef}
-                  horizontal
-                  pagingEnabled
-                  showsHorizontalScrollIndicator={false}
-                  onMomentumScrollEnd={(e) => {
-                    const index = Math.round(
-                      e.nativeEvent.contentOffset.x / PROMO_BANNER_WIDTH
-                    );
-                    setActiveBannerIndex(
-                      Math.max(0, Math.min(index, bannerSlides.length - 1))
-                    );
-                  }}
-                >
-                  {bannerSlides.map(({ event, imageUrl }) => (
-                    <TouchableOpacity
-                      key={event.id}
-                      style={styles.promoBannerSlide}
-                      onPress={() =>
-                        router.push({ pathname: '/events/[id]', params: { id: event.id } })
-                      }
-                      activeOpacity={0.9}
-                    >
-                      <Image
-                        source={{ uri: imageUrl }}
-                        style={styles.promoBannerImage}
-                        resizeMode="cover"
-                      />
-                      <View style={styles.promoBannerOverlay}>
-                        <View style={styles.promoBannerTag}>
-                          <Text style={styles.promoBannerTagText}>MỚI NHẤT</Text>
-                        </View>
-                        <Text style={styles.promoBannerTitle} numberOfLines={1}>
-                          {event.title}
-                        </Text>
+          {/* Discovery Banner (3 Newest Events Carousel from API) */}
+          {bannerSlides.length > 0 && (
+            <View style={styles.promoBanner}>
+              <ScrollView
+                ref={bannerScrollRef}
+                horizontal
+                pagingEnabled
+                showsHorizontalScrollIndicator={false}
+                onMomentumScrollEnd={(e) => {
+                  const index = Math.round(
+                    e.nativeEvent.contentOffset.x / PROMO_BANNER_WIDTH
+                  );
+                  setActiveBannerIndex(
+                    Math.max(0, Math.min(index, bannerSlides.length - 1))
+                  );
+                }}
+              >
+                {bannerSlides.map(({ event, imageUrl }) => (
+                  <TouchableOpacity
+                    key={event.id}
+                    style={styles.promoBannerSlide}
+                    onPress={() =>
+                      router.push({ pathname: '/events/[id]', params: { id: event.id } })
+                    }
+                    activeOpacity={0.9}
+                  >
+                    <Image
+                      source={{ uri: imageUrl }}
+                      style={styles.promoBannerImage}
+                      resizeMode="cover"
+                    />
+                    <View style={styles.promoBannerOverlay}>
+                      <View style={styles.promoBannerTag}>
+                        <Text style={styles.promoBannerTagText}>MỚI NHẤT</Text>
                       </View>
-                    </TouchableOpacity>
+                      <Text style={styles.promoBannerTitle} numberOfLines={1}>
+                        {event.title}
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+              {bannerSlides.length > 1 && (
+                <View style={styles.promoBannerDots}>
+                  {bannerSlides.map(({ event }, idx) => (
+                    <View
+                      key={event.id}
+                      style={[
+                        styles.promoBannerDot,
+                        idx === activeBannerIndex && styles.promoBannerDotActive,
+                      ]}
+                    />
                   ))}
-                </ScrollView>
-                {bannerSlides.length > 1 && (
-                  <View style={styles.promoBannerDots}>
-                    {bannerSlides.map(({ event }, idx) => (
-                      <View
-                        key={event.id}
-                        style={[
-                          styles.promoBannerDot,
-                          idx === activeBannerIndex && styles.promoBannerDotActive,
-                        ]}
-                      />
-                    ))}
-                  </View>
-                )}
-              </>
-            ) : (
-              <Image
-                source={require('../../../assets/discovery-banner.jpg')}
-                style={styles.promoBannerImage}
-                resizeMode="cover"
-              />
-            )}
-          </View>
+                </View>
+              )}
+            </View>
+          )}
 
           {/* Categories Filter Strip */}
           <View style={styles.sectionContainer}>
