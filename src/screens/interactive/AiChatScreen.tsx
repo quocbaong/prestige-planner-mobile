@@ -58,7 +58,6 @@ export default function AiChatScreen() {
   const [inputText, setInputText] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(true);
   const [sending, setSending] = useState<boolean>(false);
-  const [runStatus, setRunStatus] = useState<string | null>(null);
   const [activeRun, setActiveRun] = useState<AiRunProjection | null>(null);
   const [usage, setUsage] = useState<AiUsageResponse | null>(null);
   const [ratedMessages, setRatedMessages] = useState<Record<string, 'HELPFUL' | 'NOT_HELPFUL'>>({});
@@ -86,7 +85,6 @@ export default function AiChatScreen() {
 
       setInputText('');
       setSending(true);
-      setRunStatus('QUEUED');
 
       const tempUserMsg: ChatMessage = {
         id: `temp_${Date.now()}`,
@@ -100,9 +98,7 @@ export default function AiChatScreen() {
       setMessages((prev) => [...prev, tempUserMsg]);
 
       try {
-        const result = await aiService.askAi(activeConvId, text, eventId, {
-          onStatusChange: (status) => setRunStatus(status),
-        });
+        const result = await aiService.askAi(activeConvId, text, eventId);
 
         if (result.run) {
           setActiveRun(result.run);
@@ -138,7 +134,6 @@ export default function AiChatScreen() {
         ]);
       } finally {
         setSending(false);
-        setRunStatus(null);
       }
     },
     [inputText, conversationId, sending, eventId]
@@ -187,22 +182,11 @@ export default function AiChatScreen() {
           return [...prev, newAiMsg];
         });
         setSending(false);
-        setRunStatus(null);
-      }
-    });
-
-    const unsubStatus = chatSocket.on('ai:status', (data: any) => {
-      if (
-        (data?.conversation_id === conversationId || data?.conversationId === conversationId) &&
-        data?.status
-      ) {
-        setRunStatus(data.status);
       }
     });
 
     return () => {
       unsubMsg();
-      unsubStatus();
     };
   }, [conversationId]);
 
@@ -283,7 +267,6 @@ export default function AiChatScreen() {
       await aiService.cancelAiRun(conversationId, activeRun.id);
     }
     setSending(false);
-    setRunStatus(null);
   };
 
   // Submit feedback rating to backend
@@ -509,11 +492,7 @@ export default function AiChatScreen() {
                 <View style={styles.typingIndicator}>
                   <Bot size={16} color="#7C3AED" />
                   <Text style={styles.typingText}>
-                    {runStatus === 'RUNNING'
-                      ? 'Prestige AI đang suy nghĩ...'
-                      : runStatus === 'QUEUED'
-                      ? 'Đang xếp hàng yêu cầu...'
-                      : 'Đang xử lý câu trả lời...'}
+                    Prestige Planner AI đang suy nghĩ...
                   </Text>
                   <ActivityIndicator size="small" color="#7C3AED" />
 
