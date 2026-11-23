@@ -124,7 +124,7 @@ export default function DiscoveryHomeScreen() {
         });
         return next;
       });
-    }, 4500);
+    }, 10000);
     return () => clearInterval(interval);
   }, [bannerSlides.length]);
 
