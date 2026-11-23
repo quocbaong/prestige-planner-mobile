@@ -344,7 +344,7 @@ export const aiService = {
       createdAt: new Date().toISOString(),
       status: 'sent',
       senderRole: 'ASSISTANT',
-      senderName: 'Prestige AI Assistant',
+      senderName: 'Prestige Planner AI Assistant',
     };
 
     return { userMessage, assistantMessage };
@@ -379,7 +379,7 @@ export const aiService = {
           conversationId,
           body: msg.body,
           senderRole: 'ASSISTANT',
-          senderName: 'Prestige AI Assistant',
+          senderName: 'Prestige Planner AI Assistant',
           createdAt: msg.created_at || msg.createdAt || new Date().toISOString(),
           status: 'sent',
           seq: msg.seq,
@@ -417,7 +417,7 @@ export const aiService = {
           if (aiMsg) {
             return {
               ...aiMsg,
-              senderName: 'Prestige AI Assistant',
+              senderName: 'Prestige Planner AI Assistant',
               runId: runId || aiMsg.payload?.runId,
             };
           }
@@ -495,7 +495,7 @@ export const aiService = {
     }
 
     return (
-      '🤖 **Prestige AI Assistant sẵn sàng hỗ trợ bạn:**\n\n' +
+      '🤖 **Prestige Planner AI Assistant sẵn sàng hỗ trợ bạn:**\n\n' +
       'Tôi có thể giải đáp các thắc mắc về:\n' +
       '• Đặt vé & thanh toán VietQR tự động\n' +
       '• Quét mã QR check-in & vé offline\n' +

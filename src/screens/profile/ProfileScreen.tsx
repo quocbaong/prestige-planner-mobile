@@ -251,7 +251,7 @@ export default function ProfileTabScreen() {
               <Bot size={18} color="#7C3AED" />
             </View>
             <View style={styles.menuTextBox}>
-              <Text style={styles.menuTitle}>Trợ lý ảo Prestige AI</Text>
+              <Text style={styles.menuTitle}>Trợ lý ảo Prestige Planner AI</Text>
               <Text style={styles.menuSub}>Hỏi đáp tự động thông minh về vé & sự kiện 24/7</Text>
             </View>
             <ChevronRight size={18} color="#94A3B8" />

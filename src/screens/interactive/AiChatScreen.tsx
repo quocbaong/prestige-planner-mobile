@@ -123,7 +123,7 @@ export default function AiChatScreen() {
             createdAt: new Date().toISOString(),
             status: 'error',
             senderRole: 'ASSISTANT',
-            senderName: 'Prestige AI Assistant',
+            senderName: 'Prestige Planner AI Assistant',
           },
         ]);
       } finally {
@@ -163,7 +163,7 @@ export default function AiChatScreen() {
             conversationId,
             body: msg.body,
             senderRole: 'ASSISTANT',
-            senderName: 'Prestige AI Assistant',
+            senderName: 'Prestige Planner AI Assistant',
             createdAt: msg.created_at || msg.createdAt || new Date().toISOString(),
             status: 'sent',
             seq: msg.seq,
@@ -211,12 +211,12 @@ export default function AiChatScreen() {
             body:
               'Xin chào **' +
               userName +
-              '**! 👋 Tôi là trợ lý ảo **Prestige AI**.\n\n' +
+              '**! 👋 Tôi là trợ lý ảo **Prestige Planner AI**.\n\n' +
               'Tôi có thể giải đáp thắc mắc về sự kiện, hướng dẫn đặt vé, thanh toán VietQR và hướng dẫn check-in tại cổng.',
             createdAt: new Date().toISOString(),
             status: 'sent',
             senderRole: 'ASSISTANT',
-            senderName: 'Prestige AI Assistant',
+            senderName: 'Prestige Planner AI Assistant',
           };
           setMessages([welcomeMsg]);
         }
@@ -230,7 +230,7 @@ export default function AiChatScreen() {
               createdAt: new Date().toISOString(),
               status: 'error',
               senderRole: 'ASSISTANT',
-              senderName: 'Prestige AI Assistant',
+              senderName: 'Prestige Planner AI Assistant',
             },
           ]);
         }
@@ -285,7 +285,7 @@ export default function AiChatScreen() {
           <View style={styles.headerTitleContainer}>
             <View style={styles.aiBadge}>
               <Bot size={16} color="#7C3AED" />
-              <Text style={styles.aiBadgeText}>Prestige AI</Text>
+              <Text style={styles.aiBadgeText}>Prestige Planner AI</Text>
             </View>
           </View>
           <View style={{ width: 36 }} />
@@ -297,7 +297,7 @@ export default function AiChatScreen() {
           </View>
           <Text style={styles.authGateTitle}>Đăng nhập để trò chuyện với AI</Text>
           <Text style={styles.authGateSubtitle}>
-            Trợ lý ảo Prestige AI hỗ trợ giải đáp thắc mắc sự kiện, đặt vé và thanh toán 24/7 dành riêng cho thành viên.
+            Trợ lý ảo Prestige Planner AI hỗ trợ giải đáp thắc mắc sự kiện, đặt vé và thanh toán 24/7 dành riêng cho thành viên.
           </Text>
           <TouchableOpacity
             style={styles.authGateLoginBtn}
@@ -331,7 +331,7 @@ export default function AiChatScreen() {
         <View style={styles.headerTitleContainer}>
           <View style={styles.aiBadge}>
             <Bot size={16} color="#7C3AED" />
-            <Text style={styles.aiBadgeText}>Prestige AI</Text>
+            <Text style={styles.aiBadgeText}>Prestige Planner AI</Text>
             {usage !== null && (
               <View style={styles.quotaPill}>
                 <Text style={styles.quotaPillText}>{usage.remainingRuns} lượt</Text>
