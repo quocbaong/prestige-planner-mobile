@@ -19,7 +19,10 @@ import { HTTP_HEADERS } from '../constants/headers';
 import { API_ENDPOINTS } from '../constants/apiEndpoints';
 import { getAccessToken, getRefreshToken, saveTokens, clearTokens } from './storage/tokenStorage';
 import { runWithStorageLock } from './storage/sessionStorage';
+import { getCurrentSessionGeneration, bumpSessionGeneration } from './storage/sessionGeneration';
 import { TokenRefreshResponse } from '../types/auth';
+
+export { getCurrentSessionGeneration };
 
 export class HttpError extends Error {
   readonly status: number;
@@ -48,7 +51,6 @@ export interface ApiClientListeners {
   onNetworkOffline?: (error: Error) => void;
 }
 
-let activeSessionGeneration = 0;
 let isRefreshing = false;
 let failedQueue: {
   resolve: (token: string) => void;
@@ -60,10 +62,6 @@ const listeners: ApiClientListeners = {};
 
 export function setApiClientListeners(newListeners: ApiClientListeners): void {
   Object.assign(listeners, newListeners);
-}
-
-export function getCurrentSessionGeneration(): number {
-  return activeSessionGeneration;
 }
 
 /**
@@ -80,9 +78,9 @@ export function abortAllInFlightRequests(reason = 'User logged out'): void {
 }
 
 export function incrementSessionGeneration(): number {
-  activeSessionGeneration += 1;
+  const next = bumpSessionGeneration();
   abortAllInFlightRequests('Session generation expired');
-  return activeSessionGeneration;
+  return next;
 }
 
 function generateUUID(): string {
@@ -147,7 +145,7 @@ function processQueue(error: Error | null, token: string | null = null): void {
  * Timeout and abort controllers span both HTTP headers and response body JSON parsing.
  */
 async function performTokenRefresh(): Promise<string> {
-  const refreshGeneration = activeSessionGeneration;
+  const refreshGeneration = getCurrentSessionGeneration();
   const currentRefreshToken = await getRefreshToken();
   if (!currentRefreshToken) {
     throw new Error('No refresh token available');
@@ -174,7 +172,7 @@ async function performTokenRefresh(): Promise<string> {
     });
 
     // Check session generation after headers return
-    if (refreshGeneration !== activeSessionGeneration) {
+    if (refreshGeneration !== getCurrentSessionGeneration()) {
       throw new Error('Refresh request discarded: session invalidated by logout');
     }
 
@@ -195,13 +193,13 @@ async function performTokenRefresh(): Promise<string> {
     }
 
     // Check session generation again after body has been parsed before writing to storage!
-    if (refreshGeneration !== activeSessionGeneration) {
+    if (refreshGeneration !== getCurrentSessionGeneration()) {
       throw new Error('Refresh tokens discarded: session invalidated during response processing');
     }
 
     // Serialize token writing under storage lock
     await runWithStorageLock(async () => {
-      if (refreshGeneration !== activeSessionGeneration) {
+      if (refreshGeneration !== getCurrentSessionGeneration()) {
         throw new Error('Refresh tokens discarded: session invalidated during response processing');
       }
       await saveTokens(data.accessToken, data.refreshToken);
@@ -209,7 +207,7 @@ async function performTokenRefresh(): Promise<string> {
 
     return data.accessToken;
   } catch (networkError: unknown) {
-    if (refreshGeneration !== activeSessionGeneration) {
+    if (refreshGeneration !== getCurrentSessionGeneration()) {
       throw new Error('Refresh cancelled: session invalidated by logout');
     }
 
@@ -236,7 +234,7 @@ export async function apiRequest<T = unknown>(
   endpoint: string,
   options: RequestOptions = {}
 ): Promise<T> {
-  const requestGeneration = options.generation ?? activeSessionGeneration;
+  const requestGeneration = options.generation ?? getCurrentSessionGeneration();
   const retryCount = options._retryCount ?? 0;
   const correlationId = options.correlationId ?? generateUUID();
   const isGateway = isGatewayTarget(endpoint);
@@ -293,7 +291,7 @@ export async function apiRequest<T = unknown>(
     });
 
     // Check if session generation mutated while waiting for headers (e.g. user logged out)
-    if (requestGeneration !== activeSessionGeneration) {
+    if (requestGeneration !== getCurrentSessionGeneration()) {
       throw new Error('Request discarded: session generation expired');
     }
 
@@ -341,7 +339,7 @@ export async function apiRequest<T = unknown>(
       isRefreshing = false;
       processQueue(null, newAccessToken);
 
-      if (requestGeneration !== activeSessionGeneration) {
+      if (requestGeneration !== getCurrentSessionGeneration()) {
         throw new Error('Request replay discarded: session generation expired');
       }
 
@@ -388,7 +386,7 @@ export async function apiRequest<T = unknown>(
     const text = await response.text();
 
     // Check session generation again after body has arrived!
-    if (requestGeneration !== activeSessionGeneration) {
+    if (requestGeneration !== getCurrentSessionGeneration()) {
       throw new Error('Request discarded: session generation expired');
     }
 
@@ -402,7 +400,7 @@ export async function apiRequest<T = unknown>(
       return text as unknown as T;
     }
   } catch (error: unknown) {
-    if (requestGeneration !== activeSessionGeneration) {
+    if (requestGeneration !== getCurrentSessionGeneration()) {
       throw new Error('Request discarded: session generation expired');
     }
 
