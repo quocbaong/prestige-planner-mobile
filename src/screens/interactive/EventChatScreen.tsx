@@ -41,6 +41,7 @@ import {
 } from 'lucide-react-native';
 import { chatService } from '../../services/chatService';
 import { chatSocket } from '../../services/chatSocket';
+import { HttpError } from '../../services/apiClient';
 import { eventService } from '../../services/eventService';
 import { EventDetailDTO } from '../../types/events';
 import { ChatMessage } from '../../types/backendDtos';
@@ -500,12 +501,32 @@ export default function EventChatScreen() {
       // NOTE: Polling cursor lastSyncedSeqRef is NOT pushed here.
       // Keeping it decoupled from sent message response guarantees that any
       // concurrent messages from the organizer are not skipped in the next poll.
-    } catch {
+    } catch (err: unknown) {
       if (topicRequestIdRef.current === currentTopicSeq && activeUserRef.current === actionAccountId) {
         setMessages((prev) =>
           prev.map((m) => (m.id === optimisticId ? { ...m, status: 'error' } : m))
         );
-        Alert.alert('Lỗi gửi tin', 'Không thể chuyển tin nhắn đến Ban tổ chức lúc này.');
+        const status = err instanceof HttpError ? err.status : (err as { status?: number })?.status;
+        if (status === 429) {
+          Alert.alert(
+            'Đã đạt giới hạn tin nhắn',
+            'Bạn đã gửi tối đa 3 tin nhắn khi chưa mua vé. Vui lòng đợi Ban tổ chức phản hồi để tiếp tục nhắn tin.'
+          );
+        } else if (status === 409) {
+          Alert.alert(
+            'Hội thoại đã đóng',
+            'Cuộc hội thoại này đã được đóng hoặc lưu trữ nên không thể gửi thêm tin nhắn.'
+          );
+        } else if (status === 403) {
+          Alert.alert(
+            'Không thể gửi tin nhắn',
+            err instanceof Error && err.message
+              ? err.message
+              : 'Bạn không có quyền gửi tin nhắn trong cuộc hội thoại này.'
+          );
+        } else {
+          Alert.alert('Lỗi gửi tin', 'Không thể chuyển tin nhắn đến Ban tổ chức lúc này.');
+        }
       }
     } finally {
       // Only end sending state if this request still belongs to the current topic and is the active send operation
