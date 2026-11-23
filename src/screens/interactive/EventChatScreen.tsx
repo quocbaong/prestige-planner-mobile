@@ -565,10 +565,6 @@ export default function EventChatScreen() {
             <Text style={styles.statusText}>Kênh hỗ trợ Ban tổ chức</Text>
           </View>
         </View>
-
-        <View style={styles.botIconCircle}>
-          <Building size={20} color="#4F46E5" />
-        </View>
       </View>
 
       <KeyboardAvoidingView
@@ -781,16 +777,6 @@ const styles = StyleSheet.create({
   statusText: {
     fontSize: 11,
     color: '#64748B',
-  },
-  botIconCircle: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: '#EEF2FF',
-    borderWidth: 1,
-    borderColor: '#C7D2FE',
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   topicsContainer: {
     backgroundColor: '#FFFFFF',
