@@ -24,6 +24,7 @@ import {
   ActivityIndicator,
   Dimensions,
   Alert,
+  Share,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -114,6 +115,22 @@ export default function EventDetailScreen() {
     if (!event) return;
     const targetAddress = event.address ? `${event.venue}, ${event.address}, ${event.city}` : `${event.venue}, ${event.city}`;
     eventService.openMapNavigation(targetAddress, event.latitude, event.longitude);
+  };
+
+  const handleShare = async () => {
+    if (!event) return;
+    const webBaseUrl = ['https', 'prestigeplanner.id.vn'].join('://');
+    const eventUrl = `${webBaseUrl}/events/${event.id}`;
+
+    try {
+      await Share.share({
+        title: event.title,
+        message: `${event.title}\n${eventUrl}`,
+        url: eventUrl,
+      });
+    } catch {
+      Alert.alert('Không thể chia sẻ', 'Đã có lỗi khi mở hộp thoại chia sẻ.');
+    }
   };
 
   const { canBuy: canBuyTickets, label: buyButtonLabel } = event
@@ -217,7 +234,12 @@ export default function EventDetailScreen() {
           >
             <MessageSquare size={20} color="#818CF8" />
           </TouchableOpacity>
-          <TouchableOpacity style={styles.iconButton} activeOpacity={0.8}>
+          <TouchableOpacity
+            style={styles.iconButton}
+            onPress={handleShare}
+            activeOpacity={0.8}
+            accessibilityLabel="Chia sẻ sự kiện"
+          >
             <Share2 size={20} color="#FFFFFF" />
           </TouchableOpacity>
         </View>
