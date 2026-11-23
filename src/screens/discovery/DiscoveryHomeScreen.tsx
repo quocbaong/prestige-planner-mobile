@@ -699,7 +699,7 @@ export default function DiscoveryHomeScreen() {
               hitSlop={8}
               accessibilityLabel="Đóng vé sắp diễn ra"
             >
-              <X size={13} color="#64748B" />
+              <X size={13} color="#EF4444" />
             </TouchableOpacity>
           </View>
         )}
@@ -862,7 +862,7 @@ const styles = StyleSheet.create({
     width: 22,
     height: 22,
     borderRadius: 11,
-    backgroundColor: '#E0E7FF',
+    backgroundColor: '#FEE2E2',
     alignItems: 'center',
     justifyContent: 'center',
   },
