@@ -25,8 +25,6 @@ import {
   Lock,
   Eye,
   EyeOff,
-  Check,
-  X,
   ShieldCheck,
 } from 'lucide-react-native';
 import { useAuth } from '../../features/auth/useAuth';
@@ -46,6 +44,7 @@ export default function ChangePasswordScreen() {
 
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [currentPasswordInvalid, setCurrentPasswordInvalid] = useState<boolean>(false);
 
   // Aligns with backend ChangePasswordRequest (@NotBlank currentPassword, @Size(min=6, max=72) newPassword)
   const rules = useMemo(() => {
@@ -66,6 +65,7 @@ export default function ChangePasswordScreen() {
 
     setSubmitting(true);
     setErrorMsg(null);
+    setCurrentPasswordInvalid(false);
 
     try {
       await userService.changePassword(currentPassword, newPassword);
@@ -86,6 +86,9 @@ export default function ChangePasswordScreen() {
       );
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Đổi mật khẩu thất bại.';
+      if (msg.toLowerCase().includes('mật khẩu hiện tại')) {
+        setCurrentPasswordInvalid(true);
+      }
       setErrorMsg(msg);
     } finally {
       setSubmitting(false);
@@ -130,15 +133,20 @@ export default function ChangePasswordScreen() {
 
           {/* Current Password */}
           <View style={styles.inputGroup}>
-            <Text style={styles.label}>Mật khẩu hiện tại *</Text>
-            <View style={styles.inputBox}>
-              <Lock size={18} color="#818CF8" />
+            <Text style={styles.label}>
+              Mật khẩu hiện tại <Text style={styles.requiredMark}>*</Text>
+            </Text>
+            <View style={[styles.inputBox, currentPasswordInvalid && styles.inputBoxError]}>
+              <Lock size={18} color={currentPasswordInvalid ? '#EF4444' : '#818CF8'} />
               <TextInput
                 style={styles.input}
                 placeholder="Nhập mật khẩu hiện tại..."
                 placeholderTextColor="#64748B"
                 value={currentPassword}
-                onChangeText={setCurrentPassword}
+                onChangeText={(text) => {
+                  setCurrentPassword(text);
+                  if (currentPasswordInvalid) setCurrentPasswordInvalid(false);
+                }}
                 secureTextEntry={!showCurrent}
               />
               <TouchableOpacity onPress={() => setShowCurrent((prev) => !prev)}>
@@ -149,7 +157,9 @@ export default function ChangePasswordScreen() {
 
           {/* New Password */}
           <View style={styles.inputGroup}>
-            <Text style={styles.label}>Mật khẩu mới *</Text>
+            <Text style={styles.label}>
+              Mật khẩu mới <Text style={styles.requiredMark}>*</Text>
+            </Text>
             <View style={styles.inputBox}>
               <Lock size={18} color="#818CF8" />
               <TextInput
@@ -169,7 +179,9 @@ export default function ChangePasswordScreen() {
 
           {/* Confirm Password */}
           <View style={styles.inputGroup}>
-            <Text style={styles.label}>Xác nhận mật khẩu mới *</Text>
+            <Text style={styles.label}>
+              Xác nhận mật khẩu mới <Text style={styles.requiredMark}>*</Text>
+            </Text>
             <View style={styles.inputBox}>
               <Lock size={18} color="#818CF8" />
               <TextInput
@@ -184,32 +196,6 @@ export default function ChangePasswordScreen() {
               <TouchableOpacity onPress={() => setShowConfirm((prev) => !prev)}>
                 {showConfirm ? <EyeOff size={18} color="#94A3B8" /> : <Eye size={18} color="#94A3B8" />}
               </TouchableOpacity>
-            </View>
-          </View>
-
-          {/* Password Rules Checklist */}
-          <View style={styles.rulesBox}>
-            <Text style={styles.rulesTitle}>Yêu cầu mật khẩu:</Text>
-
-            <View style={styles.ruleRow}>
-              {rules.hasCurrent ? <Check size={16} color="#10B981" /> : <X size={16} color="#64748B" />}
-              <Text style={[styles.ruleText, rules.hasCurrent && styles.ruleTextValid]}>
-                Đã nhập mật khẩu hiện tại
-              </Text>
-            </View>
-
-            <View style={styles.ruleRow}>
-              {rules.validLength ? <Check size={16} color="#10B981" /> : <X size={16} color="#64748B" />}
-              <Text style={[styles.ruleText, rules.validLength && styles.ruleTextValid]}>
-                Từ 6 đến 72 ký tự
-              </Text>
-            </View>
-
-            <View style={styles.ruleRow}>
-              {rules.matchesConfirm ? <Check size={16} color="#10B981" /> : <X size={16} color="#64748B" />}
-              <Text style={[styles.ruleText, rules.matchesConfirm && styles.ruleTextValid]}>
-                Khớp với mật khẩu xác nhận
-              </Text>
             </View>
           </View>
 
@@ -304,6 +290,10 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#334155',
   },
+  requiredMark: {
+    color: '#EF4444',
+    fontWeight: '700',
+  },
   inputBox: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -315,37 +305,14 @@ const styles = StyleSheet.create({
     borderColor: '#E2E8F0',
     gap: 10,
   },
+  inputBoxError: {
+    borderColor: '#EF4444',
+  },
   input: {
     flex: 1,
     fontSize: 14,
     color: '#0F172A',
     padding: 0,
-  },
-  rulesBox: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    gap: 8,
-  },
-  rulesTitle: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#334155',
-    marginBottom: 2,
-  },
-  ruleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  ruleText: {
-    fontSize: 12,
-    color: '#64748B',
-  },
-  ruleTextValid: {
-    color: '#059669',
   },
   submitBtn: {
     flexDirection: 'row',
