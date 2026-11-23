@@ -9,12 +9,12 @@ import {
   View,
   Text,
   TouchableOpacity,
-  SafeAreaView,
   StatusBar,
   ScrollView,
   ActivityIndicator,
   Alert,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ArrowLeft, Ticket, ShieldCheck, Plus, Minus, AlertCircle, Armchair } from 'lucide-react-native';
 import { eventService } from '../../services/eventService';

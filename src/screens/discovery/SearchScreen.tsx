@@ -11,14 +11,25 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
-  SafeAreaView,
   StatusBar,
   ScrollView,
   Image,
   ActivityIndicator,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { ArrowLeft, Search, X, MapPin, Calendar, Layers, AlertCircle, RefreshCw } from 'lucide-react-native';
+import {
+  ArrowLeft,
+  Search,
+  X,
+  MapPin,
+  Calendar,
+  Layers,
+  AlertCircle,
+  RefreshCw,
+  SlidersHorizontal,
+  RotateCcw,
+} from 'lucide-react-native';
 import { eventService } from '../../services/eventService';
 import { EventSummaryDTO } from '../../types/events';
 import {
@@ -54,6 +65,7 @@ export default function SearchScreen() {
   const [selectedCity, setSelectedCity] = useState('ALL');
   const [selectedCategory, setSelectedCategory] = useState('ALL');
   const [selectedDateFilter, setSelectedDateFilter] = useState('ALL');
+  const [showFilters, setShowFilters] = useState(true);
 
   const [results, setResults] = useState<EventSummaryDTO[]>([]);
   const [loading, setLoading] = useState(false);
@@ -223,21 +235,39 @@ export default function SearchScreen() {
     return formatDateWithTimezone(isoString);
   };
 
+  const activeFilterCount =
+    (selectedCity !== 'ALL' ? 1 : 0) +
+    (selectedDateFilter !== 'ALL' ? 1 : 0) +
+    (selectedCategory !== 'ALL' ? 1 : 0);
+
+  const handleResetFilters = () => {
+    setSelectedCity('ALL');
+    setSelectedDateFilter('ALL');
+    setSelectedCategory('ALL');
+  };
+
   return (
     <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle="dark-content" backgroundColor="#F8FAFC" />
+      <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
       <View style={styles.container}>
-        {/* Search Header */}
-        <View style={styles.searchHeader}>
-          <TouchableOpacity style={styles.backButton} onPress={() => router.back()} activeOpacity={0.7}>
-            <ArrowLeft size={22} color="#0F172A" />
-          </TouchableOpacity>
+        {/* Header: Back Button + Screen Title */}
+        <View style={styles.headerContainer}>
+          <View style={styles.topBar}>
+            <TouchableOpacity style={styles.backButton} onPress={() => router.back()} activeOpacity={0.7}>
+              <ArrowLeft size={20} color="#0F172A" />
+            </TouchableOpacity>
+            <Text style={styles.screenTitle}>Tìm kiếm</Text>
+            <View style={styles.topBarSpacer} />
+          </View>
+        </View>
 
+        {/* Search Input & Filter Toggle Row */}
+        <View style={styles.searchHeader}>
           <View style={styles.searchInputContainer}>
             <Search size={18} color="#64748B" />
             <TextInput
               style={styles.input}
-              placeholder="Tìm kiếm sự kiện..."
+              placeholder="Tìm kiếm sự kiện, địa điểm..."
               placeholderTextColor="#94A3B8"
               value={query}
               onChangeText={handleQueryChange}
@@ -245,76 +275,155 @@ export default function SearchScreen() {
               returnKeyType="search"
             />
             {query.length > 0 && (
-              <TouchableOpacity onPress={() => handleQueryChange('')}>
-                <X size={18} color="#64748B" />
+              <TouchableOpacity
+                style={styles.clearInputBtn}
+                onPress={() => handleQueryChange('')}
+                hitSlop={6}
+              >
+                <X size={14} color="#64748B" />
               </TouchableOpacity>
             )}
           </View>
+
+          <TouchableOpacity
+            style={[
+              styles.filterToggleBtn,
+              (showFilters || activeFilterCount > 0) && styles.filterToggleBtnActive,
+            ]}
+            onPress={() => setShowFilters((prev) => !prev)}
+            activeOpacity={0.8}
+            accessibilityLabel="Bật/tắt bộ lọc"
+          >
+            <SlidersHorizontal
+              size={18}
+              color={showFilters || activeFilterCount > 0 ? '#FFFFFF' : '#475569'}
+            />
+            {activeFilterCount > 0 && (
+              <View style={styles.filterBadge}>
+                <Text style={styles.filterBadgeText}>{activeFilterCount}</Text>
+              </View>
+            )}
+          </TouchableOpacity>
         </View>
 
-        {/* Filters Section */}
-        <View style={styles.filterSection}>
-          {/* City Filter */}
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
-            <Text style={styles.filterTitle}>Thành phố:</Text>
-            {CITIES.map((city) => (
-              <TouchableOpacity
-                key={city}
-                style={[styles.filterChip, selectedCity === city && styles.filterChipActive]}
-                onPress={() => setSelectedCity(city)}
-                activeOpacity={0.8}
-              >
-                <Text style={[styles.filterChipText, selectedCity === city && styles.filterChipTextActive]}>
-                  {city === 'ALL' ? 'Tất cả' : city}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
+        {/* Collapsible Filter Panel */}
+        {showFilters && (
+          <View style={styles.filterCard}>
+            <View style={styles.filterCardHeader}>
+              <Text style={styles.filterCardTitle}>Bộ lọc tìm kiếm</Text>
+              {activeFilterCount > 0 && (
+                <TouchableOpacity
+                  style={styles.resetBtn}
+                  onPress={handleResetFilters}
+                  activeOpacity={0.7}
+                >
+                  <RotateCcw size={12} color="#4F46E5" />
+                  <Text style={styles.resetBtnText}>Đặt lại</Text>
+                </TouchableOpacity>
+              )}
+            </View>
 
-          {/* Date Filter */}
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
-            <Text style={styles.filterTitle}>Thời gian:</Text>
-            {DATE_FILTERS.map((df) => (
-              <TouchableOpacity
-                key={df.key}
-                style={[styles.filterChip, selectedDateFilter === df.key && styles.filterChipActive]}
-                onPress={() => setSelectedDateFilter(df.key)}
-                activeOpacity={0.8}
+            {/* City Filter */}
+            <View style={styles.filterGroup}>
+              <View style={styles.filterLabelRow}>
+                <MapPin size={13} color="#6366F1" />
+                <Text style={styles.filterTitle}>Thành phố</Text>
+              </View>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.filterRow}
               >
-                <Text style={[styles.filterChipText, selectedDateFilter === df.key && styles.filterChipTextActive]}>
-                  {df.label}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
+                {CITIES.map((city) => {
+                  const active = selectedCity === city;
+                  return (
+                    <TouchableOpacity
+                      key={city}
+                      style={[styles.filterChip, active && styles.filterChipActive]}
+                      onPress={() => setSelectedCity(city)}
+                      activeOpacity={0.8}
+                    >
+                      <Text style={[styles.filterChipText, active && styles.filterChipTextActive]}>
+                        {city === 'ALL' ? 'Tất cả' : city}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+            </View>
 
-          {/* Category Filter */}
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
-            <Text style={styles.filterTitle}>Thể loại:</Text>
-            {CATEGORIES.map((cat) => (
-              <TouchableOpacity
-                key={cat.key}
-                style={[styles.filterChip, selectedCategory === cat.key && styles.filterChipActive]}
-                onPress={() => setSelectedCategory(cat.key)}
-                activeOpacity={0.8}
+            {/* Date Filter */}
+            <View style={styles.filterGroup}>
+              <View style={styles.filterLabelRow}>
+                <Calendar size={13} color="#6366F1" />
+                <Text style={styles.filterTitle}>Thời gian</Text>
+              </View>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.filterRow}
               >
-                <Text style={[styles.filterChipText, selectedCategory === cat.key && styles.filterChipTextActive]}>
-                  {cat.label}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
+                {DATE_FILTERS.map((df) => {
+                  const active = selectedDateFilter === df.key;
+                  return (
+                    <TouchableOpacity
+                      key={df.key}
+                      style={[styles.filterChip, active && styles.filterChipActive]}
+                      onPress={() => setSelectedDateFilter(df.key)}
+                      activeOpacity={0.8}
+                    >
+                      <Text style={[styles.filterChipText, active && styles.filterChipTextActive]}>
+                        {df.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+            </View>
 
-          {/* Price Filter Notice (Deferred to Release 3) */}
-          <View style={styles.priceNoticeBox}>
-            <Text style={styles.priceNoticeText}>
-              * Lọc giá vé: Hoãn sang Release 3 (chờ Event Service bổ sung tham số giá trên endpoint Gateway)
-            </Text>
+            {/* Category Filter */}
+            <View style={styles.filterGroup}>
+              <View style={styles.filterLabelRow}>
+                <Layers size={13} color="#6366F1" />
+                <Text style={styles.filterTitle}>Thể loại</Text>
+              </View>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.filterRow}
+              >
+                {CATEGORIES.map((cat) => {
+                  const active = selectedCategory === cat.key;
+                  return (
+                    <TouchableOpacity
+                      key={cat.key}
+                      style={[styles.filterChip, active && styles.filterChipActive]}
+                      onPress={() => setSelectedCategory(cat.key)}
+                      activeOpacity={0.8}
+                    >
+                      <Text style={[styles.filterChipText, active && styles.filterChipTextActive]}>
+                        {cat.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+            </View>
           </View>
-        </View>
+        )}
 
         {/* Results List */}
         <ScrollView contentContainerStyle={styles.resultsContainer} showsVerticalScrollIndicator={false}>
+          {!loading && !error && (
+            <View style={styles.resultsSummaryRow}>
+              <Text style={styles.resultsSummaryText}>
+                {results.length > 0 ? `Tìm thấy ${results.length} sự kiện` : 'Kết quả tìm kiếm'}
+              </Text>
+              {activeFilterCount > 0 && (
+                <Text style={styles.resultsSummarySub}>{activeFilterCount} bộ lọc đang bật</Text>
+              )}
+            </View>
+          )}
           {/* Error Banner when results exist but latest query failed */}
           {error && results.length > 0 && (
             <View style={styles.errorBanner}>
@@ -372,7 +481,9 @@ export default function SearchScreen() {
 
                   <View style={styles.cardDetails}>
                     <View style={styles.cardHeader}>
-                      <Text style={styles.categoryBadge}>{event.category || 'EVENT'}</Text>
+                      <View style={styles.categoryPill}>
+                        <Text style={styles.categoryBadge}>{event.category || 'EVENT'}</Text>
+                      </View>
                       <Text style={styles.priceBadge}>{formatPrice(event.minPrice)}</Text>
                     </View>
 
@@ -405,7 +516,7 @@ export default function SearchScreen() {
                   activeOpacity={0.8}
                 >
                   {loadingMore ? (
-                    <ActivityIndicator size="small" color="#FFFFFF" />
+                    <ActivityIndicator size="small" color="#4F46E5" />
                   ) : (
                     <Text style={styles.loadMoreButtonText}>Xem thêm kết quả</Text>
                   )}
@@ -429,15 +540,40 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
+  headerContainer: {
+    backgroundColor: '#FFFFFF',
+    borderBottomWidth: 1,
+    borderBottomColor: '#E2E8F0',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+  },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  screenTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  topBarSpacer: {
+    width: 40,
+  },
   searchHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 16,
-    paddingVertical: 12,
-    gap: 12,
+    paddingTop: 12,
+    gap: 10,
   },
   backButton: {
-    padding: 4,
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   searchInputContainer: {
     flex: 1,
@@ -446,7 +582,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: 12,
     paddingHorizontal: 12,
-    height: 46,
+    height: 44,
     borderWidth: 1,
     borderColor: '#E2E8F0',
     gap: 8,
@@ -456,28 +592,108 @@ const styles = StyleSheet.create({
     color: '#0F172A',
     fontSize: 14,
   },
-  filterSection: {
-    paddingVertical: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
-    gap: 8,
+  clearInputBtn: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: '#E2E8F0',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  filterToggleBtn: {
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  filterToggleBtnActive: {
+    backgroundColor: '#4F46E5',
+  },
+  filterBadge: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: '#EF4444',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+    borderWidth: 1.5,
+    borderColor: '#FFFFFF',
+  },
+  filterBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 10,
+    fontWeight: '800',
+  },
+  filterCard: {
+    marginHorizontal: 16,
+    marginTop: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    gap: 12,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
+    elevation: 2,
+  },
+  filterCardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  filterCardTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  resetBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+    backgroundColor: '#EEF2FF',
+  },
+  resetBtnText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#4F46E5',
+  },
+  filterGroup: {
+    gap: 6,
+  },
+  filterLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
   },
   filterRow: {
-    paddingHorizontal: 16,
     alignItems: 'center',
     gap: 8,
+    paddingRight: 4,
   },
   filterTitle: {
-    color: '#64748B',
+    color: '#475569',
     fontSize: 12,
     fontWeight: '600',
-    marginRight: 4,
   },
   filterChip: {
     paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: 16,
-    backgroundColor: '#FFFFFF',
+    borderRadius: 999,
+    backgroundColor: '#F8FAFC',
     borderWidth: 1,
     borderColor: '#E2E8F0',
   },
@@ -486,7 +702,7 @@ const styles = StyleSheet.create({
     borderColor: '#4F46E5',
   },
   filterChipText: {
-    color: '#64748B',
+    color: '#475569',
     fontSize: 12,
     fontWeight: '500',
   },
@@ -494,18 +710,25 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontWeight: '700',
   },
-  priceNoticeBox: {
-    paddingHorizontal: 16,
-    paddingTop: 2,
-  },
-  priceNoticeText: {
-    color: '#64748B',
-    fontSize: 11,
-    fontStyle: 'italic',
-  },
   resultsContainer: {
     padding: 16,
     paddingBottom: 40,
+  },
+  resultsSummaryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 10,
+  },
+  resultsSummaryText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#334155',
+  },
+  resultsSummarySub: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#4F46E5',
   },
   resultsList: {
     gap: 12,
@@ -569,31 +792,46 @@ const styles = StyleSheet.create({
   resultCard: {
     flexDirection: 'row',
     backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    overflow: 'hidden',
+    borderRadius: 16,
+    padding: 10,
+    gap: 12,
     borderWidth: 1,
     borderColor: '#E2E8F0',
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
+    elevation: 2,
   },
   cardImage: {
-    width: 90,
-    height: 95,
+    width: 96,
+    height: 104,
+    borderRadius: 12,
   },
   cardPlaceholder: {
-    width: 90,
-    height: 95,
+    width: 96,
+    height: 104,
+    borderRadius: 12,
     backgroundColor: '#F1F5F9',
     alignItems: 'center',
     justifyContent: 'center',
   },
   cardDetails: {
     flex: 1,
-    padding: 10,
+    paddingVertical: 2,
     justifyContent: 'space-between',
   },
   cardHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 8,
+  },
+  categoryPill: {
+    backgroundColor: '#EEF2FF',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
   },
   categoryBadge: {
     fontSize: 10,
@@ -607,21 +845,23 @@ const styles = StyleSheet.create({
     color: '#059669',
   },
   cardTitle: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '700',
     color: '#0F172A',
+    lineHeight: 20,
     marginVertical: 2,
   },
   cardMeta: {
-    gap: 2,
+    gap: 4,
   },
   metaRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 5,
   },
   metaText: {
-    fontSize: 11,
+    flex: 1,
+    fontSize: 12,
     color: '#64748B',
   },
   loadMoreButton: {

@@ -10,14 +10,16 @@ import {
   View,
   Text,
   TouchableOpacity,
-  SafeAreaView,
   StatusBar,
   ScrollView,
   ActivityIndicator,
   Alert,
   AppState,
   Linking,
+  Image,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import * as WebBrowser from 'expo-web-browser';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   ArrowLeft,
@@ -29,6 +31,7 @@ import {
   RefreshCw,
   ShieldCheck,
   XCircle,
+  Building2,
 } from 'lucide-react-native';
 import QRCode from 'react-native-qrcode-svg';
 import { bookingService } from '../../services/bookingService';
@@ -38,6 +41,45 @@ import { PaymentAuthorizationResponse } from '../../types/backendDtos';
 import { UIOrder } from '../../types/domain';
 import { copyToClipboard } from '../../utils/idempotency';
 import { formatPrice } from '../../utils/eventHelpers';
+
+const VIETQR_PRO_FRAME = require('../../../assets/payos/VietQRPro.jpg');
+const VIETQR_LOGO = require('../../../assets/payos/logovietQR.png');
+
+const BANK_BIN_MAP: Record<string, { code: string; shortName: string; fullName: string }> = {
+  '970422': { code: 'MB', shortName: 'MBBank', fullName: 'Ngân hàng TMCP Quân đội (MB)' },
+  '970436': { code: 'VCB', shortName: 'Vietcombank', fullName: 'Ngân hàng TMCP Ngoại thương Việt Nam' },
+  '970407': { code: 'TCB', shortName: 'Techcombank', fullName: 'Ngân hàng TMCP Kỹ thương Việt Nam' },
+  '970418': { code: 'BIDV', shortName: 'BIDV', fullName: 'Ngân hàng TMCP Đầu tư và Phát triển Việt Nam' },
+  '970415': { code: 'ICB', shortName: 'VietinBank', fullName: 'Ngân hàng TMCP Công thương Việt Nam' },
+  '970405': { code: 'VBA', shortName: 'Agribank', fullName: 'Ngân hàng NN & PTNT Việt Nam' },
+  '970432': { code: 'VPB', shortName: 'VPBank', fullName: 'Ngân hàng TMCP Việt Nam Thịnh Vượng' },
+  '970416': { code: 'ACB', shortName: 'ACB', fullName: 'Ngân hàng TMCP Á Châu' },
+  '970423': { code: 'TPB', shortName: 'TPBank', fullName: 'Ngân hàng TMCP Tiên Phong' },
+  '970403': { code: 'STB', shortName: 'Sacombank', fullName: 'Ngân hàng TMCP Sài Gòn Thương Tín' },
+  '970437': { code: 'HDB', shortName: 'HDBank', fullName: 'Ngân hàng TMCP Phát triển TP.HCM' },
+  '970441': { code: 'VIB', shortName: 'VIB', fullName: 'Ngân hàng TMCP Quốc tế Việt Nam' },
+  '970443': { code: 'SHB', shortName: 'SHB', fullName: 'Ngân hàng TMCP Sài Gòn - Hà Nội' },
+  '970426': { code: 'MSB', shortName: 'MSB', fullName: 'Ngân hàng TMCP Hàng Hải Việt Nam' },
+  '970448': { code: 'OCB', shortName: 'OCB', fullName: 'Ngân hàng TMCP Phương Đông' },
+};
+
+function resolveBankInfo(bin?: string): { code: string; shortName: string; fullName: string } {
+  const normalized = bin ? String(bin).trim() : '';
+  if (!normalized) {
+    return {
+      code: '',
+      shortName: 'Ngân hàng thụ hưởng',
+      fullName: 'Hệ thống chuyển khoản nhanh Napas 247',
+    };
+  }
+  return (
+    BANK_BIN_MAP[normalized] || {
+      code: '',
+      shortName: `Ngân hàng (BIN: ${normalized})`,
+      fullName: 'Chuyển khoản nhanh VietQR Napas 247',
+    }
+  );
+}
 
 export default function CheckoutScreen() {
   const router = useRouter();
@@ -55,6 +97,8 @@ export default function CheckoutScreen() {
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState(false);
   const [isReconciling, setIsReconciling] = useState(false);
+  const [bankLogoError, setBankLogoError] = useState(false);
+  const [bankFrameLogoError, setBankFrameLogoError] = useState(false);
 
   // Unified coordinator state and lifecycle refs
   const appStateRef = useRef(AppState.currentState);
@@ -90,9 +134,17 @@ export default function CheckoutScreen() {
 
       // If already paid or issuing tickets, navigate to result immediately
       const isPaidAuth = paymentAuth?.status === 'PAID' || paymentAuth?.status === 'SUCCEEDED';
-      if (uiOrder.status === 'PAID' || uiOrder.status === 'ISSUING_TICKETS' || isPaidAuth) {
+      const isOrderConfirmed = uiOrder.status === 'PAID' || uiOrder.status === 'ISSUING_TICKETS';
+      if (isOrderConfirmed || isPaidAuth) {
         isTerminatedRef.current = true;
-        router.replace({ pathname: '/booking/result', params: { orderId } });
+        router.replace({
+          pathname: '/booking/result',
+          params: {
+            orderId,
+            ...(seatInfo ? { seatInfo } : {}),
+            ...(!isOrderConfirmed ? { paidDetected: '1' } : {}),
+          },
+        });
         return;
       }
 
@@ -112,7 +164,7 @@ export default function CheckoutScreen() {
         setLoading(false);
       }
     }
-  }, [orderId, router]);
+  }, [orderId, router, seatInfo]);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -209,14 +261,19 @@ export default function CheckoutScreen() {
         // Terminal status transitions (matches web CheckoutPage settlement)
         const isPaidViaInspect =
           payAuthInspect?.status === 'PAID' || payAuthInspect?.status === 'SUCCEEDED';
-        if (
-          updatedOrder.status === 'PAID' ||
-          updatedOrder.status === 'ISSUING_TICKETS' ||
-          isPaidViaInspect
-        ) {
+        const isOrderConfirmed =
+          updatedOrder.status === 'PAID' || updatedOrder.status === 'ISSUING_TICKETS';
+        if (isOrderConfirmed || isPaidViaInspect) {
           isTerminatedRef.current = true;
           if (pollingTimeoutRef.current) clearTimeout(pollingTimeoutRef.current);
-          router.replace({ pathname: '/booking/result', params: { orderId } });
+          router.replace({
+            pathname: '/booking/result',
+            params: {
+              orderId,
+              ...(seatInfo ? { seatInfo } : {}),
+              ...(!isOrderConfirmed ? { paidDetected: '1' } : {}),
+            },
+          });
           return;
         }
         if (updatedOrder.status === 'CANCELLED' || updatedOrder.status === 'REFUNDED') {
@@ -264,8 +321,8 @@ export default function CheckoutScreen() {
         }
       }
     },
-    // Decoupled from remainingSeconds: strictly depends on [orderId, router]
-    [orderId, router]
+    // Decoupled from remainingSeconds: strictly depends on [orderId, router, seatInfo]
+    [orderId, router, seatInfo]
   );
 
   // Handle timer expiry: enter reconciliation mode and halt continuous polling
@@ -380,16 +437,27 @@ export default function CheckoutScreen() {
     }
   };
 
-  // Issue 6 Fix: Deep-link into banking applications
+  // Issue 6 Fix: Open PayOS checkout in an in-app browser so closing it returns to CheckoutScreen & triggers check
   const handleOpenBankingApp = async () => {
     if (paymentUrl) {
       try {
-        const canOpen = await Linking.canOpenURL(paymentUrl);
-        if (canOpen) {
-          await Linking.openURL(paymentUrl);
-          return;
+        await WebBrowser.openBrowserAsync(paymentUrl, {
+          presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET,
+          dismissButtonStyle: 'done',
+        });
+        if (isMountedRef.current && !isTerminatedRef.current) {
+          void executeStatusCheck({ isResume: true });
         }
-      } catch {}
+        return;
+      } catch {
+        try {
+          const canOpen = await Linking.canOpenURL(paymentUrl);
+          if (canOpen) {
+            await Linking.openURL(paymentUrl);
+            return;
+          }
+        } catch {}
+      }
     }
 
     const vietQrScheme = ['vietqr', '://'].join('');
@@ -477,6 +545,14 @@ export default function CheckoutScreen() {
   }
 
   const paymentInfo = order.paymentInfo;
+  const bankInfo = resolveBankInfo(paymentInfo?.bin);
+  const bankLogoBase = ['https', 'img.bankhub.dev'].join('://');
+  const bankLogoUrl = bankInfo.code
+    ? `${bankLogoBase}/rounded/${bankInfo.shortName.toLowerCase().replace(/\s/g, '_')}.png`
+    : null;
+  const bankFrameLogoUrl = bankInfo.code
+    ? `${bankLogoBase}/${bankInfo.code.toUpperCase()}.png`
+    : null;
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -493,7 +569,7 @@ export default function CheckoutScreen() {
           <ArrowLeft size={22} color="#0F172A" />
         </TouchableOpacity>
         <View style={styles.headerTitleBox}>
-          <Text style={styles.headerTitle}>Thanh toán VietQR</Text>
+          <Text style={styles.headerTitle}>Thanh toán</Text>
           <Text style={styles.headerSubtitle} numberOfLines={1}>
             {order.eventTitle}{seatInfo ? ` • ${seatInfo}` : ''}
           </Text>
@@ -548,24 +624,45 @@ export default function CheckoutScreen() {
           </View>
         )}
 
-        {/* VietQR SVG Card (Shown when paymentInfo exists and not expired) */}
+        {/* VietQR PRO Frame Card (Matches Web CheckoutPage) */}
         {paymentInfo && !isAwaitingRecon && (
           <View style={styles.qrCard}>
-            <View style={styles.qrContainer}>
-              <QRCode
-                value={paymentInfo.qrPayload}
-                size={210}
-                backgroundColor="#FFFFFF"
-                color="#0F172A"
+            <View style={styles.vietQrFrame}>
+              <Image
+                source={VIETQR_PRO_FRAME}
+                style={styles.vietQrFrameBg}
+                resizeMode="contain"
               />
+              <View style={styles.vietQrCenterOverlay}>
+                <View style={styles.vietQrBox}>
+                  <QRCode
+                    value={paymentInfo.qrPayload}
+                    size={182}
+                    ecl="H"
+                    backgroundColor="#FFFFFF"
+                    color="#0F172A"
+                  />
+                  <Image
+                    source={VIETQR_LOGO}
+                    style={styles.vietQrCenterLogo}
+                    resizeMode="contain"
+                  />
+                </View>
+              </View>
+              {bankFrameLogoUrl && !bankFrameLogoError && (
+                <View style={styles.vietQrBankFooter}>
+                  <Image
+                    source={{ uri: bankFrameLogoUrl }}
+                    style={styles.vietQrBankFooterImg}
+                    resizeMode="contain"
+                    onError={() => setBankFrameLogoError(true)}
+                  />
+                </View>
+              )}
             </View>
             <Text style={styles.qrInstruction}>
               Mở ứng dụng Ngân hàng hoặc Ví điện tử để quét mã VietQR PayOS
             </Text>
-            <View style={styles.autoDetectRow}>
-              <ActivityIndicator size="small" color="#10B981" />
-              <Text style={styles.autoDetectText}>Hệ thống tự động nhận diện thanh toán (2.5s)</Text>
-            </View>
           </View>
         )}
 
@@ -583,15 +680,13 @@ export default function CheckoutScreen() {
               <TouchableOpacity
                 style={styles.copyBtn}
                 onPress={() => handleCopy('accountNumber', paymentInfo.accountNumber)}
+                accessibilityLabel="Sao chép số tài khoản"
               >
                 {copiedField === 'accountNumber' ? (
                   <Check size={16} color="#10B981" />
                 ) : (
-                  <Copy size={16} color="#818CF8" />
+                  <Copy size={16} color="#4F46E5" />
                 )}
-                <Text style={[styles.copyBtnText, copiedField === 'accountNumber' && styles.copyBtnSuccess]}>
-                  {copiedField === 'accountNumber' ? 'Đã chép' : 'Chép'}
-                </Text>
               </TouchableOpacity>
             </View>
 
@@ -603,11 +698,28 @@ export default function CheckoutScreen() {
               </View>
             </View>
 
-            {/* Bank / BIN */}
+            {/* Bank */}
             <View style={styles.infoRow}>
               <View style={styles.infoCol}>
-                <Text style={styles.infoLabel}>Mã định danh ngân hàng (BIN)</Text>
-                <Text style={styles.infoValue}>{paymentInfo.bin}</Text>
+                <Text style={styles.infoLabel}>Ngân hàng thụ hưởng</Text>
+                <View style={styles.bankValueRow}>
+                  {bankLogoUrl && !bankLogoError ? (
+                    <Image
+                      source={{ uri: bankLogoUrl }}
+                      style={styles.bankLogo}
+                      resizeMode="cover"
+                      onError={() => setBankLogoError(true)}
+                    />
+                  ) : (
+                    <View style={styles.bankLogoFallback}>
+                      <Building2 size={15} color="#4F46E5" />
+                    </View>
+                  )}
+                  <Text style={[styles.infoValue, styles.bankValueText]}>
+                    {bankInfo.shortName}
+                    <Text style={styles.bankFullName}> — {bankInfo.fullName}</Text>
+                  </Text>
+                </View>
               </View>
             </View>
 
@@ -617,19 +729,6 @@ export default function CheckoutScreen() {
                 <Text style={styles.infoLabel}>Số tiền chính xác</Text>
                 <Text style={styles.infoAmount}>{formatPrice(paymentInfo.amount)}</Text>
               </View>
-              <TouchableOpacity
-                style={styles.copyBtn}
-                onPress={() => handleCopy('amount', paymentInfo.amount.toString())}
-              >
-                {copiedField === 'amount' ? (
-                  <Check size={16} color="#10B981" />
-                ) : (
-                  <Copy size={16} color="#818CF8" />
-                )}
-                <Text style={[styles.copyBtnText, copiedField === 'amount' && styles.copyBtnSuccess]}>
-                  {copiedField === 'amount' ? 'Đã chép' : 'Chép'}
-                </Text>
-              </TouchableOpacity>
             </View>
 
             {/* Transfer Description */}
@@ -641,15 +740,13 @@ export default function CheckoutScreen() {
               <TouchableOpacity
                 style={styles.copyBtn}
                 onPress={() => handleCopy('description', paymentInfo.description)}
+                accessibilityLabel="Sao chép nội dung chuyển khoản"
               >
                 {copiedField === 'description' ? (
                   <Check size={16} color="#10B981" />
                 ) : (
-                  <Copy size={16} color="#818CF8" />
+                  <Copy size={16} color="#4F46E5" />
                 )}
-                <Text style={[styles.copyBtnText, copiedField === 'description' && styles.copyBtnSuccess]}>
-                  {copiedField === 'description' ? 'Đã chép' : 'Chép'}
-                </Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -825,12 +922,48 @@ const styles = StyleSheet.create({
     shadowRadius: 12,
     elevation: 4,
   },
-  qrContainer: {
+  vietQrFrame: {
+    width: 280,
+    height: 280,
+    position: 'relative',
+    borderRadius: 10,
+    overflow: 'hidden',
     backgroundColor: '#FFFFFF',
-    padding: 14,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
+  },
+  vietQrFrameBg: {
+    width: '100%',
+    height: '100%',
+  },
+  vietQrCenterOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  vietQrBox: {
+    width: '65%',
+    height: '65%',
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  vietQrCenterLogo: {
+    position: 'absolute',
+    width: '20%',
+    height: '20%',
+  },
+  vietQrBankFooter: {
+    position: 'absolute',
+    bottom: '1%',
+    right: '23%',
+    height: '10%',
+    width: 64,
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+  },
+  vietQrBankFooterImg: {
+    width: '100%',
+    height: '100%',
   },
   qrInstruction: {
     color: '#0F172A',
@@ -838,20 +971,6 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     lineHeight: 19,
     paddingHorizontal: 16,
-  },
-  autoDetectRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: '#ECFDF5',
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    borderRadius: 20,
-  },
-  autoDetectText: {
-    color: '#059669',
-    fontSize: 12,
-    fontWeight: '600',
   },
   detailsCard: {
     backgroundColor: '#FFFFFF',
@@ -895,10 +1014,42 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     fontWeight: '600',
   },
+  bankValueRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 2,
+  },
+  bankValueText: {
+    flex: 1,
+  },
+  bankLogo: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  bankLogoFallback: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: '#EEF2FF',
+    borderWidth: 1,
+    borderColor: '#C7D2FE',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   infoValue: {
     fontSize: 15,
     fontWeight: '600',
     color: '#0F172A',
+  },
+  bankFullName: {
+    fontSize: 13,
+    fontWeight: '400',
+    color: '#475569',
   },
   infoAmount: {
     fontSize: 18,
@@ -912,22 +1063,13 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   copyBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    width: 36,
+    height: 36,
+    borderRadius: 10,
     backgroundColor: '#EEF2FF',
-    paddingVertical: 6,
-    paddingHorizontal: 10,
-    borderRadius: 6,
-    gap: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
     marginLeft: 8,
-  },
-  copyBtnText: {
-    color: '#4F46E5',
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  copyBtnSuccess: {
-    color: '#059669',
   },
   securityNotice: {
     flexDirection: 'row',

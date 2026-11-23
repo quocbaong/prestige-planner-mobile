@@ -18,14 +18,15 @@ import {
   View,
   Text,
   TouchableOpacity,
-  SafeAreaView,
   StatusBar,
   ScrollView,
   Image,
   ActivityIndicator,
   Dimensions,
   Alert,
+  Share,
 } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   ArrowLeft,
@@ -41,7 +42,6 @@ import {
   Sparkles,
   Bot,
   MessageSquare,
-  ArrowRight,
 } from 'lucide-react-native';
 import { eventService } from '../../services/eventService';
 import { favoritesStorage } from '../../services/storage/favoritesStorage';
@@ -65,6 +65,7 @@ type ActiveTab = 'DESCRIPTION' | 'SCHEDULE' | 'TICKETS';
 
 export default function EventDetailScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
 
   const [event, setEvent] = useState<EventDetailDTO | null>(null);
@@ -116,6 +117,22 @@ export default function EventDetailScreen() {
     eventService.openMapNavigation(targetAddress, event.latitude, event.longitude);
   };
 
+  const handleShare = async () => {
+    if (!event) return;
+    const webBaseUrl = ['https', 'prestigeplanner.id.vn'].join('://');
+    const eventUrl = `${webBaseUrl}/events/${event.id}`;
+
+    try {
+      await Share.share({
+        title: event.title,
+        message: `${event.title}\n${eventUrl}`,
+        url: eventUrl,
+      });
+    } catch {
+      Alert.alert('Không thể chia sẻ', 'Đã có lỗi khi mở hộp thoại chia sẻ.');
+    }
+  };
+
   const { canBuy: canBuyTickets, label: buyButtonLabel } = event
     ? checkEventBookingFeasibility(event)
     : { canBuy: false, label: 'Đang tải...' };
@@ -158,30 +175,30 @@ export default function EventDetailScreen() {
 
   if (loading) {
     return (
-      <View style={styles.loadingScreen}>
+      <SafeAreaView style={styles.loadingScreen} edges={['top', 'bottom']}>
         <ActivityIndicator size="large" color="#6366F1" />
         <Text style={styles.loadingText}>Đang tải chi tiết sự kiện...</Text>
-      </View>
+      </SafeAreaView>
     );
   }
 
   if (!event) {
     return (
-      <View style={styles.loadingScreen}>
+      <SafeAreaView style={styles.loadingScreen} edges={['top', 'bottom']}>
         <Text style={styles.errorText}>Không tìm thấy thông tin sự kiện.</Text>
         <TouchableOpacity style={styles.backHomeBtn} onPress={() => router.back()}>
           <Text style={styles.backHomeBtnText}>Quay lại</Text>
         </TouchableOpacity>
-      </View>
+      </SafeAreaView>
     );
   }
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
       <StatusBar barStyle="dark-content" backgroundColor="#F8FAFC" />
 
       {/* Floating Top Action Bar */}
-      <View style={styles.floatingTopBar}>
+      <View style={[styles.floatingTopBar, { top: insets.top + 10 }]}>
         <TouchableOpacity style={styles.iconButton} onPress={() => router.back()} activeOpacity={0.8}>
           <ArrowLeft size={20} color="#FFFFFF" />
         </TouchableOpacity>
@@ -201,7 +218,6 @@ export default function EventDetailScreen() {
                 pathname: '/ai/chat',
                 params: {
                   eventId: id,
-                  initialPrompt: `Tư vấn thông tin và lịch trình sự kiện ${event.title}`,
                 },
               })
             }
@@ -218,7 +234,12 @@ export default function EventDetailScreen() {
           >
             <MessageSquare size={20} color="#818CF8" />
           </TouchableOpacity>
-          <TouchableOpacity style={styles.iconButton} activeOpacity={0.8}>
+          <TouchableOpacity
+            style={styles.iconButton}
+            onPress={handleShare}
+            activeOpacity={0.8}
+            accessibilityLabel="Chia sẻ sự kiện"
+          >
             <Share2 size={20} color="#FFFFFF" />
           </TouchableOpacity>
         </View>
@@ -291,32 +312,6 @@ export default function EventDetailScreen() {
               </TouchableOpacity>
             </View>
           </View>
-
-          {/* Ask AI Assistant Quick Action */}
-          <TouchableOpacity
-            style={styles.aiAssistantBanner}
-            onPress={() =>
-              router.push({
-                pathname: '/ai/chat',
-                params: {
-                  eventId: id,
-                  initialPrompt: `Tư vấn giúp tôi về lịch trình và quy định tham gia sự kiện ${event.title}`,
-                },
-              })
-            }
-            activeOpacity={0.85}
-          >
-            <View style={styles.aiBannerLeft}>
-              <View style={styles.aiBannerIcon}>
-                <Bot size={18} color="#7C3AED" />
-              </View>
-              <View style={styles.aiBannerText}>
-                <Text style={styles.aiBannerTitle}>Hỏi trợ lý AI về sự kiện này</Text>
-                <Text style={styles.aiBannerSubtitle}>Giải đáp nhanh lịch trình, quy định & cách mua vé</Text>
-              </View>
-            </View>
-            <ArrowRight size={16} color="#7C3AED" />
-          </TouchableOpacity>
 
           {/* Interactive Navigation Tabs */}
           <View style={styles.tabBar}>
@@ -520,7 +515,6 @@ const styles = StyleSheet.create({
   },
   floatingTopBar: {
     position: 'absolute',
-    top: 10,
     left: 16,
     right: 16,
     zIndex: 10,
@@ -541,7 +535,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   scrollContent: {
-    paddingBottom: 90,
+    paddingBottom: 24,
   },
   bannerContainer: {
     width: SCREEN_WIDTH,
@@ -658,45 +652,6 @@ const styles = StyleSheet.create({
     color: '#4F46E5',
     fontSize: 12,
     fontWeight: '600',
-  },
-  aiAssistantBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: '#F5F3FF',
-    borderRadius: 14,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: '#DDD6FE',
-    marginTop: 4,
-    marginBottom: 4,
-  },
-  aiBannerLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    flex: 1,
-  },
-  aiBannerIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: '#EDE9FE',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  aiBannerText: {
-    flex: 1,
-    gap: 2,
-  },
-  aiBannerTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#6D28D9',
-  },
-  aiBannerSubtitle: {
-    fontSize: 12,
-    color: '#7C3AED',
   },
   tabBar: {
     flexDirection: 'row',
@@ -887,10 +842,6 @@ const styles = StyleSheet.create({
     color: '#64748B',
   },
   stickyBottomBar: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
     backgroundColor: '#FFFFFF',
     borderTopWidth: 1,
     borderTopColor: '#E2E8F0',

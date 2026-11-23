@@ -11,19 +11,17 @@ import {
   View,
   Text,
   TouchableOpacity,
-  SafeAreaView,
   StatusBar,
   ScrollView,
   Alert,
   Modal,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
 import {
   User,
   LogOut,
   ShieldCheck,
-  Mail,
-  Phone,
   Wifi,
   WifiOff,
   Ticket,
@@ -33,8 +31,6 @@ import {
   Star,
   HelpCircle,
   ChevronRight,
-  MapPin,
-  Globe,
   Bell,
   MessageSquare,
   Bot,
@@ -110,10 +106,6 @@ export default function ProfileTabScreen() {
           <View style={styles.profileDetails}>
             <Text style={styles.userName}>{user?.fullName || 'Người tham dự'}</Text>
             <View style={styles.roleRow}>
-              <View style={styles.roleBadge}>
-                <ShieldCheck size={14} color="#4F46E5" />
-                <Text style={styles.roleBadgeText}>Role: {user?.role || 'ATTENDEE'}</Text>
-              </View>
               <View style={[styles.networkBadge, isOffline ? styles.bgOffline : styles.bgOnline]}>
                 {isOffline ? <WifiOff size={13} color="#D97706" /> : <Wifi size={13} color="#059669" />}
                 <Text style={[styles.networkText, isOffline ? styles.textOffline : styles.textOnline]}>
@@ -168,8 +160,8 @@ export default function ProfileTabScreen() {
               <Edit3 size={18} color="#4F46E5" />
             </View>
             <View style={styles.menuTextBox}>
-              <Text style={styles.menuTitle}>Chỉnh sửa thông tin</Text>
-              <Text style={styles.menuSub}>Cập nhật tên, số điện thoại, địa chỉ</Text>
+              <Text style={styles.menuTitle}>Thông tin cá nhân</Text>
+              <Text style={styles.menuSub}>Xem và cập nhật thông tin hồ sơ</Text>
             </View>
             <ChevronRight size={18} color="#94A3B8" />
           </TouchableOpacity>
@@ -255,7 +247,7 @@ export default function ProfileTabScreen() {
               <Bot size={18} color="#7C3AED" />
             </View>
             <View style={styles.menuTextBox}>
-              <Text style={styles.menuTitle}>Trợ lý ảo Prestige AI</Text>
+              <Text style={styles.menuTitle}>Trợ lý ảo Prestige Planner AI</Text>
               <Text style={styles.menuSub}>Hỏi đáp tự động thông minh về vé & sự kiện 24/7</Text>
             </View>
             <ChevronRight size={18} color="#94A3B8" />
@@ -312,41 +304,12 @@ export default function ProfileTabScreen() {
           </TouchableOpacity>
         </View>
 
-        {/* Contact Details Overview */}
-        <View style={styles.section}>
-          <Text style={styles.sectionHeader}>Thông tin liên hệ</Text>
-          <View style={styles.infoRow}>
-            <Mail size={16} color="#94A3B8" />
-            <Text style={styles.infoLabel}>Email:</Text>
-            <Text style={styles.infoValue}>{user?.email || 'Chưa cập nhật'}</Text>
-          </View>
-          <View style={styles.infoRow}>
-            <Phone size={16} color="#94A3B8" />
-            <Text style={styles.infoLabel}>Điện thoại:</Text>
-            <Text style={styles.infoValue}>{user?.phone || 'Chưa cập nhật'}</Text>
-          </View>
-          {user?.address && (
-            <View style={styles.infoRow}>
-              <MapPin size={16} color="#94A3B8" />
-              <Text style={styles.infoLabel}>Địa chỉ:</Text>
-              <Text style={styles.infoValue}>{user.address}</Text>
-            </View>
-          )}
-          {user?.website && (
-            <View style={styles.infoRow}>
-              <Globe size={16} color="#94A3B8" />
-              <Text style={styles.infoLabel}>Quan tâm:</Text>
-              <Text style={styles.infoValue}>{user.website}</Text>
-            </View>
-          )}
-        </View>
-
         {/* App Version Info */}
         <View style={styles.section}>
           <Text style={styles.sectionHeader}>Hệ thống</Text>
           <View style={styles.infoRow}>
             <Text style={styles.infoLabel}>Phiên bản:</Text>
-            <Text style={styles.infoValue}>1.0.0 (Release 1 Attendee)</Text>
+            <Text style={styles.infoValue}>1.0.0</Text>
           </View>
           <View style={styles.infoRow}>
             <Text style={styles.infoLabel}>Cổng kết nối:</Text>
@@ -357,7 +320,7 @@ export default function ProfileTabScreen() {
         {/* Logout Button */}
         <TouchableOpacity style={styles.logoutButton} onPress={handleLogout} activeOpacity={0.8}>
           <LogOut size={18} color="#EF4444" />
-          <Text style={styles.logoutText}>Đăng xuất khỏi thiết bị</Text>
+          <Text style={styles.logoutText}>Đăng xuất</Text>
         </TouchableOpacity>
       </ScrollView>
 
@@ -468,20 +431,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-  },
-  roleBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#EEF2FF',
-    paddingVertical: 3,
-    paddingHorizontal: 8,
-    borderRadius: 6,
-    gap: 4,
-  },
-  roleBadgeText: {
-    color: '#4F46E5',
-    fontSize: 11,
-    fontWeight: '600',
   },
   networkBadge: {
     flexDirection: 'row',

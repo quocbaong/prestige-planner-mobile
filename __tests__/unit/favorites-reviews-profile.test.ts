@@ -356,6 +356,42 @@ console.log('\n6. Testing Reviewable Events Eligibility & Edge Cases (Issue 4)..
     'Fallback errors must propagate to UI so dedicated error state is shown instead of empty state'
   );
 
+  // 6E: When /attendee/reviews/reviewable returns 500 (Spring NoResourceFoundException caught as 500),
+  // fallback derives past events from /attendee/registrations + /attendee/reviews
+  globalThis.fetch = async (url: string | URL | Request) => {
+    const urlStr = url.toString();
+    if (urlStr.includes('/attendee/reviews/reviewable')) {
+      return new Response(JSON.stringify({ code: 'EVENT_INTERNAL_ERROR', message: 'Internal server error' }), {
+        status: 500,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+    if (urlStr.includes('/attendee/registrations')) {
+      return new Response(
+        JSON.stringify([
+          {
+            id: 'reg-past-500',
+            eventId: 'evt-past-500',
+            eventTitle: 'Past Event 500 Fallback',
+            eventStartDate: '2025-01-01T09:00:00Z',
+            attendeeId: 'user-001',
+            status: 'CONFIRMED',
+            tickets: [{ id: 't5', ticketCode: 'P5', status: 'ACTIVE' }],
+          },
+        ]),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+    if (urlStr.includes('/attendee/reviews')) {
+      return new Response(JSON.stringify([]), { status: 200 });
+    }
+    return new Response(JSON.stringify({}), { status: 404 });
+  };
+
+  const fallbackOn500List = await reviewService.getReviewableEvents();
+  assert.strictEqual(fallbackOn500List.length, 1);
+  assert.strictEqual(fallbackOn500List[0].eventId, 'evt-past-500');
+
   console.log('   ✓ Reviewable events contract, status checks, past event filtering, and error propagation verified.');
 }
 
@@ -531,9 +567,51 @@ console.log('\n10. Testing Profile Update Computation Independence (Round 2 Issu
   console.log('   ✓ Profile update computed and saved independently of React state setter.');
 }
 
+// ==========================================
+// TEST 11: Authenticated Change Password Contract (POST /auth/change-password)
+// ==========================================
+console.log('\n11. Testing Authenticated Change Password Contract...');
+{
+  let changeCalled = false;
+  let changePayload: any = null;
+
+  globalThis.fetch = async (url: RequestInfo | URL, init?: RequestInit) => {
+    const urlStr = url.toString();
+    if (urlStr.includes('/auth/change-password')) {
+      changeCalled = true;
+      changePayload = init?.body ? JSON.parse(init.body as string) : null;
+      return new Response('Password changed successfully', { status: 200 });
+    }
+    return new Response(JSON.stringify({}), { status: 200 });
+  };
+
+  await assert.rejects(
+    async () => {
+      await userService.changePassword('   ', 'new-secret');
+    },
+    /Vui lòng nhập mật khẩu hiện tại/
+  );
+
+  await assert.rejects(
+    async () => {
+      await userService.changePassword('old-secret', '12345');
+    },
+    /Mật khẩu mới phải từ 6 đến 72 ký tự/
+  );
+
+  const changeRes = await userService.changePassword('old-secret', 'new-secret');
+  assert.strictEqual(changeCalled, true);
+  assert.strictEqual(changePayload.currentPassword, 'old-secret');
+  assert.strictEqual(changePayload.newPassword, 'new-secret');
+  assert.strictEqual(changeRes.success, true);
+  assert.ok(changeRes.message.includes('Password changed successfully'));
+
+  console.log('   ✓ Authenticated change-password contract verified.');
+}
+
 // Restore global fetch
 globalThis.fetch = originalFetch;
 
 console.log('\n============================================================');
-console.log('✓ ALL 10 MILESTONE 5 FAVORITES, REVIEWS & PROFILE TESTS PASSED (100%)');
+console.log('✓ ALL 11 MILESTONE 5 FAVORITES, REVIEWS & PROFILE TESTS PASSED (100%)');
 console.log('============================================================\n');

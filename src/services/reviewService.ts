@@ -77,8 +77,8 @@ export const reviewService = {
    * Retrieves events eligible for attendee review.
    * - First queries GET /attendee/reviews/reviewable.
    * - If the endpoint returns an array (including an empty array []), returns it directly.
-   * - If an HTTP error other than 404 occurs (e.g. 401, 403, 500), does NOT fallback — rethrows.
-   * - Fallback occurs ONLY when endpoint is 404 (not deployed).
+   * - If an auth/permission error occurs (401/403), does NOT fallback — rethrows.
+   * - Fallback occurs when endpoint is not deployed (404, or 500 EVENT_INTERNAL_ERROR from Spring NoResourceFoundException).
    * - In fallback, strictly filters for events that have already occurred or where tickets were USED.
    *   Future events (e.g., year 2099) without used tickets are never reviewable.
    */
@@ -94,7 +94,7 @@ export const reviewService = {
       }
     } catch (err: unknown) {
       if (err instanceof HttpError) {
-        if (err.status !== 404) {
+        if (err.status !== 404 && err.status !== 500) {
           throw err;
         }
       } else {

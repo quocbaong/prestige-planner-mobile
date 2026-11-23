@@ -12,6 +12,10 @@ export interface UserProfile {
   isVerified?: boolean;
   address?: string;
   website?: string;
+  dob?: string;
+  gender?: string;
+  interests?: string;
+  bio?: string;
 }
 
 export interface LoginRequest {

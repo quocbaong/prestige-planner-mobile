@@ -10,12 +10,12 @@ import {
   View,
   Text,
   TouchableOpacity,
-  SafeAreaView,
   StatusBar,
   ScrollView,
   ActivityIndicator,
   AppState,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   CheckCircle2,
@@ -34,7 +34,11 @@ import { formatPrice, formatDateWithTimezone } from '../../utils/eventHelpers';
 
 export default function BookingResultScreen() {
   const router = useRouter();
-  const { orderId, seatInfo } = useLocalSearchParams<{ orderId: string; seatInfo?: string }>();
+  const { orderId, seatInfo, paidDetected } = useLocalSearchParams<{
+    orderId: string;
+    seatInfo?: string;
+    paidDetected?: string;
+  }>();
 
   const [order, setOrder] = useState<UIOrder | null>(null);
   const [loading, setLoading] = useState(true);
@@ -85,22 +89,26 @@ export default function BookingResultScreen() {
 
   // AppState listener for background/foreground lifecycle
   const orderStatus = order?.status;
+  const shouldPollFulfillment =
+    orderStatus === 'ISSUING_TICKETS' ||
+    (paidDetected === '1' && orderStatus === 'PENDING_PAYMENT');
+
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (nextState) => {
       appStateRef.current = nextState;
-      if (nextState === 'active' && orderStatus === 'ISSUING_TICKETS' && isMountedRef.current) {
+      if (nextState === 'active' && shouldPollFulfillment && isMountedRef.current) {
         fetchOrderDetail();
       }
     });
     return () => subscription.remove();
-  }, [orderStatus, fetchOrderDetail]);
+  }, [shouldPollFulfillment, fetchOrderDetail]);
 
-  // Handle ISSUING_TICKETS non-overlapping asynchronous fulfillment polling (§17.1)
+  // Handle ISSUING_TICKETS / post-payment Kafka sync non-overlapping asynchronous polling (§17.1)
   const scheduleNextFulfillPoll = useCallback(
     (delayMs = 2000) => {
       if (
         !isMountedRef.current ||
-        orderStatus !== 'ISSUING_TICKETS' ||
+        !shouldPollFulfillment ||
         !orderId ||
         pollCountRef.current >= 15
       ) {
@@ -109,7 +117,7 @@ export default function BookingResultScreen() {
       if (pollTimeoutRef.current) clearTimeout(pollTimeoutRef.current);
 
       pollTimeoutRef.current = setTimeout(async () => {
-        if (!isMountedRef.current || orderStatus !== 'ISSUING_TICKETS') return;
+        if (!isMountedRef.current || !shouldPollFulfillment) return;
 
         if (appStateRef.current !== 'active' || isCheckingRef.current) {
           scheduleNextFulfillPoll(1000);
@@ -125,10 +133,10 @@ export default function BookingResultScreen() {
           }
         } finally {
           isCheckingRef.current = false;
-          // Issue 3 Fix: Strictly verify mounted & still issuing before rescheduling!
+          // Issue 3 Fix: Strictly verify mounted & still awaiting fulfillment before rescheduling!
           if (
             isMountedRef.current &&
-            orderStatus === 'ISSUING_TICKETS' &&
+            shouldPollFulfillment &&
             pollCountRef.current < 15
           ) {
             scheduleNextFulfillPoll(2000);
@@ -136,17 +144,17 @@ export default function BookingResultScreen() {
         }
       }, delayMs);
     },
-    [orderStatus, orderId, fetchOrderDetail]
+    [shouldPollFulfillment, orderId, fetchOrderDetail]
   );
 
   useEffect(() => {
-    if (orderStatus === 'ISSUING_TICKETS') {
+    if (shouldPollFulfillment) {
       scheduleNextFulfillPoll(2000);
     }
     return () => {
       if (pollTimeoutRef.current) clearTimeout(pollTimeoutRef.current);
     };
-  }, [orderStatus, scheduleNextFulfillPoll]);
+  }, [shouldPollFulfillment, scheduleNextFulfillPoll]);
 
   const handleManualRefresh = async () => {
     setRefreshing(true);
@@ -177,8 +185,10 @@ export default function BookingResultScreen() {
   }
 
   const isSuccess = order.status === 'PAID';
-  const isIssuing = order.status === 'ISSUING_TICKETS';
-  const isPendingPayment = order.status === 'PENDING_PAYMENT';
+  const isIssuing =
+    order.status === 'ISSUING_TICKETS' ||
+    (paidDetected === '1' && order.status === 'PENDING_PAYMENT');
+  const isPendingPayment = order.status === 'PENDING_PAYMENT' && paidDetected !== '1';
   const isRecon = order.status === 'AWAITING_RECONCILIATION';
   const isRefunded = order.status === 'REFUNDED';
   const isCancelledOrExpired = order.status === 'CANCELLED' || order.status === 'EXPIRED';

@@ -16,7 +16,7 @@ import {
   CachedAccountData,
 } from './cacheStorage';
 import { UserProfile } from '../../types/auth';
-import { getCurrentSessionGeneration } from '../apiClient';
+import { getCurrentSessionGeneration } from './sessionGeneration';
 
 let storageLock = Promise.resolve();
 

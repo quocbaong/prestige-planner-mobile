@@ -18,7 +18,6 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
-  SafeAreaView,
   StatusBar,
   FlatList,
   KeyboardAvoidingView,
@@ -29,6 +28,7 @@ import {
   AppState,
   AppStateStatus,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   ArrowLeft,
@@ -41,6 +41,7 @@ import {
 } from 'lucide-react-native';
 import { chatService } from '../../services/chatService';
 import { chatSocket } from '../../services/chatSocket';
+import { HttpError } from '../../services/apiClient';
 import { eventService } from '../../services/eventService';
 import { EventDetailDTO } from '../../types/events';
 import { ChatMessage } from '../../types/backendDtos';
@@ -48,11 +49,27 @@ import { useAuth } from '../../features/auth/useAuth';
 
 type ChatTopic = 'TICKET_INFO' | 'EVENT_PROGRAM' | 'REFUND_SUPPORT' | 'OTHER';
 
-const TOPIC_CHIPS: { id: ChatTopic; label: string }[] = [
-  { id: 'TICKET_INFO', label: '🎟️ Thông tin vé' },
-  { id: 'EVENT_PROGRAM', label: '⏰ Lịch trình' },
-  { id: 'REFUND_SUPPORT', label: '💳 Hỗ trợ hoàn vé' },
-  { id: 'OTHER', label: '💬 Thắc mắc khác' },
+const QUICK_QUESTION_CHIPS: { id: ChatTopic; label: string; prompt: string }[] = [
+  {
+    id: 'TICKET_INFO',
+    label: '🎟️ Thông tin vé',
+    prompt: 'Cho mình hỏi thêm thông tin về các hạng vé và quyền lợi của sự kiện này ạ.',
+  },
+  {
+    id: 'EVENT_PROGRAM',
+    label: '⏰ Lịch trình',
+    prompt: 'Cho mình hỏi chi tiết lịch trình và thời gian check-in của sự kiện này ạ.',
+  },
+  {
+    id: 'REFUND_SUPPORT',
+    label: '💳 Hỗ trợ hoàn vé',
+    prompt: 'Mình cần hỗ trợ kiểm tra hoặc hoàn/đổi vé cho sự kiện này ạ.',
+  },
+  {
+    id: 'OTHER',
+    label: '💬 Thắc mắc khác',
+    prompt: 'Mình có một số thắc mắc cần Ban tổ chức giải đáp thêm về sự kiện ạ.',
+  },
 ];
 
 /**
@@ -94,8 +111,12 @@ export default function EventChatScreen() {
   const { user } = useAuth();
 
   const [event, setEvent] = useState<EventDetailDTO | null>(null);
-  const [selectedTopic, setSelectedTopic] = useState<ChatTopic>('TICKET_INFO');
   const [conversationId, setConversationId] = useState<string | null>(null);
+  const [organizerUserId, setOrganizerUserId] = useState<string | null>(null);
+  const [organizerPresence, setOrganizerPresence] = useState<{
+    online: boolean;
+    lastSeenAt: string | null;
+  } | null>(null);
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputText, setInputText] = useState<string>('');
@@ -150,6 +171,8 @@ export default function EventChatScreen() {
 
     // Immediately reset state to prevent sending messages into stale conversation or displaying wrong messages
     setConversationId(null);
+    setOrganizerUserId(null);
+    setOrganizerPresence(null);
     setMessages([]);
     setHasMoreOlder(false);
     setNextBeforeSeq(null);
@@ -179,11 +202,22 @@ export default function EventChatScreen() {
 
       setConversationId(conv.id);
 
-      // Load initial message history (backend returns newest first; chatService reverses to chronological)
-      const history = await chatService.getMessages(conv.id, { limit: 30 });
+      // Load initial message history and conversation detail (for organizer presence) in parallel
+      const [history, detail] = await Promise.all([
+        chatService.getMessages(conv.id, { limit: 30 }),
+        chatService.getConversationDetail(conv.id),
+      ]);
 
       if (topicRequestIdRef.current !== currentSeq || activeUserRef.current !== requestAccountId) {
         return;
+      }
+
+      if (detail.organizerId) {
+        setOrganizerUserId(detail.organizerId);
+        const cachedPresence = chatSocket.getUserPresence(detail.organizerId);
+        if (cachedPresence) {
+          setOrganizerPresence(cachedPresence);
+        }
       }
 
       setMessages(sortMessagesChronologically(history.messages));
@@ -217,11 +251,11 @@ export default function EventChatScreen() {
     }
   }, [eventId]);
 
-  // Session & Topic trigger
+  // Session trigger: open the single event conversation with Organizer once per user/event
   useEffect(() => {
     activeUserRef.current = user?.id;
-    loadConversationForTopic(selectedTopic);
-  }, [user?.id, selectedTopic, loadConversationForTopic]);
+    loadConversationForTopic('TICKET_INFO');
+  }, [user?.id, loadConversationForTopic]);
 
   // 3. Live Synchronization: Polling for new organizer messages while in screen
   const syncNewMessages = useCallback(async () => {
@@ -370,11 +404,22 @@ export default function EventChatScreen() {
       }
     });
 
+    const unsubPresence = chatSocket.on('user:presence', (payload: any) => {
+      if (!organizerUserId || !payload?.userId) return;
+      if (String(payload.userId) === String(organizerUserId)) {
+        setOrganizerPresence({
+          online: Boolean(payload.online),
+          lastSeenAt: payload.lastSeenAt || null,
+        });
+      }
+    });
+
     return () => {
       unsubNewMsg();
+      unsubPresence();
       releaseSocket();
     };
-  }, [user?.id, conversationId]);
+  }, [user?.id, conversationId, organizerUserId]);
 
   // 4. Load Older Messages (Pagination with beforeSeq)
   const handleLoadOlder = async () => {
@@ -410,8 +455,9 @@ export default function EventChatScreen() {
   };
 
   // 5. Send message to conversation
-  const handleSendMessage = async () => {
-    const textToSend = inputText.trim();
+  const handleSendMessage = async (overrideText?: string) => {
+    const isQuickChip = typeof overrideText === 'string';
+    const textToSend = (isQuickChip ? overrideText : inputText).trim();
     if (!textToSend || sending || loading) return;
 
     if (!user?.id) {
@@ -442,7 +488,9 @@ export default function EventChatScreen() {
     };
 
     setMessages((prev) => [...prev, optimisticMessage]);
-    setInputText('');
+    if (!isQuickChip) {
+      setInputText('');
+    }
     setSending(true);
 
     try {
@@ -482,12 +530,32 @@ export default function EventChatScreen() {
       // NOTE: Polling cursor lastSyncedSeqRef is NOT pushed here.
       // Keeping it decoupled from sent message response guarantees that any
       // concurrent messages from the organizer are not skipped in the next poll.
-    } catch {
+    } catch (err: unknown) {
       if (topicRequestIdRef.current === currentTopicSeq && activeUserRef.current === actionAccountId) {
         setMessages((prev) =>
           prev.map((m) => (m.id === optimisticId ? { ...m, status: 'error' } : m))
         );
-        Alert.alert('Lỗi gửi tin', 'Không thể chuyển tin nhắn đến Ban tổ chức lúc này.');
+        const status = err instanceof HttpError ? err.status : (err as { status?: number })?.status;
+        if (status === 429) {
+          Alert.alert(
+            'Đã đạt giới hạn tin nhắn',
+            'Bạn đã gửi tối đa 3 tin nhắn khi chưa mua vé. Vui lòng đợi Ban tổ chức phản hồi để tiếp tục nhắn tin.'
+          );
+        } else if (status === 409) {
+          Alert.alert(
+            'Hội thoại đã đóng',
+            'Cuộc hội thoại này đã được đóng hoặc lưu trữ nên không thể gửi thêm tin nhắn.'
+          );
+        } else if (status === 403) {
+          Alert.alert(
+            'Không thể gửi tin nhắn',
+            err instanceof Error && err.message
+              ? err.message
+              : 'Bạn không có quyền gửi tin nhắn trong cuộc hội thoại này.'
+          );
+        } else {
+          Alert.alert('Lỗi gửi tin', 'Không thể chuyển tin nhắn đến Ban tổ chức lúc này.');
+        }
       }
     } finally {
       // Only end sending state if this request still belongs to the current topic and is the active send operation
@@ -522,44 +590,21 @@ export default function EventChatScreen() {
             {event?.title || 'Ban tổ chức sự kiện'}
           </Text>
           <View style={styles.statusRow}>
-            <View style={styles.onlineDot} />
-            <Text style={styles.statusText}>Kênh hỗ trợ Ban tổ chức</Text>
+            <View
+              style={[
+                styles.statusDot,
+                organizerPresence?.online ? styles.onlineDot : styles.offlineDot,
+              ]}
+            />
+            <Text style={styles.statusText}>
+              {organizerPresence
+                ? organizerPresence.online
+                  ? 'Đang hoạt động'
+                  : 'Ngoại tuyến'
+                : 'Kênh hỗ trợ Ban tổ chức'}
+            </Text>
           </View>
         </View>
-
-        <View style={styles.botIconCircle}>
-          <Building size={20} color="#4F46E5" />
-        </View>
-      </View>
-
-      {/* Topic Selection Chips */}
-      <View style={styles.topicsContainer}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.topicsScroll}>
-          {TOPIC_CHIPS.map((topic) => (
-            <TouchableOpacity
-              key={topic.id}
-              style={[
-                styles.topicChip,
-                selectedTopic === topic.id && styles.topicChipActive,
-              ]}
-              onPress={() => {
-                if (selectedTopic !== topic.id) {
-                  setSelectedTopic(topic.id);
-                }
-              }}
-              activeOpacity={0.7}
-            >
-              <Text
-                style={[
-                  styles.topicChipText,
-                  selectedTopic === topic.id && styles.topicChipTextActive,
-                ]}
-              >
-                {topic.label}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
       </View>
 
       <KeyboardAvoidingView
@@ -579,7 +624,7 @@ export default function EventChatScreen() {
             <Text style={styles.centerText}>{errorMsg}</Text>
             <TouchableOpacity
               style={styles.retryBtn}
-              onPress={() => loadConversationForTopic(selectedTopic)}
+              onPress={() => loadConversationForTopic('TICKET_INFO')}
               activeOpacity={0.8}
             >
               <RefreshCw size={16} color="#FFFFFF" />
@@ -649,7 +694,7 @@ export default function EventChatScreen() {
                     <Text style={[styles.messageText, isMe ? styles.textUser : styles.textOrganizer]}>
                       {item.body}
                     </Text>
-                    <Text style={styles.messageTime}>
+                    <Text style={[styles.messageTime, isMe ? styles.messageTimeUser : styles.messageTimeOrganizer]}>
                       {item.createdAt ? new Date(item.createdAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : ''}
                       {item.status === 'sending' ? ' • Đang gửi...' : ''}
                       {item.status === 'error' ? ' • Lỗi' : ''}
@@ -667,6 +712,23 @@ export default function EventChatScreen() {
             }
           />
         )}
+
+        {/* Quick Question Suggestion Chips (above input bar) */}
+        <View style={styles.topicsContainer}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.topicsScroll}>
+            {QUICK_QUESTION_CHIPS.map((chip) => (
+              <TouchableOpacity
+                key={chip.id}
+                style={styles.topicChip}
+                onPress={() => handleSendMessage(chip.prompt)}
+                disabled={sending || loading || !conversationId || !user?.id}
+                activeOpacity={0.7}
+              >
+                <Text style={styles.topicChipText}>{chip.label}</Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        </View>
 
         {/* Input Bar */}
         <View style={styles.inputContainer}>
@@ -692,7 +754,7 @@ export default function EventChatScreen() {
               styles.sendBtn,
               isSendDisabled && styles.sendBtnDisabled,
             ]}
-            onPress={handleSendMessage}
+            onPress={() => handleSendMessage()}
             disabled={isSendDisabled}
             activeOpacity={0.8}
             accessibilityLabel="Gửi tin nhắn"
@@ -746,30 +808,25 @@ const styles = StyleSheet.create({
     gap: 6,
     marginTop: 2,
   },
+  statusDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+  },
   onlineDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
     backgroundColor: '#10B981',
+  },
+  offlineDot: {
+    backgroundColor: '#94A3B8',
   },
   statusText: {
     fontSize: 11,
     color: '#64748B',
   },
-  botIconCircle: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: '#EEF2FF',
-    borderWidth: 1,
-    borderColor: '#C7D2FE',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   topicsContainer: {
     backgroundColor: '#FFFFFF',
-    borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
+    borderTopWidth: 1,
+    borderTopColor: '#E2E8F0',
     paddingVertical: 8,
   },
   topicsScroll: {
@@ -784,17 +841,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#E2E8F0',
   },
-  topicChipActive: {
-    backgroundColor: '#4F46E5',
-    borderColor: '#4F46E5',
-  },
   topicChipText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#64748B',
-  },
-  topicChipTextActive: {
-    color: '#FFFFFF',
+    color: '#475569',
   },
   messagesContainer: {
     padding: 16,
@@ -894,9 +944,15 @@ const styles = StyleSheet.create({
   },
   messageTime: {
     fontSize: 10,
-    color: '#64748B',
+    fontWeight: '500',
     marginTop: 4,
     alignSelf: 'flex-end',
+  },
+  messageTimeUser: {
+    color: '#C7D2FE',
+  },
+  messageTimeOrganizer: {
+    color: '#64748B',
   },
   centerBox: {
     flex: 1,

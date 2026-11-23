@@ -1,17 +1,16 @@
 /**
  * Change Password Screen (Milestone 5)
- * Implements authoritative backend OTP password reset contract
- * POST /api/v1/auth/forgot-password & POST /api/v1/auth/reset-password
+ * Implements authoritative backend change-password contract:
+ * POST /api/v1/auth/change-password ({ currentPassword, newPassword })
  */
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   StyleSheet,
   View,
   Text,
   TextInput,
   TouchableOpacity,
-  SafeAreaView,
   StatusBar,
   ScrollView,
   ActivityIndicator,
@@ -19,109 +18,60 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import {
   ArrowLeft,
   Lock,
   Eye,
   EyeOff,
-  Check,
-  X,
   ShieldCheck,
-  Mail,
-  KeyRound,
 } from 'lucide-react-native';
 import { useAuth } from '../../features/auth/useAuth';
 import { userService } from '../../services/userService';
 
 export default function ChangePasswordScreen() {
   const router = useRouter();
-  const { user, logout } = useAuth();
+  const { logout } = useAuth();
 
-  const userEmail = user?.email || '';
-
-  const [otp, setOtp] = useState<string>('');
+  const [currentPassword, setCurrentPassword] = useState<string>('');
   const [newPassword, setNewPassword] = useState<string>('');
   const [confirmPassword, setConfirmPassword] = useState<string>('');
 
+  const [showCurrent, setShowCurrent] = useState<boolean>(false);
   const [showNew, setShowNew] = useState<boolean>(false);
   const [showConfirm, setShowConfirm] = useState<boolean>(false);
 
-  const [sendingOtp, setSendingOtp] = useState<boolean>(false);
-  const [otpSent, setOtpSent] = useState<boolean>(false);
-  const [countdown, setCountdown] = useState<number>(0);
-
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [currentPasswordInvalid, setCurrentPasswordInvalid] = useState<boolean>(false);
 
-  // Countdown timer for OTP resend
-  useEffect(() => {
-    if (countdown <= 0) return;
-    const timer = setInterval(() => {
-      setCountdown((prev) => (prev > 0 ? prev - 1 : 0));
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [countdown]);
-
-  // Password rules validation
+  // Aligns with backend ChangePasswordRequest (@NotBlank currentPassword, @Size(min=6, max=72) newPassword)
   const rules = useMemo(() => {
     return {
-      minLength: newPassword.length >= 8,
-      hasUpper: /[A-Z]/.test(newPassword),
-      hasLower: /[a-z]/.test(newPassword),
-      hasNumber: /[0-9]/.test(newPassword),
+      hasCurrent: currentPassword.trim().length > 0,
+      validLength: newPassword.length >= 6 && newPassword.length <= 72,
       matchesConfirm: newPassword.length > 0 && newPassword === confirmPassword,
-      validOtp: otp.trim().length === 6,
     };
-  }, [newPassword, confirmPassword, otp]);
+  }, [currentPassword, newPassword, confirmPassword]);
 
-  const isFormValid =
-    rules.validOtp &&
-    rules.minLength &&
-    rules.hasUpper &&
-    rules.hasLower &&
-    rules.hasNumber &&
-    rules.matchesConfirm;
-
-  const handleRequestOtp = async () => {
-    if (!userEmail) {
-      setErrorMsg('Không tìm thấy thông tin email tài khoản.');
-      return;
-    }
-
-    setSendingOtp(true);
-    setErrorMsg(null);
-
-    try {
-      await userService.requestPasswordResetOtp(userEmail);
-      setOtpSent(true);
-      setCountdown(60);
-      Alert.alert(
-        'Mã OTP đã được gửi',
-        `Mã xác nhận 6 số đã được gửi đến email ${userEmail}. Vui lòng kiểm tra hộp thư.`
-      );
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Không thể gửi mã OTP.';
-      setErrorMsg(msg);
-    } finally {
-      setSendingOtp(false);
-    }
-  };
+  const isFormValid = rules.hasCurrent && rules.validLength && rules.matchesConfirm;
 
   const handleSubmit = async () => {
     if (!isFormValid) {
-      setErrorMsg('Vui lòng nhập mã OTP 6 số và đáp ứng đủ các tiêu chuẩn mật khẩu.');
+      setErrorMsg('Vui lòng nhập đầy đủ mật khẩu hiện tại và mật khẩu mới hợp lệ.');
       return;
     }
 
     setSubmitting(true);
     setErrorMsg(null);
+    setCurrentPasswordInvalid(false);
 
     try {
-      await userService.resetPasswordWithOtp(userEmail, otp.trim(), newPassword);
+      await userService.changePassword(currentPassword, newPassword);
 
-      // Backend revokes all active refresh tokens and sessions upon password reset.
-      // Purge local session and redirect user to login screen:
+      // Backend revokes all active refresh tokens when no refresh cookie is present (mobile client).
+      // Purge local session and redirect user to login screen.
       await logout();
 
       Alert.alert(
@@ -136,6 +86,9 @@ export default function ChangePasswordScreen() {
       );
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Đổi mật khẩu thất bại.';
+      if (msg.toLowerCase().includes('mật khẩu hiện tại')) {
+        setCurrentPasswordInvalid(true);
+      }
       setErrorMsg(msg);
     } finally {
       setSubmitting(false);
@@ -166,9 +119,9 @@ export default function ChangePasswordScreen() {
         <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
           {/* Security Notice */}
           <View style={styles.noticeBox}>
-            <Text style={styles.noticeTitle}>Xác thực bảo mật qua Email</Text>
+            <Text style={styles.noticeTitle}>Bảo mật tài khoản</Text>
             <Text style={styles.noticeText}>
-              Để đảm bảo an toàn tuyệt đối cho tài khoản, hệ thống sẽ gửi mã OTP gồm 6 chữ số đến email đã đăng ký của bạn để xác thực yêu cầu đổi mật khẩu.
+              Nhập mật khẩu hiện tại để xác thực và thiết lập mật khẩu mới. Sau khi đổi mật khẩu, bạn sẽ cần đăng nhập lại trên thiết bị này.
             </Text>
           </View>
 
@@ -178,54 +131,35 @@ export default function ChangePasswordScreen() {
             </View>
           )}
 
-          {/* Account Email (Read-only) */}
+          {/* Current Password */}
           <View style={styles.inputGroup}>
-            <Text style={styles.label}>Email tài khoản</Text>
-            <View style={[styles.inputBox, styles.inputBoxDisabled]}>
-              <Mail size={18} color="#64748B" />
-              <TextInput
-                style={[styles.input, styles.inputDisabled]}
-                value={userEmail}
-                editable={false}
-              />
-            </View>
-          </View>
-
-          {/* OTP Request & Input */}
-          <View style={styles.inputGroup}>
-            <View style={styles.otpLabelRow}>
-              <Text style={styles.label}>Mã xác thực OTP (6 số) *</Text>
-              <TouchableOpacity
-                onPress={handleRequestOtp}
-                disabled={sendingOtp || countdown > 0}
-                style={[styles.otpRequestBtn, (sendingOtp || countdown > 0) && styles.btnDisabled]}
-              >
-                {sendingOtp ? (
-                  <ActivityIndicator size="small" color="#818CF8" />
-                ) : (
-                  <Text style={styles.otpRequestBtnText}>
-                    {countdown > 0 ? `Gửi lại (${countdown}s)` : otpSent ? 'Gửi lại mã' : 'Nhận mã OTP'}
-                  </Text>
-                )}
-              </TouchableOpacity>
-            </View>
-            <View style={styles.inputBox}>
-              <KeyRound size={18} color="#818CF8" />
+            <Text style={styles.label}>
+              Mật khẩu hiện tại <Text style={styles.requiredMark}>*</Text>
+            </Text>
+            <View style={[styles.inputBox, currentPasswordInvalid && styles.inputBoxError]}>
+              <Lock size={18} color={currentPasswordInvalid ? '#EF4444' : '#818CF8'} />
               <TextInput
                 style={styles.input}
-                placeholder="Nhập mã 6 chữ số..."
+                placeholder="Nhập mật khẩu hiện tại..."
                 placeholderTextColor="#64748B"
-                value={otp}
-                onChangeText={setOtp}
-                keyboardType="number-pad"
-                maxLength={6}
+                value={currentPassword}
+                onChangeText={(text) => {
+                  setCurrentPassword(text);
+                  if (currentPasswordInvalid) setCurrentPasswordInvalid(false);
+                }}
+                secureTextEntry={!showCurrent}
               />
+              <TouchableOpacity onPress={() => setShowCurrent((prev) => !prev)}>
+                {showCurrent ? <EyeOff size={18} color="#94A3B8" /> : <Eye size={18} color="#94A3B8" />}
+              </TouchableOpacity>
             </View>
           </View>
 
           {/* New Password */}
           <View style={styles.inputGroup}>
-            <Text style={styles.label}>Mật khẩu mới *</Text>
+            <Text style={styles.label}>
+              Mật khẩu mới <Text style={styles.requiredMark}>*</Text>
+            </Text>
             <View style={styles.inputBox}>
               <Lock size={18} color="#818CF8" />
               <TextInput
@@ -235,6 +169,7 @@ export default function ChangePasswordScreen() {
                 value={newPassword}
                 onChangeText={setNewPassword}
                 secureTextEntry={!showNew}
+                maxLength={72}
               />
               <TouchableOpacity onPress={() => setShowNew((prev) => !prev)}>
                 {showNew ? <EyeOff size={18} color="#94A3B8" /> : <Eye size={18} color="#94A3B8" />}
@@ -244,7 +179,9 @@ export default function ChangePasswordScreen() {
 
           {/* Confirm Password */}
           <View style={styles.inputGroup}>
-            <Text style={styles.label}>Xác nhận mật khẩu mới *</Text>
+            <Text style={styles.label}>
+              Xác nhận mật khẩu mới <Text style={styles.requiredMark}>*</Text>
+            </Text>
             <View style={styles.inputBox}>
               <Lock size={18} color="#818CF8" />
               <TextInput
@@ -254,57 +191,11 @@ export default function ChangePasswordScreen() {
                 value={confirmPassword}
                 onChangeText={setConfirmPassword}
                 secureTextEntry={!showConfirm}
+                maxLength={72}
               />
               <TouchableOpacity onPress={() => setShowConfirm((prev) => !prev)}>
                 {showConfirm ? <EyeOff size={18} color="#94A3B8" /> : <Eye size={18} color="#94A3B8" />}
               </TouchableOpacity>
-            </View>
-          </View>
-
-          {/* Password Strength Checklist */}
-          <View style={styles.rulesBox}>
-            <Text style={styles.rulesTitle}>Tiêu chuẩn mật khẩu an toàn:</Text>
-
-            <View style={styles.ruleRow}>
-              {rules.minLength ? <Check size={16} color="#10B981" /> : <X size={16} color="#64748B" />}
-              <Text style={[styles.ruleText, rules.minLength && styles.ruleTextValid]}>
-                Tối thiểu 8 ký tự
-              </Text>
-            </View>
-
-            <View style={styles.ruleRow}>
-              {rules.hasUpper ? <Check size={16} color="#10B981" /> : <X size={16} color="#64748B" />}
-              <Text style={[styles.ruleText, rules.hasUpper && styles.ruleTextValid]}>
-                Chứa ít nhất 1 chữ in hoa (A-Z)
-              </Text>
-            </View>
-
-            <View style={styles.ruleRow}>
-              {rules.hasLower ? <Check size={16} color="#10B981" /> : <X size={16} color="#64748B" />}
-              <Text style={[styles.ruleText, rules.hasLower && styles.ruleTextValid]}>
-                Chứa ít nhất 1 chữ in thường (a-z)
-              </Text>
-            </View>
-
-            <View style={styles.ruleRow}>
-              {rules.hasNumber ? <Check size={16} color="#10B981" /> : <X size={16} color="#64748B" />}
-              <Text style={[styles.ruleText, rules.hasNumber && styles.ruleTextValid]}>
-                Chứa ít nhất 1 chữ số (0-9)
-              </Text>
-            </View>
-
-            <View style={styles.ruleRow}>
-              {rules.matchesConfirm ? <Check size={16} color="#10B981" /> : <X size={16} color="#64748B" />}
-              <Text style={[styles.ruleText, rules.matchesConfirm && styles.ruleTextValid]}>
-                Khớp với mật khẩu xác nhận
-              </Text>
-            </View>
-
-            <View style={styles.ruleRow}>
-              {rules.validOtp ? <Check size={16} color="#10B981" /> : <X size={16} color="#64748B" />}
-              <Text style={[styles.ruleText, rules.validOtp && styles.ruleTextValid]}>
-                Đã nhập mã OTP 6 số
-              </Text>
             </View>
           </View>
 
@@ -394,27 +285,14 @@ const styles = StyleSheet.create({
   inputGroup: {
     gap: 8,
   },
-  otpLabelRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  otpRequestBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  otpRequestBtnText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#4F46E5',
-  },
-  btnDisabled: {
-    opacity: 0.5,
-  },
   label: {
     fontSize: 13,
     fontWeight: '600',
     color: '#334155',
+  },
+  requiredMark: {
+    color: '#EF4444',
+    fontWeight: '700',
   },
   inputBox: {
     flexDirection: 'row',
@@ -427,44 +305,14 @@ const styles = StyleSheet.create({
     borderColor: '#E2E8F0',
     gap: 10,
   },
-  inputBoxDisabled: {
-    backgroundColor: '#F1F5F9',
-    borderColor: '#E2E8F0',
+  inputBoxError: {
+    borderColor: '#EF4444',
   },
   input: {
     flex: 1,
     fontSize: 14,
     color: '#0F172A',
     padding: 0,
-  },
-  inputDisabled: {
-    color: '#64748B',
-  },
-  rulesBox: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    gap: 8,
-  },
-  rulesTitle: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#334155',
-    marginBottom: 2,
-  },
-  ruleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  ruleText: {
-    fontSize: 12,
-    color: '#64748B',
-  },
-  ruleTextValid: {
-    color: '#059669',
   },
   submitBtn: {
     flexDirection: 'row',

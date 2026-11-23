@@ -236,6 +236,31 @@ export const chatService = {
   },
 
   /**
+   * Fetches conversation detail and resolves the partner/organizer user ID for presence tracking.
+   * Authoritative backend endpoint: GET /api/v1/chat/conversations/{id}
+   */
+  async getConversationDetail(conversationId: string): Promise<{ organizerId?: string }> {
+    if (!conversationId) return {};
+    try {
+      const res = await apiRequest<{
+        conversation?: { organizer_id?: string; organizerId?: string };
+        participants?: { user_id?: string; userId?: string; role?: string }[];
+      }>(API_ENDPOINTS.CHAT.CONVERSATION_DETAIL(conversationId), { method: 'GET' });
+
+      const organizerParticipant = res?.participants?.find((p) => p.role === 'ORGANIZER');
+      const organizerId =
+        res?.conversation?.organizer_id ||
+        res?.conversation?.organizerId ||
+        organizerParticipant?.user_id ||
+        organizerParticipant?.userId;
+
+      return { organizerId };
+    } catch {
+      return {};
+    }
+  },
+
+  /**
    * Marks messages in a conversation as read up to sequence `seq`.
    * Authoritative backend endpoint: POST /api/v1/chat/conversations/{id}/read
    */

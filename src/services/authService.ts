@@ -194,6 +194,26 @@ export const authService = {
   },
 
   /**
+   * Changes the password for the currently signed-in user.
+   * Backend endpoint revokes all other sessions (or all sessions if no refresh cookie is present).
+   */
+  async changePassword(
+    currentPassword: string,
+    newPassword: string
+  ): Promise<{ message: string }> {
+    const raw = await apiRequest<string | { message: string }>(
+      API_ENDPOINTS.AUTH.CHANGE_PASSWORD,
+      {
+        method: 'POST',
+        body: JSON.stringify({ currentPassword, newPassword }),
+      }
+    );
+
+    const message = typeof raw === 'string' ? raw : raw?.message || 'Password changed successfully';
+    return { message };
+  },
+
+  /**
    * Logs out the user on the server and cleans up local tokens and cache.
    * Aborts in-flight network requests and advances session generation immediately.
    */

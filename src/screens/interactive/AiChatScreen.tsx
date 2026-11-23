@@ -18,7 +18,6 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
-  SafeAreaView,
   StatusBar,
   FlatList,
   KeyboardAvoidingView,
@@ -26,6 +25,7 @@ import {
   ActivityIndicator,
   ScrollView,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   ArrowLeft,
@@ -37,19 +37,17 @@ import {
   ThumbsUp,
   ThumbsDown,
   RotateCcw,
-  X,
   BookOpen,
 } from 'lucide-react-native';
 import { aiService, AI_DEFAULT_SUGGESTIONS } from '../../services/aiService';
 import { chatSocket } from '../../services/chatSocket';
-import { ChatMessage, AiUsageResponse, AiRunProjection } from '../../types/backendDtos';
+import { ChatMessage, AiUsageResponse } from '../../types/backendDtos';
 import { useAuth } from '../../features/auth/useAuth';
 
 export default function AiChatScreen() {
   const router = useRouter();
-  const { eventId, initialPrompt } = useLocalSearchParams<{
+  const { eventId } = useLocalSearchParams<{
     eventId?: string;
-    initialPrompt?: string;
   }>();
   const { user } = useAuth();
 
@@ -58,10 +56,9 @@ export default function AiChatScreen() {
   const [inputText, setInputText] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(true);
   const [sending, setSending] = useState<boolean>(false);
-  const [runStatus, setRunStatus] = useState<string | null>(null);
-  const [activeRun, setActiveRun] = useState<AiRunProjection | null>(null);
   const [usage, setUsage] = useState<AiUsageResponse | null>(null);
   const [ratedMessages, setRatedMessages] = useState<Record<string, 'HELPFUL' | 'NOT_HELPFUL'>>({});
+  const [feedbackErrorId, setFeedbackErrorId] = useState<string | null>(null);
 
   const flatListRef = useRef<FlatList<ChatMessage>>(null);
 
@@ -86,7 +83,6 @@ export default function AiChatScreen() {
 
       setInputText('');
       setSending(true);
-      setRunStatus('QUEUED');
 
       const tempUserMsg: ChatMessage = {
         id: `temp_${Date.now()}`,
@@ -100,13 +96,7 @@ export default function AiChatScreen() {
       setMessages((prev) => [...prev, tempUserMsg]);
 
       try {
-        const result = await aiService.askAi(activeConvId, text, eventId, {
-          onStatusChange: (status) => setRunStatus(status),
-        });
-
-        if (result.run) {
-          setActiveRun(result.run);
-        }
+        const result = await aiService.askAi(activeConvId, text, eventId);
 
         setMessages((prev) => {
           const filtered = prev.filter((m) => m.id !== tempUserMsg.id);
@@ -133,19 +123,15 @@ export default function AiChatScreen() {
             createdAt: new Date().toISOString(),
             status: 'error',
             senderRole: 'ASSISTANT',
-            senderName: 'Prestige AI Assistant',
+            senderName: 'Prestige Planner AI Assistant',
           },
         ]);
       } finally {
         setSending(false);
-        setRunStatus(null);
       }
     },
     [inputText, conversationId, sending, eventId]
   );
-
-  const handleSendRef = useRef(handleSend);
-  handleSendRef.current = handleSend;
 
   // Acquire Socket.IO connection for authenticated user (matches Web useAiConversation)
   useEffect(() => {
@@ -177,7 +163,7 @@ export default function AiChatScreen() {
             conversationId,
             body: msg.body,
             senderRole: 'ASSISTANT',
-            senderName: 'Prestige AI Assistant',
+            senderName: 'Prestige Planner AI Assistant',
             createdAt: msg.created_at || msg.createdAt || new Date().toISOString(),
             status: 'sent',
             seq: msg.seq,
@@ -187,22 +173,11 @@ export default function AiChatScreen() {
           return [...prev, newAiMsg];
         });
         setSending(false);
-        setRunStatus(null);
-      }
-    });
-
-    const unsubStatus = chatSocket.on('ai:status', (data: any) => {
-      if (
-        (data?.conversation_id === conversationId || data?.conversationId === conversationId) &&
-        data?.status
-      ) {
-        setRunStatus(data.status);
       }
     });
 
     return () => {
       unsubMsg();
-      unsubStatus();
     };
   }, [conversationId]);
 
@@ -210,7 +185,6 @@ export default function AiChatScreen() {
   useEffect(() => {
     let isMounted = true;
     const userName = user?.fullName || 'bạn';
-    const initialText = initialPrompt?.trim();
 
     const initSession = async () => {
       if (!user) {
@@ -237,18 +211,14 @@ export default function AiChatScreen() {
             body:
               'Xin chào **' +
               userName +
-              '**! 👋 Tôi là trợ lý ảo **Prestige AI**.\n\n' +
+              '**! 👋 Tôi là trợ lý ảo **Prestige Planner AI**.\n\n' +
               'Tôi có thể giải đáp thắc mắc về sự kiện, hướng dẫn đặt vé, thanh toán VietQR và hướng dẫn check-in tại cổng.',
             createdAt: new Date().toISOString(),
             status: 'sent',
             senderRole: 'ASSISTANT',
-            senderName: 'Prestige AI Assistant',
+            senderName: 'Prestige Planner AI Assistant',
           };
           setMessages([welcomeMsg]);
-        }
-
-        if (initialText) {
-          handleSendRef.current(initialText, conv.id);
         }
       } catch {
         if (isMounted) {
@@ -260,7 +230,7 @@ export default function AiChatScreen() {
               createdAt: new Date().toISOString(),
               status: 'error',
               senderRole: 'ASSISTANT',
-              senderName: 'Prestige AI Assistant',
+              senderName: 'Prestige Planner AI Assistant',
             },
           ]);
         }
@@ -275,28 +245,21 @@ export default function AiChatScreen() {
     return () => {
       isMounted = false;
     };
-  }, [eventId, user, user?.fullName, initialPrompt, fetchUsage]);
+  }, [eventId, user, user?.fullName, fetchUsage]);
 
-  // Cancel in-progress AI run
-  const handleCancelRun = async () => {
-    if (conversationId && activeRun?.id) {
-      await aiService.cancelAiRun(conversationId, activeRun.id);
-    }
-    setSending(false);
-    setRunStatus(null);
-  };
-
-  // Submit feedback rating to backend
-  const handleFeedback = async (msgId: string, runId: string, rating: 'HELPFUL' | 'NOT_HELPFUL') => {
-    setRatedMessages((prev) => ({ ...prev, [msgId]: rating }));
+  // Submit feedback rating to backend; only mark rated if backend confirms success
+  const handleFeedback = async (msgId: string, runId: string | undefined, rating: 'HELPFUL' | 'NOT_HELPFUL') => {
+    if (!runId) return;
+    setFeedbackErrorId(null);
     try {
       await aiService.submitFeedback({
         runId,
         rating,
         reasonCode: rating === 'NOT_HELPFUL' ? 'INCORRECT' : undefined,
       });
+      setRatedMessages((prev) => ({ ...prev, [msgId]: rating }));
     } catch {
-      // Non-blocking
+      setFeedbackErrorId(msgId);
     }
   };
 
@@ -322,7 +285,7 @@ export default function AiChatScreen() {
           <View style={styles.headerTitleContainer}>
             <View style={styles.aiBadge}>
               <Bot size={16} color="#7C3AED" />
-              <Text style={styles.aiBadgeText}>Prestige AI</Text>
+              <Text style={styles.aiBadgeText}>Prestige Planner AI</Text>
             </View>
           </View>
           <View style={{ width: 36 }} />
@@ -334,7 +297,7 @@ export default function AiChatScreen() {
           </View>
           <Text style={styles.authGateTitle}>Đăng nhập để trò chuyện với AI</Text>
           <Text style={styles.authGateSubtitle}>
-            Trợ lý ảo Prestige AI hỗ trợ giải đáp thắc mắc sự kiện, đặt vé và thanh toán 24/7 dành riêng cho thành viên.
+            Trợ lý ảo Prestige Planner AI hỗ trợ giải đáp thắc mắc sự kiện, đặt vé và thanh toán 24/7 dành riêng cho thành viên.
           </Text>
           <TouchableOpacity
             style={styles.authGateLoginBtn}
@@ -368,7 +331,7 @@ export default function AiChatScreen() {
         <View style={styles.headerTitleContainer}>
           <View style={styles.aiBadge}>
             <Bot size={16} color="#7C3AED" />
-            <Text style={styles.aiBadgeText}>Prestige AI</Text>
+            <Text style={styles.aiBadgeText}>Prestige Planner AI</Text>
             {usage !== null && (
               <View style={styles.quotaPill}>
                 <Text style={styles.quotaPillText}>{usage.remainingRuns} lượt</Text>
@@ -438,31 +401,36 @@ export default function AiChatScreen() {
                     {/* Feedback Rating & Handover Actions for AI Responses */}
                     {!isUser && item.id !== 'ai_welcome' && item.status !== 'error' && (
                       <View style={styles.feedbackFooter}>
-                        <View style={styles.feedbackButtons}>
-                          {rating ? (
-                            <Text style={styles.ratedText}>
-                              {rating === 'HELPFUL' ? '✓ Đã đánh giá hữu ích' : '✓ Cảm ơn góp ý của bạn'}
-                            </Text>
-                          ) : (
-                            <>
-                              <Text style={styles.feedbackPrompt}>Câu trả lời có ích?</Text>
-                              <TouchableOpacity
-                                style={styles.thumbBtn}
-                                onPress={() => handleFeedback(item.id, item.runId || item.id, 'HELPFUL')}
-                                activeOpacity={0.7}
-                              >
-                                <ThumbsUp size={14} color="#64748B" />
-                              </TouchableOpacity>
-                              <TouchableOpacity
-                                style={styles.thumbBtn}
-                                onPress={() => handleFeedback(item.id, item.runId || item.id, 'NOT_HELPFUL')}
-                                activeOpacity={0.7}
-                              >
-                                <ThumbsDown size={14} color="#64748B" />
-                              </TouchableOpacity>
-                            </>
-                          )}
-                        </View>
+                        {Boolean(item.runId) && (
+                          <View style={styles.feedbackButtons}>
+                            {rating ? (
+                              <Text style={styles.ratedText}>
+                                {rating === 'HELPFUL' ? '✓ Đã đánh giá hữu ích' : '✓ Cảm ơn góp ý của bạn'}
+                              </Text>
+                            ) : (
+                              <>
+                                <Text style={styles.feedbackPrompt}>Câu trả lời có ích?</Text>
+                                <TouchableOpacity
+                                  style={styles.thumbBtn}
+                                  onPress={() => handleFeedback(item.id, item.runId, 'HELPFUL')}
+                                  activeOpacity={0.7}
+                                >
+                                  <ThumbsUp size={14} color="#64748B" />
+                                </TouchableOpacity>
+                                <TouchableOpacity
+                                  style={styles.thumbBtn}
+                                  onPress={() => handleFeedback(item.id, item.runId, 'NOT_HELPFUL')}
+                                  activeOpacity={0.7}
+                                >
+                                  <ThumbsDown size={14} color="#64748B" />
+                                </TouchableOpacity>
+                                {feedbackErrorId === item.id && (
+                                  <Text style={styles.feedbackErrorText}>Gửi thất bại, thử lại</Text>
+                                )}
+                              </>
+                            )}
+                          </View>
+                        )}
 
                         <View style={styles.handoverPrompt}>
                           <TouchableOpacity
@@ -506,25 +474,15 @@ export default function AiChatScreen() {
             }}
             ListFooterComponent={
               sending ? (
-                <View style={styles.typingIndicator}>
-                  <Bot size={16} color="#7C3AED" />
-                  <Text style={styles.typingText}>
-                    {runStatus === 'RUNNING'
-                      ? 'Prestige AI đang suy nghĩ...'
-                      : runStatus === 'QUEUED'
-                      ? 'Đang xếp hàng yêu cầu...'
-                      : 'Đang xử lý câu trả lời...'}
-                  </Text>
-                  <ActivityIndicator size="small" color="#7C3AED" />
-
-                  <TouchableOpacity
-                    style={styles.cancelButton}
-                    onPress={handleCancelRun}
-                    activeOpacity={0.7}
-                  >
-                    <X size={13} color="#64748B" />
-                    <Text style={styles.cancelButtonText}>Hủy</Text>
-                  </TouchableOpacity>
+                <View style={[styles.messageRow, styles.assistantRow]}>
+                  <View style={styles.botAvatar}>
+                    <Bot size={18} color="#FFFFFF" />
+                  </View>
+                  <View style={[styles.bubble, styles.assistantBubble, styles.typingBubble]}>
+                    <Text style={styles.typingText}>
+                      Prestige Planner AI đang suy nghĩ...
+                    </Text>
+                  </View>
                 </View>
               ) : null
             }
@@ -756,6 +714,10 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#059669',
   },
+  feedbackErrorText: {
+    fontSize: 11,
+    color: '#DC2626',
+  },
   handoverPrompt: {
     marginTop: 2,
   },
@@ -784,35 +746,16 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#DC2626',
   },
-  typingIndicator: {
+  typingBubble: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexWrap: 'wrap',
     gap: 8,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    backgroundColor: '#FFFFFF',
-    alignSelf: 'flex-start',
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    marginTop: 4,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
   },
   typingText: {
     fontSize: 13,
-    color: '#64748B',
-  },
-  cancelButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 2,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
-    backgroundColor: '#F1F5F9',
-    marginLeft: 4,
-  },
-  cancelButtonText: {
-    fontSize: 11,
     color: '#64748B',
   },
   suggestionsContainer: {

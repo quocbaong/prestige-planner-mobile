@@ -9,7 +9,6 @@ import {
   View,
   Text,
   TouchableOpacity,
-  SafeAreaView,
   StatusBar,
   ScrollView,
   Share,
@@ -17,6 +16,7 @@ import {
   TextInput,
   Alert,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   ArrowLeft,
@@ -24,7 +24,6 @@ import {
   Share2,
   Calendar,
   MapPin,
-  Ticket as TicketIcon,
   AlertTriangle,
   Info,
   XCircle,
@@ -322,7 +321,6 @@ export default function TicketDetailScreen() {
             <View style={styles.statusBadgeRow}>
               {renderStatusBadge()}
               <View style={styles.tierTag}>
-                <TicketIcon size={12} color="#6366F1" />
                 <Text style={styles.tierTagText}>{ticketTypeName}</Text>
               </View>
             </View>
@@ -360,7 +358,7 @@ export default function TicketDetailScreen() {
                 <Text style={styles.fieldLabel}>Mã vé</Text>
                 <TouchableOpacity onPress={handleCopyCode}>
                   <Text style={styles.fieldCode}>{ticketCode}</Text>
-                  <Text style={styles.copyNotice}>{copiedCode ? 'Đã chép' : 'Chép mã'}</Text>
+                  {copiedCode && <Text style={styles.copyNotice}>Đã chép</Text>}
                 </TouchableOpacity>
               </View>
             </View>
@@ -412,31 +410,33 @@ export default function TicketDetailScreen() {
               </View>
             )}
 
-            {/* Transfer action button if active & not assigned & not used */}
-            {!isCancelled && !isRefunded && !isPending && !isUsed && !assignment && (
-              <TouchableOpacity
-                style={styles.transferCtaBtn}
-                onPress={handleOpenTransferModal}
-                activeOpacity={0.85}
-              >
-                <Send size={16} color="#4F46E5" />
-                <Text style={styles.transferCtaBtnText}>Chuyển vé này cho bạn bè</Text>
-              </TouchableOpacity>
-            )}
+            <View style={styles.ctaGroup}>
+              {/* Transfer action button if active & not assigned & not used */}
+              {!isCancelled && !isRefunded && !isPending && !isUsed && !assignment && (
+                <TouchableOpacity
+                  style={styles.transferCtaBtn}
+                  onPress={handleOpenTransferModal}
+                  activeOpacity={0.85}
+                >
+                  <Send size={16} color="#4F46E5" />
+                  <Text style={styles.transferCtaBtnText}>Chuyển vé này cho bạn bè</Text>
+                </TouchableOpacity>
+              )}
 
-            {/* CTA: Open QR check-in */}
-            {!isCancelled && !isRefunded && !isPending && !assignment && (
-              <TouchableOpacity
-                style={[styles.qrCtaBtn, isUsed && styles.qrCtaBtnUsed]}
-                onPress={handleOpenQr}
-                activeOpacity={0.85}
-              >
-                <QrCode size={20} color="#FFFFFF" />
-                <Text style={styles.qrCtaBtnText}>
-                  {isUsed ? 'Xem lại mã QR đã quét' : 'Mở mã QR Check-in tại cổng'}
-                </Text>
-              </TouchableOpacity>
-            )}
+              {/* CTA: Open QR check-in */}
+              {!isCancelled && !isRefunded && !isPending && !assignment && (
+                <TouchableOpacity
+                  style={[styles.qrCtaBtn, isUsed && styles.qrCtaBtnUsed]}
+                  onPress={handleOpenQr}
+                  activeOpacity={0.85}
+                >
+                  <QrCode size={20} color="#FFFFFF" />
+                  <Text style={styles.qrCtaBtnText}>
+                    {isUsed ? 'Xem lại mã QR đã quét' : 'Mở mã QR Check-in tại cổng'}
+                  </Text>
+                </TouchableOpacity>
+              )}
+            </View>
           </View>
         </View>
 
@@ -460,14 +460,7 @@ export default function TicketDetailScreen() {
         {/* AI Assistant Help for Ticket */}
         <TouchableOpacity
           style={styles.aiTicketHelpBtn}
-          onPress={() =>
-            router.push({
-              pathname: '/ai/chat',
-              params: {
-                initialPrompt: `Tôi cần trợ giúp về vé ${ticketCode} (${eventTitle}) và quy trình check-in`,
-              },
-            })
-          }
+          onPress={() => router.push('/ai/chat')}
           activeOpacity={0.85}
         >
           <View style={styles.aiTicketHelpLeft}>
@@ -819,6 +812,9 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     paddingVertical: 14,
     gap: 8,
+  },
+  ctaGroup: {
+    gap: 10,
   },
   qrCtaBtnUsed: {
     backgroundColor: '#94A3B8',

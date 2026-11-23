@@ -28,15 +28,66 @@ export const userService = {
       throw new Error('Họ và tên không được để trống.');
     }
 
-    const payload: { fullName: string; phone?: string; address?: string } = {
-      fullName: request.fullName.trim(),
+    const trimmedName = request.fullName.trim();
+    if (trimmedName.length > 200) {
+      throw new Error('Họ và tên không được vượt quá 200 ký tự.');
+    }
+
+    const payload: {
+      fullName: string;
+      phone?: string;
+      address?: string;
+      dob?: string | null;
+      gender?: string;
+      interests?: string;
+      bio?: string;
+    } = {
+      fullName: trimmedName,
     };
 
     if (request.phone !== undefined) {
-      payload.phone = request.phone.trim();
+      const trimmedPhone = request.phone.trim();
+      if (trimmedPhone.length > 20) {
+        throw new Error('Số điện thoại không được vượt quá 20 ký tự.');
+      }
+      payload.phone = trimmedPhone;
     }
     if (request.address !== undefined) {
-      payload.address = request.address.trim();
+      const trimmedAddress = request.address.trim();
+      if (trimmedAddress.length > 1000) {
+        throw new Error('Địa chỉ không được vượt quá 1000 ký tự.');
+      }
+      payload.address = trimmedAddress;
+    }
+    if (request.dob !== undefined) {
+      const trimmedDob = (request.dob || '').trim();
+      if (trimmedDob) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmedDob) || Number.isNaN(Date.parse(trimmedDob))) {
+          throw new Error('Ngày sinh phải đúng định dạng YYYY-MM-DD (ví dụ: 1998-05-20).');
+        }
+        payload.dob = trimmedDob;
+      }
+    }
+    if (request.gender !== undefined) {
+      const trimmedGender = request.gender.trim();
+      if (trimmedGender.length > 20) {
+        throw new Error('Giới tính không được vượt quá 20 ký tự.');
+      }
+      payload.gender = trimmedGender;
+    }
+    if (request.interests !== undefined) {
+      const trimmedInterests = request.interests.trim();
+      if (trimmedInterests.length > 1000) {
+        throw new Error('Sở thích không được vượt quá 1000 ký tự.');
+      }
+      payload.interests = trimmedInterests;
+    }
+    if (request.bio !== undefined) {
+      const trimmedBio = request.bio.trim();
+      if (trimmedBio.length > 2000) {
+        throw new Error('Giới thiệu bản thân không được vượt quá 2000 ký tự.');
+      }
+      payload.bio = trimmedBio;
     }
 
     return await apiRequest<UserProfileResponse>(
@@ -81,6 +132,25 @@ export const userService = {
     }
 
     const res = await authService.resetPassword(email, otp.trim(), newPassword);
+    return { success: true, message: res.message };
+  },
+
+  /**
+   * Changes password for the authenticated user using POST /api/v1/auth/change-password.
+   * Backend validates currentPassword (@NotBlank) and newPassword (@Size(min = 6, max = 72)).
+   */
+  async changePassword(
+    currentPassword: string,
+    newPassword: string
+  ): Promise<{ success: boolean; message: string }> {
+    if (!currentPassword || !currentPassword.trim()) {
+      throw new Error('Vui lòng nhập mật khẩu hiện tại.');
+    }
+    if (!newPassword || newPassword.length < 6 || newPassword.length > 72) {
+      throw new Error('Mật khẩu mới phải từ 6 đến 72 ký tự.');
+    }
+
+    const res = await authService.changePassword(currentPassword, newPassword);
     return { success: true, message: res.message };
   },
 };

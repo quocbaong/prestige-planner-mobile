@@ -4,7 +4,7 @@
  * Displays all active conversations across event organizers and AI Assistant:
  * - Conversation listing with filter pills (All / Unread)
  * - Real-time Socket.IO synchronization for unread counts & new messages
- * - Quick launch banner for Prestige AI Assistant
+ * - Quick launch banner for Prestige Planner AI Assistant
  * - Seamless navigation to specific event conversation (/chat/[eventId])
  */
 
@@ -14,12 +14,12 @@ import {
   View,
   Text,
   TouchableOpacity,
-  SafeAreaView,
   StatusBar,
   FlatList,
   RefreshControl,
   ActivityIndicator,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
 import {
   ArrowLeft,
@@ -137,7 +137,7 @@ export default function ChatInboxScreen() {
         <View style={styles.placeholderIcon} />
       </View>
 
-      {/* Prestige AI Banner Card */}
+      {/* Prestige Planner AI Banner Card */}
       <View style={styles.aiBannerWrapper}>
         <TouchableOpacity
           style={styles.aiBanner}
@@ -150,7 +150,7 @@ export default function ChatInboxScreen() {
             </View>
             <View style={styles.aiBannerText}>
               <View style={styles.aiBadgeRow}>
-                <Text style={styles.aiBannerTitle}>Prestige AI Assistant</Text>
+                <Text style={styles.aiBannerTitle}>Prestige Planner AI Assistant</Text>
                 <View style={styles.onlinePill}>
                   <Text style={styles.onlineText}>24/7</Text>
                 </View>
@@ -480,7 +480,8 @@ const styles = StyleSheet.create({
   },
   timeText: {
     fontSize: 11,
-    color: '#94A3B8',
+    fontWeight: '600',
+    color: '#475569',
   },
   unreadPill: {
     backgroundColor: '#EF4444',
