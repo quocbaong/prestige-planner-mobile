@@ -668,22 +668,22 @@ export default function CheckoutScreen() {
 
             {/* Bank */}
             <View style={styles.infoRow}>
-              <View style={styles.bankRow}>
-                {bankLogoUrl && !bankLogoError ? (
-                  <Image
-                    source={{ uri: bankLogoUrl }}
-                    style={styles.bankLogo}
-                    resizeMode="cover"
-                    onError={() => setBankLogoError(true)}
-                  />
-                ) : (
-                  <View style={styles.bankLogoFallback}>
-                    <Building2 size={18} color="#4F46E5" />
-                  </View>
-                )}
-                <View style={styles.infoCol}>
-                  <Text style={styles.infoLabel}>Ngân hàng thụ hưởng</Text>
-                  <Text style={styles.infoValue}>
+              <View style={styles.infoCol}>
+                <Text style={styles.infoLabel}>Ngân hàng thụ hưởng</Text>
+                <View style={styles.bankValueRow}>
+                  {bankLogoUrl && !bankLogoError ? (
+                    <Image
+                      source={{ uri: bankLogoUrl }}
+                      style={styles.bankLogo}
+                      resizeMode="cover"
+                      onError={() => setBankLogoError(true)}
+                    />
+                  ) : (
+                    <View style={styles.bankLogoFallback}>
+                      <Building2 size={15} color="#4F46E5" />
+                    </View>
+                  )}
+                  <Text style={[styles.infoValue, styles.bankValueText]}>
                     {bankInfo.shortName}
                     <Text style={styles.bankFullName}> — {bankInfo.fullName}</Text>
                   </Text>
@@ -946,24 +946,27 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     fontWeight: '600',
   },
-  bankRow: {
-    flex: 1,
+  bankValueRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 10,
+    marginTop: 2,
+  },
+  bankValueText: {
+    flex: 1,
   },
   bankLogo: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E2E8F0',
   },
   bankLogoFallback: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
     backgroundColor: '#EEF2FF',
     borderWidth: 1,
     borderColor: '#C7D2FE',
