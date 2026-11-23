@@ -110,10 +110,6 @@ export default function ProfileTabScreen() {
           <View style={styles.profileDetails}>
             <Text style={styles.userName}>{user?.fullName || 'Người tham dự'}</Text>
             <View style={styles.roleRow}>
-              <View style={styles.roleBadge}>
-                <ShieldCheck size={14} color="#4F46E5" />
-                <Text style={styles.roleBadgeText}>Role: {user?.role || 'ATTENDEE'}</Text>
-              </View>
               <View style={[styles.networkBadge, isOffline ? styles.bgOffline : styles.bgOnline]}>
                 {isOffline ? <WifiOff size={13} color="#D97706" /> : <Wifi size={13} color="#059669" />}
                 <Text style={[styles.networkText, isOffline ? styles.textOffline : styles.textOnline]}>
@@ -468,20 +464,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-  },
-  roleBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#EEF2FF',
-    paddingVertical: 3,
-    paddingHorizontal: 8,
-    borderRadius: 6,
-    gap: 4,
-  },
-  roleBadgeText: {
-    color: '#4F46E5',
-    fontSize: 11,
-    fontWeight: '600',
   },
   networkBadge: {
     flexDirection: 'row',
