@@ -125,7 +125,6 @@ export default function EventChatScreen() {
 
   // References for concurrency and session guard
   const flatListRef = useRef<FlatList<ChatMessage>>(null);
-  const inputRef = useRef<TextInput>(null);
   const topicRequestIdRef = useRef<number>(0);
   const activeSendIdRef = useRef<number>(0);
   const activeUserRef = useRef<string | undefined>(user?.id);
@@ -426,8 +425,9 @@ export default function EventChatScreen() {
   };
 
   // 5. Send message to conversation
-  const handleSendMessage = async () => {
-    const textToSend = inputText.trim();
+  const handleSendMessage = async (overrideText?: string) => {
+    const isQuickChip = typeof overrideText === 'string';
+    const textToSend = (isQuickChip ? overrideText : inputText).trim();
     if (!textToSend || sending || loading) return;
 
     if (!user?.id) {
@@ -458,7 +458,9 @@ export default function EventChatScreen() {
     };
 
     setMessages((prev) => [...prev, optimisticMessage]);
-    setInputText('');
+    if (!isQuickChip) {
+      setInputText('');
+    }
     setSending(true);
 
     try {
@@ -546,26 +548,6 @@ export default function EventChatScreen() {
         <View style={styles.botIconCircle}>
           <Building size={20} color="#4F46E5" />
         </View>
-      </View>
-
-      {/* Quick Question Suggestion Chips */}
-      <View style={styles.topicsContainer}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.topicsScroll}>
-          {QUICK_QUESTION_CHIPS.map((chip) => (
-            <TouchableOpacity
-              key={chip.id}
-              style={styles.topicChip}
-              onPress={() => {
-                setInputText(chip.prompt);
-                inputRef.current?.focus();
-              }}
-              disabled={sending || loading || !conversationId || !user?.id}
-              activeOpacity={0.7}
-            >
-              <Text style={styles.topicChipText}>{chip.label}</Text>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
       </View>
 
       <KeyboardAvoidingView
@@ -674,10 +656,26 @@ export default function EventChatScreen() {
           />
         )}
 
+        {/* Quick Question Suggestion Chips (above input bar) */}
+        <View style={styles.topicsContainer}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.topicsScroll}>
+            {QUICK_QUESTION_CHIPS.map((chip) => (
+              <TouchableOpacity
+                key={chip.id}
+                style={styles.topicChip}
+                onPress={() => handleSendMessage(chip.prompt)}
+                disabled={sending || loading || !conversationId || !user?.id}
+                activeOpacity={0.7}
+              >
+                <Text style={styles.topicChipText}>{chip.label}</Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        </View>
+
         {/* Input Bar */}
         <View style={styles.inputContainer}>
           <TextInput
-            ref={inputRef}
             style={styles.textInput}
             value={inputText}
             onChangeText={setInputText}
@@ -699,7 +697,7 @@ export default function EventChatScreen() {
               styles.sendBtn,
               isSendDisabled && styles.sendBtnDisabled,
             ]}
-            onPress={handleSendMessage}
+            onPress={() => handleSendMessage()}
             disabled={isSendDisabled}
             activeOpacity={0.8}
             accessibilityLabel="Gửi tin nhắn"
@@ -775,8 +773,8 @@ const styles = StyleSheet.create({
   },
   topicsContainer: {
     backgroundColor: '#FFFFFF',
-    borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
+    borderTopWidth: 1,
+    borderTopColor: '#E2E8F0',
     paddingVertical: 8,
   },
   topicsScroll: {
