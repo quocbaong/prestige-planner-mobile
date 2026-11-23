@@ -250,53 +250,59 @@ export default function SearchScreen() {
     <SafeAreaView style={styles.safeArea}>
       <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
       <View style={styles.container}>
-        {/* Search Header */}
-        <View style={styles.searchHeader}>
-          <TouchableOpacity style={styles.backButton} onPress={() => router.back()} activeOpacity={0.7}>
-            <ArrowLeft size={20} color="#0F172A" />
-          </TouchableOpacity>
-
-          <View style={styles.searchInputContainer}>
-            <Search size={18} color="#64748B" />
-            <TextInput
-              style={styles.input}
-              placeholder="Tìm kiếm sự kiện, địa điểm..."
-              placeholderTextColor="#94A3B8"
-              value={query}
-              onChangeText={handleQueryChange}
-              autoFocus
-              returnKeyType="search"
-            />
-            {query.length > 0 && (
-              <TouchableOpacity
-                style={styles.clearInputBtn}
-                onPress={() => handleQueryChange('')}
-                hitSlop={6}
-              >
-                <X size={14} color="#64748B" />
-              </TouchableOpacity>
-            )}
+        {/* Header: Title Row + Search & Filter Row */}
+        <View style={styles.headerContainer}>
+          <View style={styles.topBar}>
+            <TouchableOpacity style={styles.backButton} onPress={() => router.back()} activeOpacity={0.7}>
+              <ArrowLeft size={20} color="#0F172A" />
+            </TouchableOpacity>
+            <Text style={styles.screenTitle}>Tìm kiếm</Text>
+            <View style={styles.topBarSpacer} />
           </View>
 
-          <TouchableOpacity
-            style={[
-              styles.filterToggleBtn,
-              (showFilters || activeFilterCount > 0) && styles.filterToggleBtnActive,
-            ]}
-            onPress={() => setShowFilters((prev) => !prev)}
-            activeOpacity={0.8}
-            accessibilityLabel="Bật/tắt bộ lọc"
-          >
-            <SlidersHorizontal
-              size={18}
-              color={showFilters || activeFilterCount > 0 ? '#FFFFFF' : '#475569'}
-            />
-            {activeFilterCount > 0 && (
-              <View style={styles.filterBadge}>
-                <Text style={styles.filterBadgeText}>{activeFilterCount}</Text>
-              </View>
-            )}
-          </TouchableOpacity>
+          <View style={styles.searchHeader}>
+            <View style={styles.searchInputContainer}>
+              <Search size={18} color="#64748B" />
+              <TextInput
+                style={styles.input}
+                placeholder="Tìm kiếm sự kiện, địa điểm..."
+                placeholderTextColor="#94A3B8"
+                value={query}
+                onChangeText={handleQueryChange}
+                autoFocus
+                returnKeyType="search"
+              />
+              {query.length > 0 && (
+                <TouchableOpacity
+                  style={styles.clearInputBtn}
+                  onPress={() => handleQueryChange('')}
+                  hitSlop={6}
+                >
+                  <X size={14} color="#64748B" />
+                </TouchableOpacity>
+              )}
+            </View>
+
+            <TouchableOpacity
+              style={[
+                styles.filterToggleBtn,
+                (showFilters || activeFilterCount > 0) && styles.filterToggleBtnActive,
+              ]}
+              onPress={() => setShowFilters((prev) => !prev)}
+              activeOpacity={0.8}
+              accessibilityLabel="Bật/tắt bộ lọc"
+            >
+              <SlidersHorizontal
+                size={18}
+                color={showFilters || activeFilterCount > 0 ? '#FFFFFF' : '#475569'}
+              />
+              {activeFilterCount > 0 && (
+                <View style={styles.filterBadge}>
+                  <Text style={styles.filterBadgeText}>{activeFilterCount}</Text>
+                </View>
+              )}
+            </TouchableOpacity>
+          </View>
         </View>
 
         {/* Collapsible Filter Panel */}
@@ -533,15 +539,32 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  searchHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    gap: 10,
+  headerContainer: {
     backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
     borderBottomColor: '#E2E8F0',
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    paddingBottom: 12,
+    gap: 10,
+  },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  screenTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  topBarSpacer: {
+    width: 40,
+  },
+  searchHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
   },
   backButton: {
     width: 40,
