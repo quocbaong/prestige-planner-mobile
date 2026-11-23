@@ -46,9 +46,8 @@ import { useAuth } from '../../features/auth/useAuth';
 
 export default function AiChatScreen() {
   const router = useRouter();
-  const { eventId, initialPrompt } = useLocalSearchParams<{
+  const { eventId } = useLocalSearchParams<{
     eventId?: string;
-    initialPrompt?: string;
   }>();
   const { user } = useAuth();
 
@@ -134,9 +133,6 @@ export default function AiChatScreen() {
     [inputText, conversationId, sending, eventId]
   );
 
-  const handleSendRef = useRef(handleSend);
-  handleSendRef.current = handleSend;
-
   // Acquire Socket.IO connection for authenticated user (matches Web useAiConversation)
   useEffect(() => {
     if (!user?.id) return;
@@ -189,7 +185,6 @@ export default function AiChatScreen() {
   useEffect(() => {
     let isMounted = true;
     const userName = user?.fullName || 'bạn';
-    const initialText = initialPrompt?.trim();
 
     const initSession = async () => {
       if (!user) {
@@ -225,10 +220,6 @@ export default function AiChatScreen() {
           };
           setMessages([welcomeMsg]);
         }
-
-        if (initialText) {
-          handleSendRef.current(initialText, conv.id);
-        }
       } catch {
         if (isMounted) {
           setMessages([
@@ -254,7 +245,7 @@ export default function AiChatScreen() {
     return () => {
       isMounted = false;
     };
-  }, [eventId, user, user?.fullName, initialPrompt, fetchUsage]);
+  }, [eventId, user, user?.fullName, fetchUsage]);
 
   // Submit feedback rating to backend; only mark rated if backend confirms success
   const handleFeedback = async (msgId: string, runId: string | undefined, rating: 'HELPFUL' | 'NOT_HELPFUL') => {

@@ -460,14 +460,7 @@ export default function TicketDetailScreen() {
         {/* AI Assistant Help for Ticket */}
         <TouchableOpacity
           style={styles.aiTicketHelpBtn}
-          onPress={() =>
-            router.push({
-              pathname: '/ai/chat',
-              params: {
-                initialPrompt: `Tôi cần trợ giúp về vé ${ticketCode} (${eventTitle}) và quy trình check-in`,
-              },
-            })
-          }
+          onPress={() => router.push('/ai/chat')}
           activeOpacity={0.85}
         >
           <View style={styles.aiTicketHelpLeft}>

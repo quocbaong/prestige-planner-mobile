@@ -202,7 +202,6 @@ export default function EventDetailScreen() {
                 pathname: '/ai/chat',
                 params: {
                   eventId: id,
-                  initialPrompt: `Tư vấn thông tin và lịch trình sự kiện ${event.title}`,
                 },
               })
             }
@@ -301,7 +300,6 @@ export default function EventDetailScreen() {
                 pathname: '/ai/chat',
                 params: {
                   eventId: id,
-                  initialPrompt: `Tư vấn giúp tôi về lịch trình và quy định tham gia sự kiện ${event.title}`,
                 },
               })
             }
