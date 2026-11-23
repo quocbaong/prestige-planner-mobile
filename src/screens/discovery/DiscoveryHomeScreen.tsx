@@ -699,7 +699,7 @@ export default function DiscoveryHomeScreen() {
               hitSlop={8}
               accessibilityLabel="Đóng vé sắp diễn ra"
             >
-              <X size={13} color="#CBD5E1" />
+              <X size={13} color="#64748B" />
             </TouchableOpacity>
           </View>
         )}
@@ -838,17 +838,17 @@ const styles = StyleSheet.create({
     bottom: 12,
     left: 16,
     right: 16,
-    backgroundColor: '#0F172A',
+    backgroundColor: '#EEF2FF',
     paddingVertical: 12,
     paddingHorizontal: 14,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#334155',
-    shadowColor: '#0F172A',
+    borderColor: '#C7D2FE',
+    shadowColor: '#1E1B4B',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
+    shadowOpacity: 0.12,
     shadowRadius: 8,
-    elevation: 6,
+    elevation: 5,
     zIndex: 98,
   },
   quickTicketContent: {
@@ -862,7 +862,7 @@ const styles = StyleSheet.create({
     width: 22,
     height: 22,
     borderRadius: 11,
-    backgroundColor: '#1E293B',
+    backgroundColor: '#E0E7FF',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -872,18 +872,18 @@ const styles = StyleSheet.create({
   },
   quickTicketBadge: {
     fontSize: 11,
-    color: '#38BDF8',
+    color: '#4F46E5',
     fontWeight: '700',
     textTransform: 'uppercase',
   },
   quickTicketTitle: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#F8FAFC',
+    color: '#1E1B4B',
   },
   quickTicketMeta: {
     fontSize: 12,
-    color: '#CBD5E1',
+    color: '#4338CA',
   },
   sectionContainer: {
     gap: 12,
