@@ -518,7 +518,7 @@ export default function CheckoutScreen() {
           <ArrowLeft size={22} color="#0F172A" />
         </TouchableOpacity>
         <View style={styles.headerTitleBox}>
-          <Text style={styles.headerTitle}>Thanh toán VietQR</Text>
+          <Text style={styles.headerTitle}>Thanh toán</Text>
           <Text style={styles.headerSubtitle} numberOfLines={1}>
             {order.eventTitle}{seatInfo ? ` • ${seatInfo}` : ''}
           </Text>
