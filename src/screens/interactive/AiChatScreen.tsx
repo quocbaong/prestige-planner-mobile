@@ -489,21 +489,24 @@ export default function AiChatScreen() {
             }}
             ListFooterComponent={
               sending ? (
-                <View style={styles.typingIndicator}>
-                  <Bot size={16} color="#7C3AED" />
-                  <Text style={styles.typingText}>
-                    Prestige Planner AI đang suy nghĩ...
-                  </Text>
-                  <ActivityIndicator size="small" color="#7C3AED" />
-
-                  <TouchableOpacity
-                    style={styles.cancelButton}
-                    onPress={handleCancelRun}
-                    activeOpacity={0.7}
-                  >
-                    <X size={13} color="#64748B" />
-                    <Text style={styles.cancelButtonText}>Hủy</Text>
-                  </TouchableOpacity>
+                <View style={[styles.messageRow, styles.assistantRow]}>
+                  <View style={styles.botAvatar}>
+                    <Bot size={18} color="#FFFFFF" />
+                  </View>
+                  <View style={[styles.bubble, styles.assistantBubble, styles.typingBubble]}>
+                    <ActivityIndicator size="small" color="#7C3AED" />
+                    <Text style={styles.typingText}>
+                      Prestige Planner AI đang suy nghĩ...
+                    </Text>
+                    <TouchableOpacity
+                      style={styles.cancelButton}
+                      onPress={handleCancelRun}
+                      activeOpacity={0.7}
+                    >
+                      <X size={13} color="#64748B" />
+                      <Text style={styles.cancelButtonText}>Hủy</Text>
+                    </TouchableOpacity>
+                  </View>
                 </View>
               ) : null
             }
@@ -763,18 +766,13 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#DC2626',
   },
-  typingIndicator: {
+  typingBubble: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexWrap: 'wrap',
     gap: 8,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    backgroundColor: '#FFFFFF',
-    alignSelf: 'flex-start',
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    marginTop: 4,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
   },
   typingText: {
     fontSize: 13,
