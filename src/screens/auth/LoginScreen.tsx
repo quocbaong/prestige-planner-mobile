@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -16,11 +16,12 @@ import {
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Mail, Lock, Eye, EyeOff, LogIn } from 'lucide-react-native';
 import { useAuth } from '../../features/auth/useAuth';
+import GoogleAuthButton from '../../components/auth/GoogleAuthButton';
 
 export default function LoginScreen() {
   const router = useRouter();
   const { redirect } = useLocalSearchParams<{ redirect?: string }>();
-  const { login } = useAuth();
+  const { login, googleLogin } = useAuth();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -57,6 +58,28 @@ export default function LoginScreen() {
       setLoading(false);
     }
   };
+
+  const handleGoogleToken = useCallback(
+    async (token: string) => {
+      setErrorMessage('');
+      setLoading(true);
+      try {
+        await googleLogin(token);
+        if (redirect && redirect.startsWith('/')) {
+          router.replace(redirect as any);
+        } else {
+          router.replace('/(tabs)');
+        }
+      } catch (error: unknown) {
+        const msg =
+          error instanceof Error ? error.message : 'Đăng nhập với Google không thành công.';
+        setErrorMessage(msg);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [googleLogin, redirect, router]
+  );
 
   return (
     <KeyboardAvoidingView
@@ -155,6 +178,13 @@ export default function LoginScreen() {
               </View>
             )}
           </TouchableOpacity>
+
+          <GoogleAuthButton
+            mode="login"
+            disabled={loading}
+            onTokenReceived={handleGoogleToken}
+            onError={setErrorMessage}
+          />
         </View>
 
         {/* Register Navigation Footer */}

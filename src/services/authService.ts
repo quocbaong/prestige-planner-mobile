@@ -10,7 +10,7 @@ import {
   getCurrentSessionGeneration,
 } from './apiClient';
 import { API_ENDPOINTS } from '../constants/apiEndpoints';
-import { LoginRequest, AuthResponse, RegisterRequest } from '../types/auth';
+import { LoginRequest, GoogleAuthRequest, AuthResponse, RegisterRequest } from '../types/auth';
 import {
   saveAuthenticatedSession,
   clearAuthenticatedSession,
@@ -45,6 +45,54 @@ export const authService = {
     }
 
     // Check session generation again right before writing tokens to SecureStore & cache!
+    if (loginGeneration !== getCurrentSessionGeneration()) {
+      throw new Error('Login cancelled: session invalidated by logout');
+    }
+
+    if (data.accessToken) {
+      const saved = await saveAuthenticatedSession(loginGeneration, {
+        accessToken: data.accessToken,
+        refreshToken: data.refreshToken,
+        user: data.user,
+      });
+
+      if (!saved) {
+        throw new Error('Login cancelled: session invalidated by logout');
+      }
+    }
+
+    return data;
+  },
+
+  /**
+   * Logs in or registers with Google OAuth token (ID token or Access token).
+   * Backend POST /api/v1/auth/google automatically creates an ATTENDEE account if new.
+   * Strictly enforces role: ATTENDEE on Mobile.
+   */
+  async googleLogin(idToken: string): Promise<AuthResponse> {
+    const loginGeneration = getCurrentSessionGeneration();
+    const payload: GoogleAuthRequest = {
+      idToken,
+      role: 'ATTENDEE',
+    };
+
+    const data = await apiRequest<AuthResponse>(API_ENDPOINTS.AUTH.GOOGLE_LOGIN, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+      skipAuth: true,
+      generation: loginGeneration,
+    });
+
+    if (loginGeneration !== getCurrentSessionGeneration()) {
+      throw new Error('Login cancelled: session invalidated by logout');
+    }
+
+    if (data.user && data.user.role !== 'ATTENDEE') {
+      throw new Error(
+        `Tài khoản có vai trò ${data.user.role}. Ứng dụng di động Prestige Planner chỉ dành cho Người tham dự (ATTENDEE). Ban tổ chức và Quản trị viên vui lòng đăng nhập trên hệ thống Web.`
+      );
+    }
+
     if (loginGeneration !== getCurrentSessionGeneration()) {
       throw new Error('Login cancelled: session invalidated by logout');
     }

@@ -20,6 +20,11 @@ export interface LoginRequest {
   rememberMe?: boolean;
 }
 
+export interface GoogleAuthRequest {
+  idToken: string;
+  role?: 'ATTENDEE';
+}
+
 export interface RegisterRequest {
   email: string;
   password: string;

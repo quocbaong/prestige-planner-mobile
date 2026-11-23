@@ -63,7 +63,13 @@ if (backendUrlMatches.length > 0) {
 
 const environmentReferences = [...sourceText.matchAll(/process\.env\.([A-Z0-9_]+)/g)].map((match) => match[1]);
 const uniqueEnvironmentReferences = [...new Set(environmentReferences)];
-const allowedEnvironmentReferences = new Set(['EXPO_PUBLIC_GATEWAY_URL', 'EXPO_PUBLIC_SUPPORT_EMAIL']);
+const allowedEnvironmentReferences = new Set([
+  'EXPO_PUBLIC_GATEWAY_URL',
+  'EXPO_PUBLIC_SUPPORT_EMAIL',
+  'EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID',
+  'EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID',
+  'EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID',
+]);
 const unexpectedEnvironmentReferences = uniqueEnvironmentReferences.filter((name) => !allowedEnvironmentReferences.has(name));
 if (unexpectedEnvironmentReferences.length > 0) {
   addViolation(`Unexpected environment variable reference(s): ${unexpectedEnvironmentReferences.join(', ')}`);
