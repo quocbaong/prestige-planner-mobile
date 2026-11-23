@@ -18,6 +18,7 @@ import {
   Linking,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import * as WebBrowser from 'expo-web-browser';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   ArrowLeft,
@@ -90,9 +91,17 @@ export default function CheckoutScreen() {
 
       // If already paid or issuing tickets, navigate to result immediately
       const isPaidAuth = paymentAuth?.status === 'PAID' || paymentAuth?.status === 'SUCCEEDED';
-      if (uiOrder.status === 'PAID' || uiOrder.status === 'ISSUING_TICKETS' || isPaidAuth) {
+      const isOrderConfirmed = uiOrder.status === 'PAID' || uiOrder.status === 'ISSUING_TICKETS';
+      if (isOrderConfirmed || isPaidAuth) {
         isTerminatedRef.current = true;
-        router.replace({ pathname: '/booking/result', params: { orderId } });
+        router.replace({
+          pathname: '/booking/result',
+          params: {
+            orderId,
+            ...(seatInfo ? { seatInfo } : {}),
+            ...(!isOrderConfirmed ? { paidDetected: '1' } : {}),
+          },
+        });
         return;
       }
 
@@ -112,7 +121,7 @@ export default function CheckoutScreen() {
         setLoading(false);
       }
     }
-  }, [orderId, router]);
+  }, [orderId, router, seatInfo]);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -209,14 +218,19 @@ export default function CheckoutScreen() {
         // Terminal status transitions (matches web CheckoutPage settlement)
         const isPaidViaInspect =
           payAuthInspect?.status === 'PAID' || payAuthInspect?.status === 'SUCCEEDED';
-        if (
-          updatedOrder.status === 'PAID' ||
-          updatedOrder.status === 'ISSUING_TICKETS' ||
-          isPaidViaInspect
-        ) {
+        const isOrderConfirmed =
+          updatedOrder.status === 'PAID' || updatedOrder.status === 'ISSUING_TICKETS';
+        if (isOrderConfirmed || isPaidViaInspect) {
           isTerminatedRef.current = true;
           if (pollingTimeoutRef.current) clearTimeout(pollingTimeoutRef.current);
-          router.replace({ pathname: '/booking/result', params: { orderId } });
+          router.replace({
+            pathname: '/booking/result',
+            params: {
+              orderId,
+              ...(seatInfo ? { seatInfo } : {}),
+              ...(!isOrderConfirmed ? { paidDetected: '1' } : {}),
+            },
+          });
           return;
         }
         if (updatedOrder.status === 'CANCELLED' || updatedOrder.status === 'REFUNDED') {
@@ -264,8 +278,8 @@ export default function CheckoutScreen() {
         }
       }
     },
-    // Decoupled from remainingSeconds: strictly depends on [orderId, router]
-    [orderId, router]
+    // Decoupled from remainingSeconds: strictly depends on [orderId, router, seatInfo]
+    [orderId, router, seatInfo]
   );
 
   // Handle timer expiry: enter reconciliation mode and halt continuous polling
@@ -380,16 +394,27 @@ export default function CheckoutScreen() {
     }
   };
 
-  // Issue 6 Fix: Deep-link into banking applications
+  // Issue 6 Fix: Open PayOS checkout in an in-app browser so closing it returns to CheckoutScreen & triggers check
   const handleOpenBankingApp = async () => {
     if (paymentUrl) {
       try {
-        const canOpen = await Linking.canOpenURL(paymentUrl);
-        if (canOpen) {
-          await Linking.openURL(paymentUrl);
-          return;
+        await WebBrowser.openBrowserAsync(paymentUrl, {
+          presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET,
+          dismissButtonStyle: 'done',
+        });
+        if (isMountedRef.current && !isTerminatedRef.current) {
+          void executeStatusCheck({ isResume: true });
         }
-      } catch {}
+        return;
+      } catch {
+        try {
+          const canOpen = await Linking.canOpenURL(paymentUrl);
+          if (canOpen) {
+            await Linking.openURL(paymentUrl);
+            return;
+          }
+        } catch {}
+      }
     }
 
     const vietQrScheme = ['vietqr', '://'].join('');
