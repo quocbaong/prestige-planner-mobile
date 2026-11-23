@@ -24,7 +24,6 @@ import {
   Share2,
   Calendar,
   MapPin,
-  Ticket as TicketIcon,
   AlertTriangle,
   Info,
   XCircle,
@@ -322,7 +321,6 @@ export default function TicketDetailScreen() {
             <View style={styles.statusBadgeRow}>
               {renderStatusBadge()}
               <View style={styles.tierTag}>
-                <TicketIcon size={12} color="#6366F1" />
                 <Text style={styles.tierTagText}>{ticketTypeName}</Text>
               </View>
             </View>
@@ -360,7 +358,7 @@ export default function TicketDetailScreen() {
                 <Text style={styles.fieldLabel}>Mã vé</Text>
                 <TouchableOpacity onPress={handleCopyCode}>
                   <Text style={styles.fieldCode}>{ticketCode}</Text>
-                  <Text style={styles.copyNotice}>{copiedCode ? 'Đã chép' : 'Chép mã'}</Text>
+                  {copiedCode && <Text style={styles.copyNotice}>Đã chép</Text>}
                 </TouchableOpacity>
               </View>
             </View>
