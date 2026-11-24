@@ -15,7 +15,16 @@
  */
 
 import assert from 'node:assert/strict';
-import { ticketService } from '../../src/services/ticketService';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { ticketService, TicketConflictError } from '../../src/services/ticketService';
+import { chatSocket } from '../../src/services/chatSocket';
+import {
+  applyTicketCheckedInEvent,
+  computeRefreshDelayMs,
+  formatTransferLockedMessage,
+  mapDynamicQrError,
+  resolveEffectiveQrPayload,
+} from '../../src/screens/tickets/checkinQrState';
 import {
   mapRegistrationToUIOrder,
   mapUIOrderToTicketStubs,
@@ -553,9 +562,10 @@ console.log('\n10. Testing [Round 2 P1 #1 Fix] Online Ticket Verification & Cach
 // ==========================================
 console.log('\n11. Testing [Round 2 P2 #2 Fix] Dynamic QR Capability Gating & Real-Time Expiry...');
 {
-  // 11A: Capability gate: R2 Dynamic QR locked by default
+  // 11A: Capability gate: R2 Dynamic QR enabled by default in Release 2, and can be toggled
+  assert.strictEqual(isDynamicQrSupported(), true, 'Dynamic QR capability must be enabled by default in Release 2');
   setDynamicQrCapability(false);
-  assert.strictEqual(isDynamicQrSupported(), false, 'Dynamic QR capability must be disabled by default');
+  assert.strictEqual(isDynamicQrSupported(), false, 'Dynamic QR capability can be disabled for testing');
 
   // When capability is false, tickets cannot enter dynamic branch regardless of route params
   const verifiedTicketWithDynamicField: TicketStub = {
@@ -576,6 +586,7 @@ console.log('\n11. Testing [Round 2 P2 #2 Fix] Dynamic QR Capability Gating & Re
   const isDynamicCapable = isDynamicQrSupported();
   const effectiveIsDynamic = isDynamicCapable && Boolean(verifiedTicketWithDynamicField.isDynamic);
   assert.strictEqual(effectiveIsDynamic, false, 'Dynamic QR branch must be strictly locked when capability is false');
+  setDynamicQrCapability(true);
 
   // 11B: Real-time expiry computation
   const now = Date.now();
@@ -629,9 +640,195 @@ console.log('\n12. Testing [Round 2 P2 #3 Fix] Screen Brightness Unmount Race Sa
   console.log('   ✓ [Round 2 P2 #3 Fix] Guaranteed screen brightness restoration on early exit verified.');
 }
 
+// ==========================================
+// TEST 13: [MB-04] Live PPQ1 Dynamic QR, No Static Fallback, No Offline QR, 409 Mappings & Socket Check-in
+// ==========================================
+console.log('\n13. Testing [MB-04] Live Dynamic QR, 409 Mappings & Realtime ticket:checked-in...');
+{
+  const accountId = 'acc-mb04-test';
+  await setActiveAccountId(accountId);
+  await clearAccountCache(accountId);
+  resetSecureTicketMemoryStore();
+
+  // 13A: getDynamicQr returns server PPQ1 payload and never persists it to AsyncStorage or SecureStore
+  const serverExpiresAt = new Date(Date.now() + 45_000).toISOString();
+  globalThis.fetch = async (url: string | URL | Request) => {
+    const urlStr = url.toString();
+    if (urlStr.includes('/tickets/tkt-live-1/dynamic-qr')) {
+      return new Response(
+        JSON.stringify({
+          ticketId: 'tkt-live-1',
+          payload: 'PPQ1.live_signed_payload_abc',
+          ttlSeconds: 45,
+          expiresAt: serverExpiresAt,
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+    return new Response(JSON.stringify({}), { status: 404 });
+  };
+
+  const dynRes = await ticketService.getDynamicQr('tkt-live-1');
+  assert.strictEqual(dynRes.payload, 'PPQ1.live_signed_payload_abc');
+  assert.strictEqual(dynRes.ttlSeconds, 45);
+  assert.strictEqual(dynRes.expiresAt, serverExpiresAt);
+
+  const allKeys = await AsyncStorage.getAllKeys();
+  for (const key of allKeys) {
+    const val = await AsyncStorage.getItem(key);
+    assert.ok(!val?.includes('PPQ1.live_signed_payload_abc'), 'AsyncStorage must never store dynamic QR payload');
+  }
+  const secTok = await getSecureTicketToken(accountId, 'tkt-live-1');
+  assert.notStrictEqual(secTok, 'PPQ1.live_signed_payload_abc', 'SecureStore must never store dynamic QR payload');
+
+  // 13B: resolveEffectiveQrPayload uses PPQ1 payload online, has NO static fallback, and returns null offline
+  const activeStubWithLegacyToken: TicketStub = {
+    ticketId: 'tkt-live-1',
+    orderId: 'ord-1',
+    ticketCode: 'TKT-LIVE-1',
+    ticketTypeName: 'VIP',
+    eventTitle: 'Live Concert',
+    eventDate: '2026-12-20T19:00:00Z',
+    eventVenue: 'Arena',
+    attendeeName: 'Attendee',
+    status: 'ACTIVE',
+    qrToken: 'QR-STATIC-LEGACY-DO-NOT-RENDER',
+    isDynamic: true,
+    lastSyncedAt: new Date().toISOString(),
+    isOfflineSnapshot: false,
+  };
+
+  assert.strictEqual(
+    resolveEffectiveQrPayload({
+      ticket: activeStubWithLegacyToken,
+      isOffline: false,
+      dynamicPayload: dynRes.payload,
+      isDynamicExpired: false,
+    }),
+    'PPQ1.live_signed_payload_abc',
+    'Online ACTIVE ticket must render only server PPQ1 payload'
+  );
+
+  assert.strictEqual(
+    resolveEffectiveQrPayload({
+      ticket: activeStubWithLegacyToken,
+      isOffline: false,
+      dynamicPayload: null,
+      isDynamicExpired: false,
+    }),
+    null,
+    'Must NEVER fall back to static qrToken when dynamic payload is absent'
+  );
+
+  assert.strictEqual(
+    resolveEffectiveQrPayload({
+      ticket: activeStubWithLegacyToken,
+      isOffline: true,
+      dynamicPayload: dynRes.payload,
+      isDynamicExpired: false,
+    }),
+    null,
+    'Offline mode must render NO QR (receipt only)'
+  );
+
+  // 13C: computeRefreshDelayMs derives from server expiresAt/ttlSeconds (not hardcoded)
+  const baseNow = Date.parse('2026-11-24T10:00:00.000Z');
+  const schedule = computeRefreshDelayMs('2026-11-24T10:00:45.000Z', 45, baseNow);
+  assert.ok(schedule, 'Schedule must be computed from server expiresAt');
+  assert.strictEqual(schedule!.ttlSec, 45);
+  assert.strictEqual(schedule!.delayMs, 46_000, 'Refresh must schedule 1s after the server step ends');
+  // A phone clock 2 s ahead of the server must not make the app ask before the server has a new code.
+  const skewed = computeRefreshDelayMs('2026-11-24T10:00:02.000Z', 4, baseNow);
+  assert.strictEqual(skewed!.delayMs, 5_000, 'Server ttlSeconds must win over a skewed expiresAt');
+
+  // 13D: 409 mappings from getDynamicQr & mapDynamicQrError
+  globalThis.fetch = async () =>
+    new Response(
+      JSON.stringify({ code: 'TICKET_TRANSFERRED', message: 'Ticket was transferred' }),
+      { status: 409, headers: { 'Content-Type': 'application/json' } }
+    );
+  let transferredErr: unknown = null;
+  try {
+    await ticketService.getDynamicQr('tkt-live-1');
+  } catch (e) {
+    transferredErr = e;
+  }
+  assert.ok(transferredErr instanceof TicketConflictError, '409 must throw TicketConflictError');
+  const mappedTransferred = mapDynamicQrError(transferredErr);
+  assert.strictEqual(mappedTransferred.kind, 'TRANSFERRED');
+  assert.strictEqual(
+    mappedTransferred.message,
+    'Vé đã chuyển cho người khác — mã QR chỉ hiện trên máy người nhận'
+  );
+  assert.strictEqual(mappedTransferred.stopRefreshing, true);
+
+  globalThis.fetch = async () =>
+    new Response(
+      JSON.stringify({
+        code: 'TICKET_ALREADY_CHECKED_IN',
+        message: 'Ticket already checked in',
+        checkedInAt: '2026-11-24T12:30:00Z',
+      }),
+      { status: 409, headers: { 'Content-Type': 'application/json' } }
+    );
+  let checkedInErr: unknown = null;
+  try {
+    await ticketService.getDynamicQr('tkt-live-1');
+  } catch (e) {
+    checkedInErr = e;
+  }
+  const mappedCheckedIn = mapDynamicQrError(checkedInErr);
+  assert.strictEqual(mappedCheckedIn.kind, 'ALREADY_CHECKED_IN');
+  assert.strictEqual(mappedCheckedIn.message, 'Đã check-in lúc 19:30');
+  assert.strictEqual(mappedCheckedIn.stopRefreshing, true);
+
+  assert.strictEqual(
+    formatTransferLockedMessage('2026-11-24T11:15:00Z'),
+    'Đã khoá chuyển nhượng từ 18:15'
+  );
+
+  // 13E: Socket 'ticket:checked-in' switches state immediately via pure helper & chatSocket
+  const ignored = applyTicketCheckedInEvent(activeStubWithLegacyToken, 'tkt-live-1', {
+    ticketId: 'tkt-other',
+    checkedInAt: '2026-11-24T12:30:00Z',
+  });
+  assert.strictEqual(ignored.matched, false);
+  assert.strictEqual(ignored.nextTicket?.status, 'ACTIVE');
+
+  const applied = applyTicketCheckedInEvent(activeStubWithLegacyToken, 'tkt-live-1', {
+    ticketId: 'tkt-live-1',
+    checkedInAt: '2026-11-24T12:30:00Z',
+  });
+  assert.strictEqual(applied.matched, true);
+  assert.strictEqual(applied.nextTicket?.status, 'USED');
+  assert.strictEqual(
+    resolveEffectiveQrPayload({
+      ticket: applied.nextTicket,
+      isOffline: false,
+      dynamicPayload: dynRes.payload,
+      isDynamicExpired: false,
+    }),
+    null,
+    'USED ticket must not render QR'
+  );
+
+  // Verify chatSocket subscription lifecycle
+  let receivedSocketPayload: unknown = null;
+  const unsub = chatSocket.on('ticket:checked-in', (p) => {
+    receivedSocketPayload = p;
+  });
+  const release = chatSocket.acquire('user-mb04');
+  assert.strictEqual(typeof release, 'function');
+  unsub();
+  release();
+  assert.strictEqual(receivedSocketPayload, null);
+
+  console.log('   ✓ [MB-04] Live PPQ1 payload, no static/offline QR, 409 mappings & realtime socket transition verified.');
+}
+
 // Restore global fetch
 globalThis.fetch = originalFetch;
 
 console.log('\n============================================================');
-console.log('✓ ALL 12 ENHANCED MILESTONE 4 WALLET & SECURITY TESTS PASSED (100%)');
+console.log('✓ ALL 13 ENHANCED MILESTONE 4 WALLET & SECURITY TESTS PASSED (100%)');
 console.log('============================================================\n');

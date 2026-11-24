@@ -127,6 +127,7 @@ class ChatSocketManager {
         'user:presence',
         'sync:required',
         'ai:status',
+        'ticket:checked-in',
       ];
 
       for (const ev of serverEvents) {

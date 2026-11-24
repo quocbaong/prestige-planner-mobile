@@ -14,9 +14,9 @@ export interface AppCapabilities {
   RELEASE_2_PERSONAL_QUOTA: boolean;
 }
 
-// Default build capabilities: Release 1 active; Release 2 features locked until deployment & verification
+// Default build capabilities: Release 2 Dynamic QR enabled
 export const APP_CAPABILITIES: AppCapabilities = {
-  RELEASE_2_DYNAMIC_QR: false,
+  RELEASE_2_DYNAMIC_QR: true,
   RELEASE_2_RESERVATIONS: false,
   RELEASE_2_PERSONAL_QUOTA: false,
 };
