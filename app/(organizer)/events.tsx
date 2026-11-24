@@ -1,6 +1,7 @@
 /**
  * Organizer Event Selection Screen (M4 - Chọn sự kiện)
- * Lists the organizer's non-online, non-cancelled events with server-policy check-in labels.
+ * Lists the organizer's non-online, non-cancelled events whose check-in has not closed yet,
+ * with server-policy check-in labels.
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
@@ -58,7 +59,7 @@ export default function OrganizerEventsScreen() {
         checkinService.getOrganizerEvents(),
         checkinService.getCheckInPolicy(),
       ]);
-      setEvents(filterEvents(rawEvents));
+      setEvents(filterEvents(rawEvents, policyData));
       setPolicy(policyData);
     } catch (error: unknown) {
       if (isNetworkFailure(error)) {

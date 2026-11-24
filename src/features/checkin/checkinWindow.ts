@@ -75,13 +75,19 @@ export function isSelectable(
 }
 
 /**
- * Filters out online and cancelled events, then sorts ascending by startDate.
+ * Filters out online and cancelled events, and (given the policy) events whose check-in
+ * window has already closed, then sorts ascending by startDate.
  */
-export function filterEvents(events: OrganizerEvent[]): OrganizerEvent[] {
+export function filterEvents(
+  events: OrganizerEvent[],
+  policy?: CheckInPolicy,
+  nowMs = Date.now()
+): OrganizerEvent[] {
   return events
     .filter(
       (event) => event.isOnline !== true && event.status?.toUpperCase() !== 'CANCELLED'
     )
+    .filter((event) => !policy || windowFor(event, policy, nowMs).status !== 'CLOSED')
     .sort((a, b) => {
       const timeA = new Date(a.startDate).getTime();
       const timeB = new Date(b.startDate).getTime();

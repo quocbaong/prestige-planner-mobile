@@ -134,6 +134,15 @@ assert.deepStrictEqual(
   ['evt-early', 'evt-late']
 );
 
+// 5b. With the policy, an event whose check-in window already closed is hidden; open and
+// not-yet-open ones stay. customPolicy closes check-in 45 minutes after start.
+const nowForWindow = Date.parse('2026-12-03T09:50:00Z');
+const withWindow = filterEvents(mixedEvents, customPolicy, nowForWindow);
+assert.deepStrictEqual(
+  withWindow.map((e) => e.id),
+  ['evt-late']
+);
+
 // 6. Network failure classification
 assert.strictEqual(isNetworkFailure(new Error('Network request failed')), true);
 assert.strictEqual(isNetworkFailure(new HttpError(409, 'CHECKIN_NOT_OPEN')), false);
