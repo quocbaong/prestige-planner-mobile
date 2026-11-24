@@ -32,7 +32,6 @@ import { chatSocket } from '../../src/services/chatSocket';
 import { aiService } from '../../src/services/aiService';
 import { recentlyViewedStorage } from '../../src/services/storage/recentlyViewedStorage';
 import { notificationSettingsStorage } from '../../src/services/storage/notificationSettingsStorage';
-import { ticketTransferStorage } from '../../src/services/storage/ticketTransferStorage';
 import { NotificationItem, InvitationResponse, ChatMessage } from '../../src/types/backendDtos';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { setActiveAccountId, saveAccountCache, clearAccountCache } from '../../src/services/storage/cacheStorage';
@@ -804,30 +803,6 @@ console.log('10. Testing AI Assistant Service...');
   assert.strictEqual(updatedPrefs.reminder24h, false, 'Updated 24h reminder saved as disabled');
   assert.strictEqual(updatedPrefs.reminder2h, true, 'Untouched 2h reminder remains enabled');
   assert.strictEqual(updatedPrefs.emailMarketing, true, 'Updated email marketing saved as enabled');
-
-  // 11.3 Ticket Transfer & Companion Assignment
-  await ticketTransferStorage.revokeAssignment('TCK-TEST-01', 'u-ext');
-  let initialAssignment = await ticketTransferStorage.getAssignment('TCK-TEST-01', 'u-ext');
-  assert.strictEqual(initialAssignment, null, 'Unassigned ticket returns null');
-
-  await ticketTransferStorage.assignTicket(
-    {
-      ticketCode: 'TCK-TEST-01',
-      companionEmail: 'companion@example.com',
-      companionName: 'Nguyễn Văn Bạn',
-      assignedAt: '2026-11-16T12:00:00Z',
-    },
-    'u-ext'
-  );
-
-  const activeAssignment = await ticketTransferStorage.getAssignment('TCK-TEST-01', 'u-ext');
-  assert.ok(activeAssignment, 'Assigned ticket must return assignment record');
-  assert.strictEqual(activeAssignment?.companionEmail, 'companion@example.com', 'Companion email matches');
-  assert.strictEqual(activeAssignment?.companionName, 'Nguyễn Văn Bạn', 'Companion name matches');
-
-  await ticketTransferStorage.revokeAssignment('TCK-TEST-01', 'u-ext');
-  const revokedAssignment = await ticketTransferStorage.getAssignment('TCK-TEST-01', 'u-ext');
-  assert.strictEqual(revokedAssignment, null, 'Revoked assignment clears companion and returns null');
 }
 
 // Restore fetch

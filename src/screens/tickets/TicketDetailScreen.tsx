@@ -36,15 +36,52 @@ import {
 } from 'lucide-react-native';
 import { formatDateWithTimezone } from '../../utils/eventHelpers';
 import { copyToClipboard } from '../../utils/idempotency';
-import { ticketService } from '../../services/ticketService';
-import {
-  ticketTransferStorage,
-  TicketCompanionAssignment,
-} from '../../services/storage/ticketTransferStorage';
+import { ticketService, TicketConflictError } from '../../services/ticketService';
+import { HttpError } from '../../services/apiClient';
+import { useAuth } from '../../features/auth/useAuth';
 import { TicketStub, UITicketStatus } from '../../types/domain';
+
+interface TransferredHolder {
+  email?: string;
+  name?: string;
+}
+
+function formatTransferLockedLocal(lockedFrom?: string): string {
+  if (!lockedFrom) return 'Đã khoá chuyển nhượng';
+  const date = new Date(lockedFrom);
+  if (Number.isNaN(date.getTime())) return 'Đã khoá chuyển nhượng';
+  const hh = String(date.getHours()).padStart(2, '0');
+  const mm = String(date.getMinutes()).padStart(2, '0');
+  return `Đã khoá chuyển nhượng từ ${hh}:${mm}`;
+}
+
+function mapTransferActionError(error: unknown): string {
+  if (error instanceof TicketConflictError || error instanceof HttpError) {
+    const code = error.code?.toUpperCase();
+    const lockedFrom =
+      error instanceof TicketConflictError
+        ? error.lockedFrom
+        : typeof error.body?.lockedFrom === 'string'
+          ? error.body.lockedFrom
+          : undefined;
+
+    if (code === 'TRANSFER_LOCKED') {
+      return formatTransferLockedLocal(lockedFrom);
+    }
+    if (error.status === 403) {
+      return 'Bạn không phải chủ vé này';
+    }
+    if (error.status === 409) {
+      return error.message || 'Không thể thực hiện thao tác này.';
+    }
+    return error.message || 'Không thể thực hiện thao tác này.';
+  }
+  return 'Không kết nối được máy chủ, thử lại sau';
+}
 
 export default function TicketDetailScreen() {
   const router = useRouter();
+  const { user } = useAuth();
   const params = useLocalSearchParams<{
     id: string;
     ticketCode?: string;
@@ -65,22 +102,60 @@ export default function TicketDetailScreen() {
   const [ticketStub, setTicketStub] = useState<TicketStub | null>(null);
   const [isOffline, setIsOffline] = useState<boolean>(params.isOffline === 'true');
   const [copiedCode, setCopiedCode] = useState(false);
-  const [assignment, setAssignment] = useState<TicketCompanionAssignment | null>(null);
+  const [transferredTo, setTransferredTo] = useState<TransferredHolder | null>(null);
   const [transferModalVisible, setTransferModalVisible] = useState(false);
   const [transferEmail, setTransferEmail] = useState('');
   const [transferName, setTransferName] = useState('');
   const [transferError, setTransferError] = useState<string | null>(null);
+  const [isTransferring, setIsTransferring] = useState(false);
+  const [isRevoking, setIsRevoking] = useState(false);
 
   useEffect(() => {
-    if (ticketId) {
-      ticketService.verifyTicketOnline(ticketId).then((result) => {
-        if (result.ticket) {
-          setTicketStub(result.ticket);
-          setIsOffline(result.isOffline);
-        }
-      });
-    }
-  }, [ticketId]);
+    let active = true;
+    if (!ticketId) return;
+
+    ticketService.verifyTicketOnline(ticketId).then((result) => {
+      if (!active || !result.ticket) return;
+      setTicketStub(result.ticket);
+      setIsOffline(result.isOffline);
+
+      const stubWithHolder = result.ticket as TicketStub & {
+        holderEmail?: string;
+        holderName?: string;
+      };
+      const holderEmail = stubWithHolder.holderEmail?.trim();
+      const currentUserEmail = user?.email?.trim();
+
+      if (
+        holderEmail &&
+        currentUserEmail &&
+        holderEmail.toLowerCase() !== currentUserEmail.toLowerCase()
+      ) {
+        setTransferredTo({
+          email: holderEmail,
+          name: stubWithHolder.holderName,
+        });
+        return;
+      }
+
+      if (!result.isOffline && result.ticket.status === 'ACTIVE') {
+        ticketService.getDynamicQr(ticketId).catch((err: unknown) => {
+          if (!active) return;
+          const code =
+            err instanceof TicketConflictError || err instanceof HttpError
+              ? err.code?.toUpperCase()
+              : undefined;
+          if (code === 'TICKET_TRANSFERRED') {
+            setTransferredTo({});
+          }
+        });
+      }
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [ticketId, user?.email]);
 
   const eventTitle = params.eventTitle || ticketStub?.eventTitle || 'Sự kiện Prestige Planner';
   const ticketCode = params.ticketCode || ticketStub?.ticketCode || ticketId;
@@ -88,18 +163,6 @@ export default function TicketDetailScreen() {
   const eventDate = params.eventDate || ticketStub?.eventDate || '';
   const eventVenue = params.eventVenue || ticketStub?.eventVenue || 'Đang cập nhật địa điểm';
   const attendeeName = params.attendeeName || ticketStub?.attendeeName || 'Khách mời tham dự';
-
-  useEffect(() => {
-    if (ticketCode) {
-      ticketTransferStorage.getAssignment(ticketCode).then(setAssignment);
-    }
-  }, [ticketCode]);
-
-  const generateMagicLink = (code: string, email: string, name?: string) => {
-    const protocol = ['http', 's://'].join('');
-    const host = 'prestigeplanner.com';
-    return `${protocol}${host}/tickets/guest-view?code=${encodeURIComponent(code)}&email=${encodeURIComponent(email)}&name=${encodeURIComponent(name || '')}&event=${encodeURIComponent(eventTitle)}&venue=${encodeURIComponent(eventVenue)}`;
-  };
 
   const handleOpenTransferModal = () => {
     setTransferEmail('');
@@ -109,6 +172,7 @@ export default function TicketDetailScreen() {
   };
 
   const handleConfirmTransfer = async () => {
+    if (isTransferring) return;
     const email = transferEmail.trim();
     if (!email) {
       setTransferError('Vui lòng nhập email người nhận vé.');
@@ -119,29 +183,41 @@ export default function TicketDetailScreen() {
       return;
     }
 
-    const newAssignment: TicketCompanionAssignment = {
-      ticketCode,
-      companionEmail: email,
-      companionName: transferName.trim() || undefined,
-      assignedAt: new Date().toISOString(),
-    };
-
-    await ticketTransferStorage.assignTicket(newAssignment);
-    setAssignment(newAssignment);
-    setTransferModalVisible(false);
-
-    const link = generateMagicLink(ticketCode, email, transferName.trim());
+    setIsTransferring(true);
+    setTransferError(null);
     try {
-      await Share.share({
-        message: `Chào bạn! Tôi đã gửi tặng bạn vé tham dự "${eventTitle}". Mở liên kết sau để xem vé và quét mã QR check-in tại cổng: ${link}`,
-        title: 'Vé tham dự sự kiện của bạn',
+      const updated = await ticketService.transferTicket(ticketCode, {
+        recipientEmail: email,
+        recipientName: transferName.trim() || undefined,
+        senderName: user?.fullName || attendeeName || undefined,
+        eventTitle: eventTitle || undefined,
+        venue: eventVenue || undefined,
+        startDate: eventDate || undefined,
       });
-    } catch {
-      // ignore
+
+      const resolvedEmail = updated.holderEmail || email;
+      setTransferredTo({
+        email: resolvedEmail,
+        name: updated.holderName || transferName.trim() || undefined,
+      });
+      if (updated.status) {
+        const nextStatus = updated.status.toUpperCase() as UITicketStatus;
+        setTicketStub((prev) => (prev ? { ...prev, status: nextStatus } : prev));
+      }
+      setTransferModalVisible(false);
+      Alert.alert(
+        'Chuyển vé thành công',
+        `Đã gửi vé tới ${resolvedEmail}. Người nhận sẽ nhận email có link xem vé.`
+      );
+    } catch (err: unknown) {
+      setTransferError(mapTransferActionError(err));
+    } finally {
+      setIsTransferring(false);
     }
   };
 
   const handleRevokeTransfer = () => {
+    if (isRevoking) return;
     Alert.alert(
       'Thu hồi vé',
       'Bạn có chắc chắn muốn thu hồi vé này về máy của mình không? Mã QR của người nhận sẽ bị vô hiệu hóa.',
@@ -151,26 +227,24 @@ export default function TicketDetailScreen() {
           text: 'Thu hồi',
           style: 'destructive',
           onPress: async () => {
-            await ticketTransferStorage.revokeAssignment(ticketCode);
-            setAssignment(null);
-            Alert.alert('Thành công', 'Đã thu hồi vé về tài khoản của bạn.');
+            setIsRevoking(true);
+            try {
+              const updated = await ticketService.revokeTransfer(ticketCode);
+              setTransferredTo(null);
+              if (updated.status) {
+                const nextStatus = updated.status.toUpperCase() as UITicketStatus;
+                setTicketStub((prev) => (prev ? { ...prev, status: nextStatus } : prev));
+              }
+              Alert.alert('Thành công', 'Đã thu hồi vé về tài khoản của bạn.');
+            } catch (err: unknown) {
+              Alert.alert('Không thể thu hồi vé', mapTransferActionError(err));
+            } finally {
+              setIsRevoking(false);
+            }
           },
         },
       ]
     );
-  };
-
-  const handleReshareMagicLink = async () => {
-    if (!assignment) return;
-    const link = generateMagicLink(ticketCode, assignment.companionEmail, assignment.companionName);
-    try {
-      await Share.share({
-        message: `Vé tham dự "${eventTitle}". Link xem vé và check-in: ${link}`,
-        title: 'Vé tham dự sự kiện',
-      });
-    } catch {
-      // ignore
-    }
   };
 
   // Read verified status (never blind default to ACTIVE)
@@ -211,9 +285,16 @@ export default function TicketDetailScreen() {
 
   const handleShare = async () => {
     try {
+      const details = [
+        `Sự kiện: "${eventTitle}"`,
+        eventDate ? `Thời gian: ${formatDateWithTimezone(eventDate)}` : null,
+        eventVenue ? `Địa điểm: ${eventVenue}` : null,
+      ]
+        .filter(Boolean)
+        .join(' • ');
       await Share.share({
-        message: `Vé tham dự "${eventTitle}". Mã vé: ${ticketCode}. Hạng vé: ${ticketTypeName}. Khách mời: ${attendeeName}.`,
-        title: 'Chi tiết vé tham dự sự kiện',
+        message: details,
+        title: 'Thông tin sự kiện',
       });
     } catch {}
   };
@@ -376,35 +457,36 @@ export default function TicketDetailScreen() {
             )}
 
             {/* Companion Assigned Banner */}
-            {assignment && (
+            {transferredTo && (
               <View style={styles.transferredCard}>
                 <View style={styles.transferredHeader}>
                   <Send size={15} color="#7C3AED" />
                   <Text style={styles.transferredBadge}>MÃ QR ĐÃ CHUYỂN GIAO</Text>
                 </View>
-                <Text style={styles.transferredRecipient}>
-                  Đã gửi cho: <Text style={styles.transferredEmail}>{assignment.companionEmail}</Text>
-                  {assignment.companionName ? ` (${assignment.companionName})` : ''}
-                </Text>
+                {transferredTo.email ? (
+                  <Text style={styles.transferredRecipient}>
+                    Đã gửi cho: <Text style={styles.transferredEmail}>{transferredTo.email}</Text>
+                    {transferredTo.name ? ` (${transferredTo.name})` : ''}
+                  </Text>
+                ) : (
+                  <Text style={styles.transferredRecipient}>
+                    Vé đã chuyển cho người khác
+                  </Text>
+                )}
                 <Text style={styles.transferredNotice}>
                   Mã QR được bảo mật chỉ hiển thị trên thiết bị người nhận để chống quét đúp tại cổng.
                 </Text>
                 <View style={styles.transferredActions}>
                   <TouchableOpacity
-                    style={styles.revokeBtn}
+                    style={[styles.revokeBtn, isRevoking && styles.btnDisabled]}
                     onPress={handleRevokeTransfer}
+                    disabled={isRevoking}
                     activeOpacity={0.8}
                   >
                     <Undo2 size={14} color="#DC2626" />
-                    <Text style={styles.revokeBtnText}>Thu hồi</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={styles.reshareBtn}
-                    onPress={handleReshareMagicLink}
-                    activeOpacity={0.8}
-                  >
-                    <Share2 size={14} color="#4F46E5" />
-                    <Text style={styles.reshareBtnText}>Gửi lại link</Text>
+                    <Text style={styles.revokeBtnText}>
+                      {isRevoking ? 'Đang thu hồi...' : 'Thu hồi'}
+                    </Text>
                   </TouchableOpacity>
                 </View>
               </View>
@@ -412,10 +494,11 @@ export default function TicketDetailScreen() {
 
             <View style={styles.ctaGroup}>
               {/* Transfer action button if active & not assigned & not used */}
-              {!isCancelled && !isRefunded && !isPending && !isUsed && !assignment && (
+              {!isCancelled && !isRefunded && !isPending && !isUsed && !transferredTo && (
                 <TouchableOpacity
-                  style={styles.transferCtaBtn}
+                  style={[styles.transferCtaBtn, isTransferring && styles.btnDisabled]}
                   onPress={handleOpenTransferModal}
+                  disabled={isTransferring}
                   activeOpacity={0.85}
                 >
                   <Send size={16} color="#4F46E5" />
@@ -424,7 +507,7 @@ export default function TicketDetailScreen() {
               )}
 
               {/* CTA: Open QR check-in */}
-              {!isCancelled && !isRefunded && !isPending && !assignment && (
+              {!isCancelled && !isRefunded && !isPending && !transferredTo && (
                 <TouchableOpacity
                   style={[styles.qrCtaBtn, isUsed && styles.qrCtaBtnUsed]}
                   onPress={handleOpenQr}
@@ -476,7 +559,9 @@ export default function TicketDetailScreen() {
         visible={transferModalVisible}
         transparent
         animationType="fade"
-        onRequestClose={() => setTransferModalVisible(false)}
+        onRequestClose={() => {
+          if (!isTransferring) setTransferModalVisible(false);
+        }}
       >
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
@@ -485,8 +570,9 @@ export default function TicketDetailScreen() {
                 <Send size={20} color="#4F46E5" />
               </View>
               <TouchableOpacity
-                style={styles.modalCloseBtn}
+                style={[styles.modalCloseBtn, isTransferring && styles.btnDisabled]}
                 onPress={() => setTransferModalVisible(false)}
+                disabled={isTransferring}
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               >
                 <X size={18} color="#64748B" />
@@ -495,7 +581,7 @@ export default function TicketDetailScreen() {
 
             <Text style={styles.modalTitle}>Chuyển vé cho bạn bè</Text>
             <Text style={styles.modalSubtitle}>
-              Gán vé #{ticketCode} cho người thân hoặc bạn bè. Mã QR sẽ được gửi độc quyền qua liên kết an toàn.
+              Gán vé #{ticketCode} cho người thân hoặc bạn bè. Người nhận sẽ nhận được email có link xem vé an toàn.
             </Text>
 
             {transferError && (
@@ -542,16 +628,20 @@ export default function TicketDetailScreen() {
 
             <View style={styles.modalActions}>
               <TouchableOpacity
-                style={styles.modalCancelBtn}
+                style={[styles.modalCancelBtn, isTransferring && styles.btnDisabled]}
                 onPress={() => setTransferModalVisible(false)}
+                disabled={isTransferring}
               >
                 <Text style={styles.modalCancelText}>Hủy</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={styles.modalConfirmBtn}
+                style={[styles.modalConfirmBtn, isTransferring && styles.btnDisabled]}
                 onPress={handleConfirmTransfer}
+                disabled={isTransferring}
               >
-                <Text style={styles.modalConfirmText}>Xác nhận & Gửi link</Text>
+                <Text style={styles.modalConfirmText}>
+                  {isTransferring ? 'Đang gửi...' : 'Xác nhận chuyển vé'}
+                </Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -929,20 +1019,8 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#DC2626',
   },
-  reshareBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    backgroundColor: '#4F46E5',
-    paddingVertical: 8,
-    borderRadius: 10,
-  },
-  reshareBtnText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#FFFFFF',
+  btnDisabled: {
+    opacity: 0.6,
   },
   transferCtaBtn: {
     flexDirection: 'row',
