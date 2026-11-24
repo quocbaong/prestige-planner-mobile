@@ -22,6 +22,7 @@ import {
   applyTicketCheckedInEvent,
   computeRefreshDelayMs,
   formatTransferLockedMessage,
+  isNetworkFailureError,
   mapDynamicQrError,
   resolveEffectiveQrPayload,
 } from '../../src/screens/tickets/checkinQrState';
@@ -823,7 +824,72 @@ console.log('\n13. Testing [MB-04] Live Dynamic QR, 409 Mappings & Realtime tick
   release();
   assert.strictEqual(receivedSocketPayload, null);
 
-  console.log('   ✓ [MB-04] Live PPQ1 payload, no static/offline QR, 409 mappings & realtime socket transition verified.');
+  // 13F: Network failure -> offline; HTTP 409 / 500 -> not offline
+  assert.strictEqual(
+    isNetworkFailureError(new TypeError('Network request failed')),
+    true,
+    'Fetch TypeError without HTTP response must be treated as offline'
+  );
+  assert.strictEqual(
+    isNetworkFailureError(new Error('Connection refused / offline')),
+    true,
+    'Generic network Error without HTTP status must be treated as offline'
+  );
+  assert.strictEqual(
+    isNetworkFailureError(transferredErr),
+    false,
+    '409 TICKET_TRANSFERRED must NOT be treated as offline'
+  );
+  assert.strictEqual(
+    isNetworkFailureError(checkedInErr),
+    false,
+    '409 TICKET_ALREADY_CHECKED_IN must NOT be treated as offline'
+  );
+  assert.strictEqual(
+    isNetworkFailureError(new HttpError(500, 'Internal Server Error')),
+    false,
+    'HTTP 500 must NOT be treated as offline'
+  );
+  assert.strictEqual(
+    isNetworkFailureError(new TicketConflictError(500, 'Server failure')),
+    false,
+    '500 TicketConflictError must NOT be treated as offline'
+  );
+
+  // Verify through ticketService.getDynamicQr: network drop -> offline, 500 -> not offline
+  globalThis.fetch = async () => {
+    throw new TypeError('Network request failed');
+  };
+  let dynamicNetworkErr: unknown = null;
+  try {
+    await ticketService.getDynamicQr('tkt-live-1');
+  } catch (e) {
+    dynamicNetworkErr = e;
+  }
+  assert.strictEqual(
+    isNetworkFailureError(dynamicNetworkErr),
+    true,
+    'getDynamicQr network drop must classify as offline'
+  );
+
+  globalThis.fetch = async () =>
+    new Response(JSON.stringify({ message: 'Internal Server Error' }), {
+      status: 500,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  let dynamic500Err: unknown = null;
+  try {
+    await ticketService.getDynamicQr('tkt-live-1');
+  } catch (e) {
+    dynamic500Err = e;
+  }
+  assert.strictEqual(
+    isNetworkFailureError(dynamic500Err),
+    false,
+    'getDynamicQr HTTP 500 must NOT classify as offline'
+  );
+
+  console.log('   ✓ [MB-04] Live PPQ1 payload, no static/offline QR, 409 mappings, offline detection & realtime socket transition verified.');
 }
 
 // Restore global fetch

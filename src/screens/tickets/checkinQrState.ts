@@ -35,14 +35,42 @@ export interface RefreshSchedule {
 
 interface ErrorLike {
   status?: number;
+  isHttpError?: boolean;
+  name?: string;
   code?: string;
   message?: string;
   checkedInAt?: string;
   lockedFrom?: string;
 }
 
+export const OFFLINE_RETRY_DELAY_MS = 10_000;
+
 export const TRANSFERRED_TICKET_MESSAGE =
   'Vé đã chuyển cho người khác — mã QR chỉ hiện trên máy người nhận';
+
+/**
+ * Returns true when an error represents a network failure (no HTTP response received),
+ * as opposed to an HTTP 4xx/5xx server response, explicit abort, or session invalidation.
+ */
+export function isNetworkFailureError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') {
+    return false;
+  }
+  const err = error as ErrorLike;
+  if (err.isHttpError === true) {
+    return false;
+  }
+  if (typeof err.status === 'number' && err.status > 0) {
+    return false;
+  }
+  if (err.name === 'AbortError') {
+    return false;
+  }
+  if (typeof err.message === 'string' && err.message.includes('session generation expired')) {
+    return false;
+  }
+  return true;
+}
 
 /**
  * Formats an ISO-8601 timestamp into HH:mm in the event timezone (default Asia/Ho_Chi_Minh).
