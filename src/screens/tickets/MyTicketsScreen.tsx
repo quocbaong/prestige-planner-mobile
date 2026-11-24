@@ -205,12 +205,13 @@ export default function MyTicketsTabScreen() {
     });
   };
 
-  // Open ticket detail screen
-  const handleOpenTicketDetail = (stub: TicketStub) => {
+  // Open ticket detail screen (with sibling stubs for multi-ticket swipe)
+  const handleOpenTicketDetail = (stub: TicketStub, siblings?: TicketStub[]) => {
     router.push({
       pathname: '/tickets/[id]',
       params: {
         id: stub.ticketId,
+        orderId: stub.orderId,
         ticketCode: stub.ticketCode,
         ticketTypeName: stub.ticketTypeName,
         eventTitle: stub.eventTitle,
@@ -222,6 +223,9 @@ export default function MyTicketsTabScreen() {
         isDynamic: stub.isDynamic ? 'true' : 'false',
         isOffline: isOffline ? 'true' : 'false',
         lastSyncedAt,
+        ...(siblings && siblings.length > 1
+          ? { orderStubs: JSON.stringify(siblings) }
+          : {}),
       },
     });
   };
@@ -384,7 +388,11 @@ export default function MyTicketsTabScreen() {
   };
 
   // Render Single Ticket Stub Card
-  const renderTicketStubCard = (stub: TicketStub, isCarousel = false) => {
+  const renderTicketStubCard = (
+    stub: TicketStub,
+    isCarousel = false,
+    siblings?: TicketStub[]
+  ) => {
     const isUsed = stub.status === 'USED';
 
     return (
@@ -395,7 +403,7 @@ export default function MyTicketsTabScreen() {
           isCarousel && { width: CAROUSEL_CARD_WIDTH, marginHorizontal: 4 },
           isUsed && styles.stubCardUsed,
         ]}
-        onPress={() => handleOpenTicketDetail(stub)}
+        onPress={() => handleOpenTicketDetail(stub, siblings)}
         activeOpacity={0.9}
       >
         {/* Top Part */}
@@ -468,7 +476,7 @@ export default function MyTicketsTabScreen() {
   const renderOrderGroup = (group: OrderGroup) => {
     // If order has only 1 ticket: render standard single stub
     if (group.stubs.length === 1) {
-      return renderTicketStubCard(group.stubs[0]);
+      return renderTicketStubCard(group.stubs[0], false, group.stubs);
     }
 
     // If order has multiple tickets: render Carousel container with paging indicators
@@ -495,7 +503,7 @@ export default function MyTicketsTabScreen() {
           contentContainerStyle={{ paddingHorizontal: 4 }}
           renderItem={({ item, index }) => (
             <View style={{ alignItems: 'center' }}>
-              {renderTicketStubCard(item, true)}
+              {renderTicketStubCard(item, true, group.stubs)}
               <Text style={styles.carouselPageIndicator}>
                 Vé {index + 1} / {group.stubs.length}
               </Text>

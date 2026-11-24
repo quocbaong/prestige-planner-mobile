@@ -3,7 +3,7 @@
  * Displays verified ticket stub details, event info, and navigation to Check-in QR.
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   StyleSheet,
   View,
@@ -11,6 +11,8 @@ import {
   TouchableOpacity,
   StatusBar,
   ScrollView,
+  FlatList,
+  Dimensions,
   Share,
   Modal,
   TextInput,
@@ -20,6 +22,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   ArrowLeft,
+  ChevronLeft,
+  ChevronRight,
   QrCode,
   Share2,
   Calendar,
@@ -40,6 +44,19 @@ import { ticketService, TicketConflictError } from '../../services/ticketService
 import { HttpError } from '../../services/apiClient';
 import { useAuth } from '../../features/auth/useAuth';
 import { TicketStub, UITicketStatus } from '../../types/domain';
+import { getAccountCache } from '../../services/storage/sessionStorage';
+
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
+
+function parseOrderStubsParam(raw?: string): TicketStub[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((s) => s && typeof s.ticketId === 'string') : [];
+  } catch {
+    return [];
+  }
+}
 
 interface TransferredHolder {
   email?: string;
@@ -79,28 +96,19 @@ function mapTransferActionError(error: unknown): string {
   return 'Không kết nối được máy chủ, thử lại sau';
 }
 
-export default function TicketDetailScreen() {
+function TicketDetailPage({
+  initialStub,
+  initialIsOffline,
+}: {
+  initialStub: TicketStub;
+  initialIsOffline: boolean;
+}) {
   const router = useRouter();
   const { user } = useAuth();
-  const params = useLocalSearchParams<{
-    id: string;
-    ticketCode?: string;
-    ticketTypeName?: string;
-    eventTitle?: string;
-    eventDate?: string;
-    eventVenue?: string;
-    attendeeName?: string;
-    qrToken?: string;
-    status?: string;
-    isDynamic?: string;
-    isOffline?: string;
-    lastSyncedAt?: string;
-  }>();
+  const ticketId = initialStub.ticketId;
 
-  const ticketId = params.id;
-
-  const [ticketStub, setTicketStub] = useState<TicketStub | null>(null);
-  const [isOffline, setIsOffline] = useState<boolean>(params.isOffline === 'true');
+  const [ticketStub, setTicketStub] = useState<TicketStub>(initialStub);
+  const [isOffline, setIsOffline] = useState<boolean>(initialIsOffline);
   const [copiedCode, setCopiedCode] = useState(false);
   const [transferredTo, setTransferredTo] = useState<TransferredHolder | null>(null);
   const [transferModalVisible, setTransferModalVisible] = useState(false);
@@ -157,12 +165,12 @@ export default function TicketDetailScreen() {
     };
   }, [ticketId, user?.email]);
 
-  const eventTitle = params.eventTitle || ticketStub?.eventTitle || 'Sự kiện Prestige Planner';
-  const ticketCode = params.ticketCode || ticketStub?.ticketCode || ticketId;
-  const ticketTypeName = params.ticketTypeName || ticketStub?.ticketTypeName || 'Hạng vé tiêu chuẩn';
-  const eventDate = params.eventDate || ticketStub?.eventDate || '';
-  const eventVenue = params.eventVenue || ticketStub?.eventVenue || 'Đang cập nhật địa điểm';
-  const attendeeName = params.attendeeName || ticketStub?.attendeeName || 'Khách mời tham dự';
+  const eventTitle = ticketStub.eventTitle || 'Sự kiện Prestige Planner';
+  const ticketCode = ticketStub.ticketCode || ticketId;
+  const ticketTypeName = ticketStub.ticketTypeName || 'Hạng vé tiêu chuẩn';
+  const eventDate = ticketStub.eventDate || '';
+  const eventVenue = ticketStub.eventVenue || 'Đang cập nhật địa điểm';
+  const attendeeName = ticketStub.attendeeName || 'Khách mời tham dự';
 
   const handleOpenTransferModal = () => {
     setTransferEmail('');
@@ -248,7 +256,7 @@ export default function TicketDetailScreen() {
   };
 
   // Read verified status (never blind default to ACTIVE)
-  const rawStatus = ticketStub?.status || params.status;
+  const rawStatus = ticketStub.status;
   const status: UITicketStatus = rawStatus ? (rawStatus.toUpperCase() as UITicketStatus) : 'PENDING';
 
   const isUsed = status === 'USED';
@@ -281,22 +289,6 @@ export default function TicketDetailScreen() {
         attendeeName,
       },
     });
-  };
-
-  const handleShare = async () => {
-    try {
-      const details = [
-        `Sự kiện: "${eventTitle}"`,
-        eventDate ? `Thời gian: ${formatDateWithTimezone(eventDate)}` : null,
-        eventVenue ? `Địa điểm: ${eventVenue}` : null,
-      ]
-        .filter(Boolean)
-        .join(' • ');
-      await Share.share({
-        message: details,
-        title: 'Thông tin sự kiện',
-      });
-    } catch {}
   };
 
   // Status Badge Rendering with Safe Offline Pass Compliance
@@ -357,28 +349,7 @@ export default function TicketDetailScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle="dark-content" backgroundColor="#F8FAFC" />
-
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity
-          style={styles.backButton}
-          onPress={() => router.back()}
-          accessibilityLabel="Quay lại"
-        >
-          <ArrowLeft size={20} color="#0F172A" />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Chi tiết vé điện tử</Text>
-        <TouchableOpacity
-          style={styles.backButton}
-          onPress={handleShare}
-          accessibilityLabel="Chia sẻ vé"
-        >
-          <Share2 size={18} color="#64748B" />
-        </TouchableOpacity>
-      </View>
-
+    <View style={{ width: SCREEN_WIDTH, flex: 1 }}>
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* Offline Warning Banner (Safe Offline Pass §5.5) */}
         {isOffline && (
@@ -647,6 +618,213 @@ export default function TicketDetailScreen() {
           </View>
         </View>
       </Modal>
+    </View>
+  );
+}
+
+export default function TicketDetailScreen() {
+  const router = useRouter();
+  const { user } = useAuth();
+  const params = useLocalSearchParams<{
+    id: string;
+    orderId?: string;
+    ticketCode?: string;
+    ticketTypeName?: string;
+    eventTitle?: string;
+    eventDate?: string;
+    eventVenue?: string;
+    attendeeName?: string;
+    qrToken?: string;
+    status?: string;
+    isDynamic?: string;
+    isOffline?: string;
+    lastSyncedAt?: string;
+    orderStubs?: string;
+  }>();
+
+  const fallbackStub: TicketStub = useMemo(
+    () => ({
+      ticketId: params.id || '',
+      orderId: params.orderId || '',
+      ticketCode: params.ticketCode || params.id || '',
+      ticketTypeName: params.ticketTypeName || 'Hạng vé tiêu chuẩn',
+      eventId: '',
+      eventTitle: params.eventTitle || 'Sự kiện Prestige Planner',
+      eventDate: params.eventDate || '',
+      eventVenue: params.eventVenue || 'Đang cập nhật địa điểm',
+      attendeeName: params.attendeeName || 'Khách mời tham dự',
+      qrToken: params.qrToken || '',
+      status: (params.status?.toUpperCase() as UITicketStatus) || 'PENDING',
+      isDynamic: params.isDynamic === 'true',
+      lastSyncedAt: params.lastSyncedAt || new Date().toISOString(),
+      isOfflineSnapshot: params.isOffline === 'true',
+    }),
+    [params]
+  );
+
+  const initialStubs = useMemo(() => {
+    const parsed = parseOrderStubsParam(params.orderStubs);
+    if (parsed.length > 0) return parsed;
+    return [fallbackStub];
+  }, [params.orderStubs, fallbackStub]);
+
+  const [ticketsList, setTicketsList] = useState<TicketStub[]>(initialStubs);
+
+  const initialIndex = useMemo(() => {
+    const idx = ticketsList.findIndex((s) => s.ticketId === params.id);
+    return idx >= 0 ? idx : 0;
+  }, [ticketsList, params.id]);
+
+  const [activeIndex, setActiveIndex] = useState<number>(initialIndex);
+  const flatListRef = useRef<FlatList<TicketStub> | null>(null);
+
+  // Hydrate sibling tickets from account cache if orderStubs param wasn't supplied
+  useEffect(() => {
+    let active = true;
+    if (initialStubs.length > 1 || !user?.id || !params.id) return;
+
+    getAccountCache(user.id)
+      .then((cache) => {
+        if (!active || !cache?.ticketStubs?.length) return;
+        const targetStub = cache.ticketStubs.find((s) => s.ticketId === params.id);
+        const targetOrderId = params.orderId || targetStub?.orderId;
+        if (!targetOrderId) return;
+        const siblings = cache.ticketStubs.filter((s) => s.orderId === targetOrderId);
+        if (siblings.length > 1) {
+          setTicketsList(siblings);
+          const idx = siblings.findIndex((s) => s.ticketId === params.id);
+          if (idx >= 0) {
+            setActiveIndex(idx);
+            setTimeout(() => {
+              flatListRef.current?.scrollToIndex({ index: idx, animated: false });
+            }, 0);
+          }
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+    };
+  }, [initialStubs.length, user?.id, params.id, params.orderId]);
+
+  const activeTicket = ticketsList[activeIndex] || ticketsList[0] || fallbackStub;
+
+  const handleShareActive = async () => {
+    try {
+      const details = [
+        `Sự kiện: "${activeTicket.eventTitle}"`,
+        activeTicket.eventDate ? `Thời gian: ${formatDateWithTimezone(activeTicket.eventDate)}` : null,
+        activeTicket.eventVenue ? `Địa điểm: ${activeTicket.eventVenue}` : null,
+      ]
+        .filter(Boolean)
+        .join(' • ');
+      await Share.share({
+        message: details,
+        title: 'Thông tin sự kiện',
+      });
+    } catch {}
+  };
+
+  const goToIndex = (index: number) => {
+    const clamped = Math.max(0, Math.min(index, ticketsList.length - 1));
+    setActiveIndex(clamped);
+    flatListRef.current?.scrollToIndex({ index: clamped, animated: true });
+  };
+
+  return (
+    <SafeAreaView style={styles.safeArea}>
+      <StatusBar barStyle="dark-content" backgroundColor="#F8FAFC" />
+
+      {/* Header */}
+      <View style={styles.header}>
+        <TouchableOpacity
+          style={styles.backButton}
+          onPress={() => router.back()}
+          accessibilityLabel="Quay lại"
+        >
+          <ArrowLeft size={20} color="#0F172A" />
+        </TouchableOpacity>
+        <Text style={styles.headerTitle}>Chi tiết vé điện tử</Text>
+        <TouchableOpacity
+          style={styles.backButton}
+          onPress={handleShareActive}
+          accessibilityLabel="Chia sẻ vé"
+        >
+          <Share2 size={18} color="#64748B" />
+        </TouchableOpacity>
+      </View>
+
+      {/* Multi-ticket Pager Bar */}
+      {ticketsList.length > 1 && (
+        <View style={styles.pagerBar}>
+          <TouchableOpacity
+            style={[styles.pagerArrowBtn, activeIndex === 0 && styles.pagerArrowDisabled]}
+            onPress={() => goToIndex(activeIndex - 1)}
+            disabled={activeIndex === 0}
+            hitSlop={8}
+            accessibilityLabel="Vé trước"
+          >
+            <ChevronLeft size={18} color={activeIndex === 0 ? '#CBD5E1' : '#4F46E5'} />
+          </TouchableOpacity>
+
+          <View style={styles.pagerCenter}>
+            <Text style={styles.pagerCounterText}>
+              Vé {activeIndex + 1} / {ticketsList.length}
+            </Text>
+            <View style={styles.pagerDots}>
+              {ticketsList.map((s, idx) => (
+                <View
+                  key={s.ticketId}
+                  style={[styles.pagerDot, idx === activeIndex && styles.pagerDotActive]}
+                />
+              ))}
+            </View>
+          </View>
+
+          <TouchableOpacity
+            style={[
+              styles.pagerArrowBtn,
+              activeIndex === ticketsList.length - 1 && styles.pagerArrowDisabled,
+            ]}
+            onPress={() => goToIndex(activeIndex + 1)}
+            disabled={activeIndex === ticketsList.length - 1}
+            hitSlop={8}
+            accessibilityLabel="Vé tiếp theo"
+          >
+            <ChevronRight
+              size={18}
+              color={activeIndex === ticketsList.length - 1 ? '#CBD5E1' : '#4F46E5'}
+            />
+          </TouchableOpacity>
+        </View>
+      )}
+
+      <FlatList
+        ref={flatListRef}
+        data={ticketsList}
+        keyExtractor={(item) => item.ticketId}
+        horizontal
+        pagingEnabled
+        scrollEnabled={ticketsList.length > 1}
+        showsHorizontalScrollIndicator={false}
+        initialScrollIndex={initialIndex}
+        getItemLayout={(_, index) => ({
+          length: SCREEN_WIDTH,
+          offset: SCREEN_WIDTH * index,
+          index,
+        })}
+        onMomentumScrollEnd={(e) => {
+          const idx = Math.round(e.nativeEvent.contentOffset.x / SCREEN_WIDTH);
+          setActiveIndex(Math.max(0, Math.min(idx, ticketsList.length - 1)));
+        }}
+        renderItem={({ item }) => (
+          <TicketDetailPage
+            initialStub={item}
+            initialIsOffline={params.isOffline === 'true'}
+          />
+        )}
+      />
     </SafeAreaView>
   );
 }
@@ -678,6 +856,54 @@ const styles = StyleSheet.create({
     backgroundColor: '#F1F5F9',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  pagerBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    backgroundColor: '#EEF2FF',
+    borderBottomWidth: 1,
+    borderBottomColor: '#E0E7FF',
+  },
+  pagerArrowBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#C7D2FE',
+  },
+  pagerArrowDisabled: {
+    backgroundColor: '#F8FAFC',
+    borderColor: '#E2E8F0',
+  },
+  pagerCenter: {
+    alignItems: 'center',
+    gap: 5,
+  },
+  pagerCounterText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#312E81',
+  },
+  pagerDots: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  pagerDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#C7D2FE',
+  },
+  pagerDotActive: {
+    width: 14,
+    backgroundColor: '#4F46E5',
   },
   scrollContent: {
     padding: 16,
