@@ -26,6 +26,15 @@
           "resizeMode": "contain",
           "backgroundColor": "#FFFFFF"
         }
+      ],
+      "expo-audio",
+      "expo-asset",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Cho phép Prestige Planner dùng camera để quét mã QR vé khi soát vé.",
+          "recordAudioAndroid": false
+        }
       ]
     ],
     "experiments": {

@@ -8,7 +8,7 @@ export interface UserProfile {
   fullName: string;
   phone?: string;
   avatarUrl?: string;
-  role: 'ATTENDEE';
+  role: 'ATTENDEE' | 'ORGANIZER';
   isVerified?: boolean;
   address?: string;
   website?: string;

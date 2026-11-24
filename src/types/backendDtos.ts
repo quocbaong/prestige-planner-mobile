@@ -69,7 +69,7 @@ export interface PaymentAuthorizationResponse {
 
 export interface DynamicQrResponse {
   ticketId: string;
-  qrToken: string;
+  payload: string;
   ttlSeconds: number;       // Thời hạn hiệu lực của mã tính bằng giây
   expiresAt: string;        // Thời điểm hết hạn ISO 8601
 }

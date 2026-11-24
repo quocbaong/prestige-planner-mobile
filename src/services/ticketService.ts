@@ -9,7 +9,10 @@
  */
 
 import { apiRequest, HttpError, getCurrentSessionGeneration } from './apiClient';
+import { GATEWAY_BASE_URL } from '../config/gateway';
+import { HTTP_HEADERS } from '../constants/headers';
 import { API_ENDPOINTS } from '../constants/apiEndpoints';
+import { getAccessToken } from './storage/tokenStorage';
 import { RegistrationDetailResponse, DynamicQrResponse } from '../types/backendDtos';
 import { UIOrder, TicketStub } from '../types/domain';
 import { mapRegistrationToUIOrder, mapUIOrderToTicketStubs } from './adapters/orderAdapter';
@@ -25,6 +28,27 @@ import {
   getSecureTicketToken,
 } from './storage/secureTicketStorage';
 
+export class TicketConflictError extends HttpError {
+  readonly code?: string;
+  readonly checkedInAt?: string;
+  readonly lockedFrom?: string;
+
+  constructor(
+    status: number,
+    message: string,
+    code?: string,
+    checkedInAt?: string,
+    lockedFrom?: string
+  ) {
+    super(status, message);
+    this.name = 'TicketConflictError';
+    this.code = code;
+    this.checkedInAt = checkedInAt;
+    this.lockedFrom = lockedFrom;
+    Object.setPrototypeOf(this, TicketConflictError.prototype);
+  }
+}
+
 export interface MyTicketsResult {
   orders: UIOrder[];
   ticketStubs: TicketStub[];
@@ -39,6 +63,44 @@ export interface VerifyTicketResult {
   isOffline: boolean;
   error?: string;
   errorType?: 'FORBIDDEN' | 'SERVER_ERROR' | 'NETWORK_ERROR' | 'NOT_FOUND';
+}
+
+export interface TransferTicketRequest {
+  recipientEmail: string;
+  recipientName?: string;
+  senderName?: string;
+  eventTitle?: string;
+  venue?: string;
+  address?: string;
+  startDate?: string;
+  seatNumber?: string;
+  eventId?: string;
+  isOnline?: boolean;
+}
+
+export interface TicketTransferResponse {
+  id: string;
+  ticketCode: string;
+  ticketTypeName?: string;
+  ticketPrice?: number;
+  status?: string;
+  checkedInAt?: string;
+  holderName?: string;
+  holderEmail?: string;
+}
+
+function toTicketConflictError(err: HttpError): TicketConflictError {
+  if (err instanceof TicketConflictError) {
+    return err;
+  }
+  const body = err.body;
+  return new TicketConflictError(
+    err.status,
+    err.message,
+    err.code,
+    typeof body?.checkedInAt === 'string' ? body.checkedInAt : undefined,
+    typeof body?.lockedFrom === 'string' ? body.lockedFrom : undefined
+  );
 }
 
 export const ticketService = {
@@ -270,12 +332,129 @@ export const ticketService = {
 
   /**
    * Release 2 Target: Calls GET /api/v1/tickets/{id}/dynamic-qr
-   * Retrieves rotating QR token with server-dictated TTL.
+   * Retrieves rotating PPQ1 QR payload with server-dictated TTL/expiresAt.
+   * Preserves machine-readable conflict codes (e.g. TICKET_TRANSFERRED, TICKET_ALREADY_CHECKED_IN).
+   * Never persists dynamic QR payload to AsyncStorage or SecureStore.
    */
   async getDynamicQr(ticketId: string, signal?: AbortSignal): Promise<DynamicQrResponse> {
-    return await apiRequest<DynamicQrResponse>(
-      API_ENDPOINTS.TARGET_6B.DYNAMIC_QR(ticketId),
-      { signal }
-    );
+    const requestGeneration = getCurrentSessionGeneration();
+    const endpoint = API_ENDPOINTS.TARGET_6B.DYNAMIC_QR(ticketId);
+    const fullUrl = `${GATEWAY_BASE_URL}${endpoint}`;
+    const token = await getAccessToken();
+
+    const headers: Record<string, string> = {
+      [HTTP_HEADERS.CLIENT_PLATFORM]: HTTP_HEADERS.CLIENT_PLATFORM_MOBILE,
+      [HTTP_HEADERS.CONTENT_TYPE]: HTTP_HEADERS.APPLICATION_JSON,
+    };
+    if (token) {
+      headers[HTTP_HEADERS.AUTHORIZATION] = `${HTTP_HEADERS.BEARER_PREFIX}${token}`;
+    }
+
+    const response = await fetch(fullUrl, {
+      method: 'GET',
+      headers,
+      signal,
+    });
+
+    if (requestGeneration !== getCurrentSessionGeneration()) {
+      throw new Error('Request discarded: session generation expired');
+    }
+
+    if (response.status === 401) {
+      try {
+        return await apiRequest<DynamicQrResponse>(endpoint, { signal, generation: requestGeneration });
+      } catch (err: unknown) {
+        if (err instanceof HttpError) {
+          throw toTicketConflictError(err);
+        }
+        throw err;
+      }
+    }
+
+    if (!response.ok) {
+      let errJson: {
+        code?: string;
+        message?: string;
+        checkedInAt?: string;
+        lockedFrom?: string;
+      } = {};
+      try {
+        errJson = (await response.json()) as typeof errJson;
+      } catch {
+        // ignore JSON parse failure
+      }
+      throw new TicketConflictError(
+        response.status,
+        errJson.message || `HTTP ${response.status} ${response.statusText}`,
+        errJson.code,
+        errJson.checkedInAt,
+        errJson.lockedFrom
+      );
+    }
+
+    return (await response.json()) as DynamicQrResponse;
+  },
+
+  /**
+   * Transfers a ticket to another recipient via POST /api/v1/tickets/{ticketCode}/transfer.
+   * The server emails the recipient a signed magic link.
+   */
+  async transferTicket(
+    ticketCode: string,
+    payload: TransferTicketRequest,
+    signal?: AbortSignal
+  ): Promise<TicketTransferResponse> {
+    const body: Record<string, unknown> = {
+      recipientEmail: payload.recipientEmail,
+    };
+    if (payload.recipientName) body.recipientName = payload.recipientName;
+    if (payload.senderName) body.senderName = payload.senderName;
+    if (payload.eventTitle) body.eventTitle = payload.eventTitle;
+    if (payload.venue) body.venue = payload.venue;
+    if (payload.address) body.address = payload.address;
+    if (payload.startDate) body.startDate = payload.startDate;
+    if (payload.seatNumber) body.seatNumber = payload.seatNumber;
+    if (payload.eventId) body.eventId = payload.eventId;
+    if (typeof payload.isOnline === 'boolean') body.isOnline = payload.isOnline;
+
+    try {
+      return await apiRequest<TicketTransferResponse>(
+        API_ENDPOINTS.TARGET_6B.TRANSFER(ticketCode),
+        {
+          method: 'POST',
+          body: JSON.stringify(body),
+          signal,
+        }
+      );
+    } catch (err: unknown) {
+      if (err instanceof HttpError) {
+        throw toTicketConflictError(err);
+      }
+      throw err;
+    }
+  },
+
+  /**
+   * Revokes a pending ticket transfer via POST /api/v1/tickets/{ticketCode}/revoke-transfer.
+   */
+  async revokeTransfer(
+    ticketCode: string,
+    signal?: AbortSignal
+  ): Promise<TicketTransferResponse> {
+    try {
+      return await apiRequest<TicketTransferResponse>(
+        API_ENDPOINTS.TARGET_6B.REVOKE_TRANSFER(ticketCode),
+        {
+          method: 'POST',
+          body: JSON.stringify({}),
+          signal,
+        }
+      );
+    } catch (err: unknown) {
+      if (err instanceof HttpError) {
+        throw toTicketConflictError(err);
+      }
+      throw err;
+    }
   },
 };

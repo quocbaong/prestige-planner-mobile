@@ -16,6 +16,7 @@ import {
   StyleSheet,
   View,
   Text,
+  TextInput,
   TouchableOpacity,
   StatusBar,
   FlatList,
@@ -39,6 +40,8 @@ import {
   Sparkles,
   Layers,
   RefreshCw,
+  Search,
+  X,
 } from 'lucide-react-native';
 import { ticketService, MyTicketsResult } from '../../services/ticketService';
 import { bookingService } from '../../services/bookingService';
@@ -66,6 +69,7 @@ export default function MyTicketsTabScreen() {
   const accountId = user?.id;
 
   const [activeTab, setActiveTab] = useState<TabType>('UPCOMING');
+  const [searchQuery, setSearchQuery] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(true);
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [orders, setOrders] = useState<UIOrder[]>([]);
@@ -201,12 +205,13 @@ export default function MyTicketsTabScreen() {
     });
   };
 
-  // Open ticket detail screen
-  const handleOpenTicketDetail = (stub: TicketStub) => {
+  // Open ticket detail screen (with sibling stubs for multi-ticket swipe)
+  const handleOpenTicketDetail = (stub: TicketStub, siblings?: TicketStub[]) => {
     router.push({
       pathname: '/tickets/[id]',
       params: {
         id: stub.ticketId,
+        orderId: stub.orderId,
         ticketCode: stub.ticketCode,
         ticketTypeName: stub.ticketTypeName,
         eventTitle: stub.eventTitle,
@@ -218,6 +223,9 @@ export default function MyTicketsTabScreen() {
         isDynamic: stub.isDynamic ? 'true' : 'false',
         isOffline: isOffline ? 'true' : 'false',
         lastSyncedAt,
+        ...(siblings && siblings.length > 1
+          ? { orderStubs: JSON.stringify(siblings) }
+          : {}),
       },
     });
   };
@@ -284,10 +292,53 @@ export default function MyTicketsTabScreen() {
     };
   }, [orders, ticketStubs]);
 
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+
+  const filterOrderGroup = useCallback(
+    (group: OrderGroup): OrderGroup | null => {
+      if (!normalizedQuery) return group;
+      const groupMatches =
+        group.eventTitle.toLowerCase().includes(normalizedQuery) ||
+        group.eventVenue.toLowerCase().includes(normalizedQuery);
+      if (groupMatches) return group;
+
+      const matchingStubs = group.stubs.filter(
+        (stub) =>
+          stub.ticketCode.toLowerCase().includes(normalizedQuery) ||
+          stub.ticketTypeName.toLowerCase().includes(normalizedQuery) ||
+          stub.attendeeName.toLowerCase().includes(normalizedQuery)
+      );
+      if (matchingStubs.length === 0) return null;
+      return { ...group, stubs: matchingStubs };
+    },
+    [normalizedQuery]
+  );
+
+  const filteredUpcomingItems = useMemo(() => {
+    if (!normalizedQuery) return upcomingItems;
+    const pendingOrders = upcomingItems.pendingOrders.filter(
+      (order) =>
+        order.eventTitle.toLowerCase().includes(normalizedQuery) ||
+        (order.orderNumber || order.id).toLowerCase().includes(normalizedQuery)
+    );
+    const groups = upcomingItems.groups
+      .map(filterOrderGroup)
+      .filter((g): g is OrderGroup => g !== null);
+    return { pendingOrders, groups };
+  }, [normalizedQuery, upcomingItems, filterOrderGroup]);
+
+  const filteredHistoryItems = useMemo(() => {
+    if (!normalizedQuery) return historyItems;
+    const groups = historyItems.groups
+      .map(filterOrderGroup)
+      .filter((g): g is OrderGroup => g !== null);
+    return { groups };
+  }, [normalizedQuery, historyItems, filterOrderGroup]);
+
   const upcomingCount =
-    upcomingItems.pendingOrders.length +
-    upcomingItems.groups.reduce((acc, g) => acc + g.stubs.length, 0);
-  const historyCount = historyItems.groups.reduce((acc, g) => acc + g.stubs.length, 0);
+    filteredUpcomingItems.pendingOrders.length +
+    filteredUpcomingItems.groups.reduce((acc, g) => acc + g.stubs.length, 0);
+  const historyCount = filteredHistoryItems.groups.reduce((acc, g) => acc + g.stubs.length, 0);
 
   // Render Status Badge
   const renderStatusBadge = (status: UITicketStatus) => {
@@ -337,7 +388,11 @@ export default function MyTicketsTabScreen() {
   };
 
   // Render Single Ticket Stub Card
-  const renderTicketStubCard = (stub: TicketStub, isCarousel = false) => {
+  const renderTicketStubCard = (
+    stub: TicketStub,
+    isCarousel = false,
+    siblings?: TicketStub[]
+  ) => {
     const isUsed = stub.status === 'USED';
 
     return (
@@ -348,7 +403,7 @@ export default function MyTicketsTabScreen() {
           isCarousel && { width: CAROUSEL_CARD_WIDTH, marginHorizontal: 4 },
           isUsed && styles.stubCardUsed,
         ]}
-        onPress={() => handleOpenTicketDetail(stub)}
+        onPress={() => handleOpenTicketDetail(stub, siblings)}
         activeOpacity={0.9}
       >
         {/* Top Part */}
@@ -421,7 +476,7 @@ export default function MyTicketsTabScreen() {
   const renderOrderGroup = (group: OrderGroup) => {
     // If order has only 1 ticket: render standard single stub
     if (group.stubs.length === 1) {
-      return renderTicketStubCard(group.stubs[0]);
+      return renderTicketStubCard(group.stubs[0], false, group.stubs);
     }
 
     // If order has multiple tickets: render Carousel container with paging indicators
@@ -448,7 +503,7 @@ export default function MyTicketsTabScreen() {
           contentContainerStyle={{ paddingHorizontal: 4 }}
           renderItem={({ item, index }) => (
             <View style={{ alignItems: 'center' }}>
-              {renderTicketStubCard(item, true)}
+              {renderTicketStubCard(item, true, group.stubs)}
               <Text style={styles.carouselPageIndicator}>
                 Vé {index + 1} / {group.stubs.length}
               </Text>
@@ -532,6 +587,29 @@ export default function MyTicketsTabScreen() {
         <Text style={styles.headerSubtitle}>
           Quản lý vé điện tử & check-in sự kiện thuận tiện
         </Text>
+
+        {/* Search Bar */}
+        <View style={styles.searchContainer}>
+          <Search size={18} color="#94A3B8" />
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Tìm tên sự kiện, mã vé, loại vé..."
+            placeholderTextColor="#94A3B8"
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            returnKeyType="search"
+          />
+          {searchQuery.length > 0 && (
+            <TouchableOpacity
+              style={styles.clearSearchBtn}
+              onPress={() => setSearchQuery('')}
+              hitSlop={8}
+              accessibilityLabel="Xóa tìm kiếm"
+            >
+              <X size={14} color="#64748B" />
+            </TouchableOpacity>
+          )}
+        </View>
 
         {/* Tab Switcher */}
         <View style={styles.tabBarContainer}>
@@ -663,10 +741,10 @@ export default function MyTicketsTabScreen() {
               {activeTab === 'UPCOMING' && !fetchError && (
                 <>
                   {/* Pending Orders requiring payment */}
-                  {upcomingItems.pendingOrders.map(renderPendingOrder)}
+                  {filteredUpcomingItems.pendingOrders.map(renderPendingOrder)}
 
                   {/* Upcoming Ticket Groups (Single or Multi-ticket Carousel) */}
-                  {upcomingItems.groups.map(renderOrderGroup)}
+                  {filteredUpcomingItems.groups.map(renderOrderGroup)}
 
                   {/* Empty state for upcoming (Only shown when request succeeded with 0 items) */}
                   {upcomingCount === 0 && (
@@ -674,17 +752,23 @@ export default function MyTicketsTabScreen() {
                       <View style={styles.emptyIconCircle}>
                         <TicketIcon size={36} color="#6366F1" />
                       </View>
-                      <Text style={styles.emptyTitle}>Chưa có vé sắp diễn ra</Text>
-                      <Text style={styles.emptySubtitle}>
-                        Bạn chưa đăng ký sự kiện nào sắp tới. Hãy khám phá và mua vé ngay!
+                      <Text style={styles.emptyTitle}>
+                        {normalizedQuery ? 'Không tìm thấy vé phù hợp' : 'Chưa có vé sắp diễn ra'}
                       </Text>
-                      <TouchableOpacity
-                        style={styles.exploreBtn}
-                        onPress={() => router.push('/(tabs)')}
-                      >
-                        <Sparkles size={16} color="#FFFFFF" />
-                        <Text style={styles.exploreBtnText}>Khám phá sự kiện</Text>
-                      </TouchableOpacity>
+                      <Text style={styles.emptySubtitle}>
+                        {normalizedQuery
+                          ? 'Thử tìm với tên sự kiện, mã vé hoặc loại vé khác.'
+                          : 'Bạn chưa đăng ký sự kiện nào sắp tới. Hãy khám phá và mua vé ngay!'}
+                      </Text>
+                      {!normalizedQuery && (
+                        <TouchableOpacity
+                          style={styles.exploreBtn}
+                          onPress={() => router.push('/(tabs)')}
+                        >
+                          <Sparkles size={16} color="#FFFFFF" />
+                          <Text style={styles.exploreBtnText}>Khám phá sự kiện</Text>
+                        </TouchableOpacity>
+                      )}
                     </View>
                   )}
                 </>
@@ -693,7 +777,7 @@ export default function MyTicketsTabScreen() {
               {/* Tab 2: HISTORY (Lịch sử) */}
               {activeTab === 'HISTORY' && !fetchError && (
                 <>
-                  {historyItems.groups.map(renderOrderGroup)}
+                  {filteredHistoryItems.groups.map(renderOrderGroup)}
 
                   {/* Empty state for history */}
                   {historyCount === 0 && (
@@ -701,9 +785,13 @@ export default function MyTicketsTabScreen() {
                       <View style={styles.emptyIconCircle}>
                         <Clock size={36} color="#94A3B8" />
                       </View>
-                      <Text style={styles.emptyTitle}>Chưa có lịch sử vé</Text>
+                      <Text style={styles.emptyTitle}>
+                        {normalizedQuery ? 'Không tìm thấy vé phù hợp' : 'Chưa có lịch sử vé'}
+                      </Text>
                       <Text style={styles.emptySubtitle}>
-                        Các vé đã tham dự, check-in hoặc đã hủy sẽ được lưu trữ tại đây.
+                        {normalizedQuery
+                          ? 'Thử tìm với tên sự kiện, mã vé hoặc loại vé khác.'
+                          : 'Các vé đã tham dự, check-in hoặc đã hủy sẽ được lưu trữ tại đây.'}
                       </Text>
                     </View>
                   )}
@@ -738,12 +826,37 @@ const styles = StyleSheet.create({
     color: '#64748B',
     marginTop: 4,
   },
+  searchContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    height: 44,
+    marginTop: 14,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    gap: 8,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 14,
+    color: '#0F172A',
+  },
+  clearSearchBtn: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: '#E2E8F0',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   tabBarContainer: {
     flexDirection: 'row',
     backgroundColor: '#E2E8F0',
     borderRadius: 14,
     padding: 4,
-    marginTop: 16,
+    marginTop: 12,
   },
   tabButton: {
     flex: 1,

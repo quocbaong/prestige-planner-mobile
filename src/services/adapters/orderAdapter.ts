@@ -47,7 +47,7 @@ export function mapOrderTicketItemToUITicket(dto: OrderTicketItemResponse): UITi
     status: normalizeTicketStatus(dto.status),
     qrToken: dto.qrCodeToken || undefined,
     qrImageUrl: dto.qrImageUrl || undefined,
-    isDynamic: false, // Release 1 is static token; Release 2 will be dynamic
+    isDynamic: true,
     checkedInTime: dto.checkedInAt || undefined,
   };
 }

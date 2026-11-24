@@ -28,12 +28,21 @@ export class HttpError extends Error {
   readonly status: number;
   readonly isHttpError = true;
   readonly retryAfterSeconds?: number;
+  readonly code?: string;
+  readonly body?: Record<string, unknown>;
 
-  constructor(status: number, message: string, retryAfterSeconds?: number) {
+  constructor(
+    status: number,
+    message: string,
+    retryAfterSeconds?: number,
+    body?: Record<string, unknown>
+  ) {
     super(message);
     this.name = 'HttpError';
     this.status = status;
     this.retryAfterSeconds = retryAfterSeconds;
+    this.body = body;
+    this.code = typeof body?.code === 'string' ? body.code : undefined;
     Object.setPrototypeOf(this, HttpError.prototype);
   }
 }
@@ -375,11 +384,17 @@ export async function apiRequest<T = unknown>(
     // Handle error responses under timeout protection (throw HttpError without triggering onNetworkOffline)
     if (!response.ok) {
       let errorDetail = `HTTP ${response.status} ${response.statusText}`;
+      let errorBody: Record<string, unknown> | undefined;
       try {
         const errJson = await response.json();
-        if (errJson.message) errorDetail = errJson.message;
+        if (errJson && typeof errJson === 'object') {
+          errorBody = errJson as Record<string, unknown>;
+          if (typeof errorBody.message === 'string' && errorBody.message) {
+            errorDetail = errorBody.message;
+          }
+        }
       } catch {}
-      throw new HttpError(response.status, errorDetail);
+      throw new HttpError(response.status, errorDetail, undefined, errorBody);
     }
 
     // Read response body under active timeout and abort controller protection!

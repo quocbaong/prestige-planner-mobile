@@ -19,11 +19,15 @@ process.env.EXPO_PUBLIC_GATEWAY_URL = process.env.EXPO_PUBLIC_GATEWAY_URL || 'ht
 
 const testEntries = [
   resolve(__dirname, '../__tests__/unit/auth-stack.test.ts'),
+  resolve(__dirname, '../__tests__/unit/organizer-routing.test.ts'),
   resolve(__dirname, '../__tests__/unit/event-discovery.test.ts'),
   resolve(__dirname, '../__tests__/unit/booking-payment.test.ts'),
   resolve(__dirname, '../__tests__/unit/my-tickets-wallet.test.ts'),
   resolve(__dirname, '../__tests__/unit/favorites-reviews-profile.test.ts'),
   resolve(__dirname, '../__tests__/unit/notifications-invitations-chat.test.ts'),
+  resolve(__dirname, '../__tests__/unit/checkin-organizer.test.ts'),
+  resolve(__dirname, '../__tests__/unit/checkin-scan.test.ts'),
+  resolve(__dirname, '../__tests__/unit/checkin-retry.test.ts'),
 ];
 
 // In-memory mocks plugin for React Native & Expo modules

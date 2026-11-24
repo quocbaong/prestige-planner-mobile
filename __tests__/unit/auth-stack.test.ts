@@ -321,9 +321,12 @@ try {
   console.log('   ✓ Stale token revival prevented: session generation check blocked storage write.');
 
   // ============================================================================
-  // TEST 7: [P1 #5 Fix] Role Check: Rejection of ORGANIZER and ADMIN Logins
+  // TEST 7: [MB-01] Role Check: Rejects ADMIN & VENDOR, Accepts ORGANIZER & ATTENDEE
   // ============================================================================
-  console.log('\n7. Testing [P1 #5 Fix] Role Enforcement on Login (Role: ATTENDEE)...');
+  console.log('\n7. Testing [MB-01] Role Enforcement on Login & Google Login...');
+
+  // Seed a pre-existing token to verify unsupported role clears/logs out any stored session
+  await saveTokens('stale-token', 'stale-refresh');
 
   // Attempt login with ADMIN role
   global.fetch = async (): Promise<Response> => {
@@ -331,7 +334,7 @@ try {
       JSON.stringify({
         accessToken: 'admin-token',
         refreshToken: 'admin-refresh',
-        user: { id: 'admin-1', email: 'admin@prestigeplanner.vn', role: 'ADMIN' },
+        user: { id: 'admin-1', email: 'admin@prestigeplanner.vn', fullName: 'Admin', role: 'ADMIN' },
       }),
       { status: 200, headers: { 'Content-Type': 'application/json' } }
     );
@@ -339,15 +342,68 @@ try {
 
   try {
     await authService.login({ email: 'admin@prestigeplanner.vn', password: 'password123' });
-    assert.fail('Must reject non-ATTENDEE login');
+    assert.fail('Must reject ADMIN login');
   } catch (error: unknown) {
     const err = error as Error;
-    assert.ok(err.message.includes('Người tham dự (ATTENDEE)'));
+    assert.strictEqual(err.message, 'Ứng dụng chưa hỗ trợ vai trò này');
   }
 
-  // Verify tokens were NOT stored for Admin
   assert.strictEqual(await getAccessToken(), null, 'Admin tokens must NOT be stored');
   assert.strictEqual(await getActiveAccountId(), null, 'Active account must NOT be set for Admin');
+
+  // Attempt login with VENDOR role
+  global.fetch = async (): Promise<Response> => {
+    return new Response(
+      JSON.stringify({
+        accessToken: 'vendor-token',
+        refreshToken: 'vendor-refresh',
+        user: { id: 'vendor-1', email: 'vendor@prestigeplanner.vn', fullName: 'Vendor', role: 'VENDOR' },
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } }
+    );
+  };
+
+  try {
+    await authService.login({ email: 'vendor@prestigeplanner.vn', password: 'password123' });
+    assert.fail('Must reject VENDOR login');
+  } catch (error: unknown) {
+    const err = error as Error;
+    assert.strictEqual(err.message, 'Ứng dụng chưa hỗ trợ vai trò này');
+  }
+
+  assert.strictEqual(await getAccessToken(), null, 'Vendor tokens must NOT be stored');
+  assert.strictEqual(await getActiveAccountId(), null, 'Active account must NOT be set for Vendor');
+
+  // Attempt googleLogin with VENDOR role
+  try {
+    await authService.googleLogin('google-vendor-token');
+    assert.fail('Must reject VENDOR googleLogin');
+  } catch (error: unknown) {
+    const err = error as Error;
+    assert.strictEqual(err.message, 'Ứng dụng chưa hỗ trợ vai trò này');
+  }
+
+  assert.strictEqual(await getAccessToken(), null, 'Vendor Google tokens must NOT be stored');
+
+  // Attempt login with valid ORGANIZER role
+  global.fetch = async (): Promise<Response> => {
+    return new Response(
+      JSON.stringify({
+        accessToken: 'organizer-token',
+        refreshToken: 'organizer-refresh',
+        user: { id: 'org-1', email: 'organizer@prestigeplanner.vn', fullName: 'Organizer', role: 'ORGANIZER' },
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } }
+    );
+  };
+
+  const organizerLoginRes = await authService.login({
+    email: 'organizer@prestigeplanner.vn',
+    password: 'password123',
+  });
+  assert.strictEqual(organizerLoginRes.user?.role, 'ORGANIZER');
+  assert.strictEqual(await getAccessToken(), 'organizer-token');
+  assert.strictEqual(await getActiveAccountId(), 'org-1');
 
   // Attempt login with valid ATTENDEE role
   global.fetch = async (): Promise<Response> => {
@@ -355,7 +411,7 @@ try {
       JSON.stringify({
         accessToken: 'attendee-token',
         refreshToken: 'attendee-refresh',
-        user: { id: 'att-1', email: 'attendee@prestigeplanner.vn', role: 'ATTENDEE' },
+        user: { id: 'att-1', email: 'attendee@prestigeplanner.vn', fullName: 'Attendee', role: 'ATTENDEE' },
       }),
       { status: 200, headers: { 'Content-Type': 'application/json' } }
     );
@@ -365,7 +421,7 @@ try {
   assert.strictEqual(loginRes.user?.role, 'ATTENDEE');
   assert.strictEqual(await getAccessToken(), 'attendee-token');
   assert.strictEqual(await getActiveAccountId(), 'att-1');
-  console.log('   ✓ Role enforcement verified: ADMIN/ORGANIZER rejected, ATTENDEE accepted.');
+  console.log('   ✓ Role enforcement verified: ADMIN/VENDOR rejected, ORGANIZER/ATTENDEE accepted.');
 
   // ============================================================================
   // TEST 8: [P1 #6 Fix] Mutex Queue Freeze Prevention during Replay

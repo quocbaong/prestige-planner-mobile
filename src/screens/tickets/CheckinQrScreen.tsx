@@ -42,15 +42,28 @@ import {
 } from 'lucide-react-native';
 import QRCode from 'react-native-qrcode-svg';
 import { ticketService } from '../../services/ticketService';
+import { chatSocket } from '../../services/chatSocket';
+import { useAuth } from '../../features/auth/useAuth';
 import { formatDateWithTimezone } from '../../utils/eventHelpers';
 import { copyToClipboard } from '../../utils/idempotency';
 import { activateMaxBrightness, BrightnessController } from '../../utils/screenBrightness';
 import { isDynamicQrSupported } from '../../config/capabilities';
-import { ticketTransferStorage } from '../../services/storage/ticketTransferStorage';
 import { TicketStub } from '../../types/domain';
+import {
+  applyTicketCheckedInEvent,
+  computeRefreshDelayMs,
+  formatCheckedInLabel,
+  isNetworkFailureError,
+  mapDynamicQrError,
+  OFFLINE_RETRY_DELAY_MS,
+  STALE_QR_GRACE_MS,
+  resolveEffectiveQrPayload,
+  TicketCheckedInSocketEvent,
+} from './checkinQrState';
 
 export default function CheckinQrScreen() {
   const router = useRouter();
+  const { user } = useAuth();
   const params = useLocalSearchParams<{
     id: string;
     ticketCode?: string;
@@ -71,12 +84,13 @@ export default function CheckinQrScreen() {
   const [verificationError, setVerificationError] = useState<string | null>(null);
   const [isOffline, setIsOffline] = useState<boolean>(false);
 
-  // Dynamic QR state
-  const [dynamicQrToken, setDynamicQrToken] = useState<string | null>(null);
+  // Dynamic QR state (never persisted to AsyncStorage or SecureStore)
+  const [dynamicQrPayload, setDynamicQrPayload] = useState<string | null>(null);
   const [dynamicTtl, setDynamicTtl] = useState<number | null>(null);
   const [remainingTtl, setRemainingTtl] = useState<number>(0);
   const [isDynamicExpired, setIsDynamicExpired] = useState<boolean>(false);
   const [refreshingDynamic, setRefreshingDynamic] = useState<boolean>(false);
+  const [checkedInAt, setCheckedInAt] = useState<string | undefined>(undefined);
 
   const [highContrastMode, setHighContrastMode] = useState<boolean>(false);
   const [copiedCode, setCopiedCode] = useState<boolean>(false);
@@ -85,6 +99,26 @@ export default function CheckinQrScreen() {
   const brightnessCtrlRef = useRef<BrightnessController | null>(null);
   const isMountedRef = useRef<boolean>(true);
   const expiresAtRef = useRef<number | null>(null);
+  const isOfflineRef = useRef<boolean>(false);
+
+  const clearScheduledRefresh = useCallback(() => {
+    if (refreshTimeoutRef.current) {
+      clearTimeout(refreshTimeoutRef.current);
+      refreshTimeoutRef.current = null;
+    }
+  }, []);
+
+  const scheduleRefresh = useCallback(
+    (delayMs: number, task: () => void) => {
+      clearScheduledRefresh();
+      refreshTimeoutRef.current = setTimeout(() => {
+        if (isMountedRef.current) {
+          task();
+        }
+      }, delayMs);
+    },
+    [clearScheduledRefresh]
+  );
 
   // Hardware Screen Brightness Automation (Guaranteed restore even on early unmount)
   useEffect(() => {
@@ -131,17 +165,8 @@ export default function CheckinQrScreen() {
 
       if (!isMountedRef.current) return;
 
+      isOfflineRef.current = result.isOffline;
       setIsOffline(result.isOffline);
-
-      const codeToCheck = result.ticket?.ticketCode || params.ticketCode || ticketId;
-      const assigned = await ticketTransferStorage.getAssignment(codeToCheck);
-      if (assigned) {
-        setVerificationError(
-          `Vé này đã được chuyển giao cho ${assigned.companionEmail}. Mã QR chỉ hiển thị trên máy người nhận để chống quét trùng lặp.`
-        );
-        setVerifiedTicket(null);
-        return;
-      }
 
       if (result.error) {
         setVerificationError(result.error);
@@ -161,18 +186,17 @@ export default function CheckinQrScreen() {
         setVerifying(false);
       }
     }
-  }, [ticketId, params.ticketCode]);
+  }, [ticketId]);
 
   useEffect(() => {
     verifyTicket();
   }, [verifyTicket]);
 
-  // Release 2 Dynamic QR is enabled ONLY if build capability is verified AND ticket has verified isDynamic flag
+  // Release 2 Dynamic QR is enabled when capability is active and ticket is ACTIVE & online
   const isDynamicCapable = isDynamicQrSupported();
-  const isDynamicTicket = isDynamicCapable && Boolean(verifiedTicket?.isDynamic);
   const isTicketActive = verifiedTicket?.status === 'ACTIVE';
 
-  // 2. Fetch / Refresh Release 2 Dynamic QR Token with Real-Time Expiry
+  // 2. Fetch / Refresh Release 2 Dynamic QR Payload with Server-Dictated Expiry
   const fetchDynamicQr = useCallback(async () => {
     if (!ticketId || !isMountedRef.current) return;
 
@@ -183,59 +207,125 @@ export default function CheckinQrScreen() {
       const response = await ticketService.getDynamicQr(ticketId);
       if (!isMountedRef.current) return;
 
-      if (response && response.qrToken && response.ttlSeconds > 0) {
-        const ttlSec = response.ttlSeconds;
-        const now = Date.now();
-        const expiresAt = now + ttlSec * 1000;
-        expiresAtRef.current = expiresAt;
+      const schedule =
+        response && response.payload
+          ? computeRefreshDelayMs(response.expiresAt, response.ttlSeconds)
+          : null;
 
-        setDynamicQrToken(response.qrToken);
-        setDynamicTtl(ttlSec);
-        setRemainingTtl(ttlSec);
+      if (response && response.payload && schedule) {
+        isOfflineRef.current = false;
+        setIsOffline(false);
+        expiresAtRef.current = schedule.expiresAtMs;
+        setDynamicQrPayload(response.payload);
+        setDynamicTtl(schedule.ttlSec);
+        setRemainingTtl(schedule.ttlSec);
 
-        // Schedule next refresh 5s before expiration (or 1s before if ttl <= 5s)
-        const refreshAdvanceSec = ttlSec > 5 ? 5 : 1;
-        const nextDelayMs = Math.max(1000, (ttlSec - refreshAdvanceSec) * 1000);
-
-        if (refreshTimeoutRef.current) clearTimeout(refreshTimeoutRef.current);
-        refreshTimeoutRef.current = setTimeout(() => {
-          if (isMountedRef.current) {
-            fetchDynamicQr();
-          }
-        }, nextDelayMs);
+        scheduleRefresh(schedule.delayMs, fetchDynamicQr);
       } else {
-        // Clear credential on invalid response
+        // Clear credential on invalid or expired response
+        isOfflineRef.current = false;
+        setIsOffline(false);
         expiresAtRef.current = null;
-        setDynamicQrToken(null);
+        setDynamicQrPayload(null);
         setIsDynamicExpired(true);
       }
-    } catch {
-      if (isMountedRef.current) {
-        // CRITICAL: On refresh failure, clear token and mark expired! Never keep stale credential!
-        expiresAtRef.current = null;
-        setDynamicQrToken(null);
-        setIsDynamicExpired(true);
+    } catch (error: unknown) {
+      if (!isMountedRef.current) return;
+      expiresAtRef.current = null;
+      setDynamicQrPayload(null);
+
+      if (isNetworkFailureError(error)) {
+        isOfflineRef.current = true;
+        setIsOffline(true);
+        setIsDynamicExpired(false);
+        scheduleRefresh(OFFLINE_RETRY_DELAY_MS, fetchDynamicQr);
+        return;
       }
+
+      isOfflineRef.current = false;
+      setIsOffline(false);
+
+      const resolution = mapDynamicQrError(error);
+      if (resolution.stopRefreshing) {
+        clearScheduledRefresh();
+      }
+
+      if (resolution.kind === 'ALREADY_CHECKED_IN') {
+        setCheckedInAt(resolution.checkedInAt);
+        setVerifiedTicket((prev) => (prev ? { ...prev, status: 'USED' } : prev));
+        return;
+      }
+
+      if (
+        resolution.kind === 'TRANSFERRED' ||
+        resolution.kind === 'NOT_VALID' ||
+        resolution.kind === 'FORBIDDEN'
+      ) {
+        setVerificationError(resolution.message);
+        setVerifiedTicket(null);
+        return;
+      }
+
+      // Transient server error: clear payload and mark expired; manual retry can recover
+      setIsDynamicExpired(true);
     } finally {
       if (isMountedRef.current) {
         setRefreshingDynamic(false);
       }
     }
-  }, [ticketId]);
+  }, [ticketId, clearScheduledRefresh, scheduleRefresh]);
 
-  // Initial fetch for Dynamic QR
+  // Initial fetch for Dynamic QR (ACTIVE tickets when capability is enabled)
   useEffect(() => {
-    if (isDynamicTicket && !isOffline && isTicketActive) {
-      fetchDynamicQr();
+    if (isDynamicCapable && isTicketActive) {
+      if (isOfflineRef.current) {
+        expiresAtRef.current = null;
+        setDynamicQrPayload(null);
+        scheduleRefresh(OFFLINE_RETRY_DELAY_MS, fetchDynamicQr);
+      } else {
+        fetchDynamicQr();
+      }
+    } else {
+      clearScheduledRefresh();
+      expiresAtRef.current = null;
+      setDynamicQrPayload(null);
     }
     return () => {
-      if (refreshTimeoutRef.current) clearTimeout(refreshTimeoutRef.current);
+      clearScheduledRefresh();
     };
-  }, [isDynamicTicket, isOffline, isTicketActive, fetchDynamicQr]);
+  }, [isDynamicCapable, isTicketActive, fetchDynamicQr, clearScheduledRefresh, scheduleRefresh]);
+
+  // Subscribe to real-time ticket:checked-in socket event while mounted (R3)
+  useEffect(() => {
+    const userId = user?.id;
+    if (!userId || !ticketId) return;
+
+    const releaseSocket = chatSocket.acquire(userId);
+    const unsubscribe = chatSocket.on(
+      'ticket:checked-in',
+      (eventPayload: TicketCheckedInSocketEvent) => {
+        if (!isMountedRef.current) return;
+        if (!eventPayload || eventPayload.ticketId !== ticketId) return;
+
+        clearScheduledRefresh();
+        expiresAtRef.current = null;
+        setDynamicQrPayload(null);
+        setCheckedInAt(eventPayload.checkedInAt);
+        setVerifiedTicket((prev) =>
+          applyTicketCheckedInEvent(prev, ticketId, eventPayload).nextTicket
+        );
+      }
+    );
+
+    return () => {
+      unsubscribe();
+      releaseSocket();
+    };
+  }, [user?.id, ticketId, clearScheduledRefresh]);
 
   // Real-time countdown timer for Dynamic QR
   useEffect(() => {
-    if (!dynamicTtl || isOffline || !isDynamicTicket || !isTicketActive) return;
+    if (!dynamicTtl || isOffline || !isDynamicCapable || !isTicketActive) return;
 
     const interval = setInterval(() => {
       if (!expiresAtRef.current) return;
@@ -244,48 +334,49 @@ export default function CheckinQrScreen() {
       const remaining = Math.max(0, Math.ceil((expiresAtRef.current - now) / 1000));
       setRemainingTtl(remaining);
 
-      if (remaining <= 0) {
-        // Reached real-time expiration: STOP countdown at 00s and clear credential!
-        clearInterval(interval);
+      // At 0 the current code stays up: the scheduled fetch swaps in the next one a moment
+      // later, and the server still accepts this one meanwhile. Only if no new code arrived
+      // within the grace is it cleared, so a code the scanner would reject is never shown.
+      // The interval keeps running (it idles while expiresAtRef is null) so the countdown
+      // resumes even when the next code happens to carry the same ttl.
+      if (now >= expiresAtRef.current + STALE_QR_GRACE_MS) {
         expiresAtRef.current = null;
-        setDynamicQrToken(null);
+        setDynamicQrPayload(null);
         setIsDynamicExpired(true);
       }
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [dynamicTtl, isOffline, isDynamicTicket, isTicketActive]);
+  }, [dynamicTtl, isOffline, isDynamicCapable, isTicketActive]);
 
-  // Re-verify Dynamic QR expiry on AppState resume
+  // Re-verify Dynamic QR expiry (or retry offline recovery) on AppState resume
   useEffect(() => {
-    if (!isDynamicTicket || isOffline || !isTicketActive) return;
+    if (!isDynamicCapable || !isTicketActive) return;
 
     const subscription = AppState.addEventListener('change', (nextAppState) => {
       if (nextAppState === 'active') {
+        if (isOfflineRef.current) {
+          fetchDynamicQr();
+          return;
+        }
         const now = Date.now();
         if (!expiresAtRef.current || now >= expiresAtRef.current) {
-          // Token expired while the app was suspended or in background!
+          // Back from the background with a lapsed code: fetch the next one straight away and
+          // show the loading state meanwhile, not the "expired" box.
           expiresAtRef.current = null;
-          setDynamicQrToken(null);
-          setIsDynamicExpired(true);
+          setDynamicQrPayload(null);
           setRemainingTtl(0);
           fetchDynamicQr();
         } else {
-          // Token is still valid: recalculate remaining TTL and reschedule advance refresh
-          const remaining = Math.max(0, Math.ceil((expiresAtRef.current - now) / 1000));
-          setRemainingTtl(remaining);
-
-          const ttlSec = dynamicTtl || remaining;
-          const refreshAdvanceSec = ttlSec > 5 ? 5 : 1;
-          const advanceMs = refreshAdvanceSec * 1000;
-          const delayMs = Math.max(1000, expiresAtRef.current - advanceMs - now);
-
-          if (refreshTimeoutRef.current) clearTimeout(refreshTimeoutRef.current);
-          refreshTimeoutRef.current = setTimeout(() => {
-            if (isMountedRef.current) {
-              fetchDynamicQr();
-            }
-          }, delayMs);
+          const schedule = computeRefreshDelayMs(
+            new Date(expiresAtRef.current).toISOString(),
+            dynamicTtl ?? undefined,
+            now
+          );
+          if (schedule) {
+            setRemainingTtl(schedule.ttlSec);
+            scheduleRefresh(schedule.delayMs, fetchDynamicQr);
+          }
         }
       }
     });
@@ -293,7 +384,7 @@ export default function CheckinQrScreen() {
     return () => {
       subscription.remove();
     };
-  }, [isDynamicTicket, isOffline, isTicketActive, dynamicTtl, fetchDynamicQr]);
+  }, [isDynamicCapable, isTicketActive, dynamicTtl, fetchDynamicQr, scheduleRefresh]);
 
   const handleCopyCode = async () => {
     const code = verifiedTicket?.ticketCode || params.ticketCode;
@@ -319,27 +410,18 @@ export default function CheckinQrScreen() {
     } catch {}
   };
 
-  // Determine effective QR Token to render
+  // Determine effective QR Payload to render (live PPQ1 payload only; never static/cached or offline)
   const isUsed = verifiedTicket?.status === 'USED';
   const isCancelled = verifiedTicket?.status === 'CANCELLED';
   const isRefunded = verifiedTicket?.status === 'REFUNDED';
   const isPending = verifiedTicket?.status === 'PENDING';
 
-  // Determine which credential to render (strictly gated!)
-  let effectiveQrPayload: string | null = null;
-  if (!isCancelled && !isRefunded && !isPending) {
-    if (isDynamicTicket) {
-      // Dynamic QR: Only render dynamic token if online and not expired
-      if (!isOffline && dynamicQrToken && !isDynamicExpired) {
-        effectiveQrPayload = dynamicQrToken;
-      }
-    } else {
-      // Static QR: Render verified qrToken from secure storage
-      if (verifiedTicket?.qrToken) {
-        effectiveQrPayload = verifiedTicket.qrToken;
-      }
-    }
-  }
+  const effectiveQrPayload = resolveEffectiveQrPayload({
+    ticket: verifiedTicket,
+    isOffline,
+    dynamicPayload: dynamicQrPayload,
+    isDynamicExpired,
+  });
 
   return (
     <SafeAreaView style={[styles.safeArea, highContrastMode && styles.safeAreaWhite]}>
@@ -418,34 +500,6 @@ export default function CheckinQrScreen() {
           </View>
         )}
 
-        {/* Safe Offline Pass Banner (Workstream B §5.5) */}
-        {!verifying && isOffline && (
-          <View style={styles.offlineBanner}>
-            <AlertTriangle size={20} color="#B45309" />
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text style={styles.offlineBannerTitle}>
-                Thông tin vé đã lưu — Chưa xác minh trạng thái trực tuyến
-              </Text>
-              <Text style={styles.offlineBannerSubtitle}>
-                {isDynamicTicket
-                  ? 'Dynamic QR yêu cầu kết nối mạng để tạo mã bảo mật. Cuống vé này chỉ mang tính chất chứng nhận đã mua vé.'
-                  : 'Mã QR hiển thị bên dưới là cuống vé tĩnh dự phòng. Ban tổ chức có thể yêu cầu xác minh trực tuyến tại cổng.'}
-              </Text>
-            </View>
-          </View>
-        )}
-
-        {/* Dynamic QR Offline Blocking Notice */}
-        {!verifying && isDynamicTicket && isOffline && (
-          <View style={styles.dynamicOfflineNotice}>
-            <AlertTriangle size={24} color="#F59E0B" />
-            <Text style={styles.dynamicOfflineTitle}>Cần kết nối mạng cho Dynamic QR</Text>
-            <Text style={styles.dynamicOfflineText}>
-              Theo quy chuẩn bảo mật (Workstream B §5.5), mã Dynamic QR không thể tạo khi thiết bị ngoại tuyến. Vui lòng bật dữ liệu di động hoặc kết nối Wi-Fi.
-            </Text>
-          </View>
-        )}
-
         {/* Main QR Presentation Card */}
         {!verifying && verifiedTicket && !isCancelled && !isRefunded && !isPending && (
           <View style={[styles.qrCard, highContrastMode && styles.qrCardBorder]}>
@@ -459,24 +513,17 @@ export default function CheckinQrScreen() {
               </View>
             </View>
 
-            {/* QR Container */}
-            <View style={styles.qrContainerWrapper}>
-              {effectiveQrPayload ? (
-                <View style={[styles.qrContainer, isUsed && styles.qrContainerUsed]}>
-                  <QRCode
-                    value={effectiveQrPayload}
-                    size={230}
-                    backgroundColor="#FFFFFF"
-                    color={isUsed ? '#94A3B8' : '#0F172A'}
-                  />
-                </View>
-              ) : isDynamicTicket && isDynamicExpired ? (
-                <View style={styles.qrExpiredBox}>
-                  <Clock size={36} color="#EF4444" />
-                  <Text style={styles.qrExpiredTitle}>Mã QR đã hết hạn</Text>
-                  <Text style={styles.qrExpiredSub}>Vui lòng bấm nút bên dưới để tạo mã mới</Text>
+            {/* Offline: the notice takes the QR's place; never a stale code (D5) */}
+            {isOffline && (
+              <View style={styles.dynamicOfflineNotice}>
+                <AlertTriangle size={24} color="#F59E0B" />
+                <Text style={styles.dynamicOfflineTitle}>Cần kết nối mạng cho Dynamic QR</Text>
+                <Text style={styles.dynamicOfflineText}>
+                  Mã QR check-in không khả dụng khi thiết bị ngoại tuyến. Vui lòng bật dữ liệu di động hoặc kết nối Wi-Fi để hiển thị mã QR.
+                </Text>
+                {isDynamicCapable && isTicketActive && (
                   <TouchableOpacity
-                    style={styles.refreshDynamicBtn}
+                    style={styles.offlineRetryBtn}
                     onPress={fetchDynamicQr}
                     disabled={refreshingDynamic}
                   >
@@ -489,33 +536,64 @@ export default function CheckinQrScreen() {
                       </>
                     )}
                   </TouchableOpacity>
-                </View>
-              ) : isDynamicTicket && refreshingDynamic ? (
-                <View style={styles.qrLoadingBox}>
-                  <ActivityIndicator size="large" color="#6366F1" />
-                  <Text style={styles.qrLoadingText}>Đang tạo Dynamic QR bảo mật...</Text>
-                </View>
-              ) : (
-                <View style={styles.qrEmptyBox}>
-                  <AlertTriangle size={32} color="#94A3B8" />
-                  <Text style={styles.qrEmptyText}>Không có mã check-in khả dụng</Text>
-                </View>
-              )}
+                )}
+              </View>
+            )}
 
-              {/* Watermark Stamp for USED Tickets */}
-              {isUsed && (
-                <View style={styles.watermarkOverlay}>
+            {/* QR Container (hidden when offline: receipt only, D5) */}
+            {!isOffline && (
+              <View style={styles.qrContainerWrapper}>
+                {isUsed ? (
                   <View style={styles.watermarkBadge}>
-                    <CheckCircle2 size={24} color="#EF4444" />
+                    <CheckCircle2 size={28} color="#EF4444" />
                     <Text style={styles.watermarkText}>ĐÃ CHECK-IN</Text>
-                    <Text style={styles.watermarkSub}>Vé đã qua cửa soát vé</Text>
+                    <Text style={styles.watermarkSub}>{formatCheckedInLabel(checkedInAt)}</Text>
                   </View>
-                </View>
-              )}
-            </View>
+                ) : effectiveQrPayload ? (
+                  <View style={styles.qrContainer}>
+                    <QRCode
+                      value={effectiveQrPayload}
+                      size={230}
+                      backgroundColor="#FFFFFF"
+                      color="#0F172A"
+                    />
+                  </View>
+                ) : isDynamicExpired ? (
+                  <View style={styles.qrExpiredBox}>
+                    <Clock size={36} color="#EF4444" />
+                    <Text style={styles.qrExpiredTitle}>Mã QR đã hết hạn</Text>
+                    <Text style={styles.qrExpiredSub}>Vui lòng bấm nút bên dưới để tạo mã mới</Text>
+                    <TouchableOpacity
+                      style={styles.refreshDynamicBtn}
+                      onPress={fetchDynamicQr}
+                      disabled={refreshingDynamic}
+                    >
+                      {refreshingDynamic ? (
+                        <ActivityIndicator size="small" color="#FFFFFF" />
+                      ) : (
+                        <>
+                          <RefreshCw size={16} color="#FFFFFF" />
+                          <Text style={styles.refreshDynamicBtnText}>Làm mới mã QR</Text>
+                        </>
+                      )}
+                    </TouchableOpacity>
+                  </View>
+                ) : refreshingDynamic ? (
+                  <View style={styles.qrLoadingBox}>
+                    <ActivityIndicator size="large" color="#6366F1" />
+                    <Text style={styles.qrLoadingText}>Đang tạo Dynamic QR bảo mật...</Text>
+                  </View>
+                ) : (
+                  <View style={styles.qrEmptyBox}>
+                    <AlertTriangle size={32} color="#94A3B8" />
+                    <Text style={styles.qrEmptyText}>Không có mã check-in khả dụng</Text>
+                  </View>
+                )}
+              </View>
+            )}
 
             {/* Dynamic QR Expiry / Refresh Indicator */}
-            {isDynamicTicket && !isOffline && !isUsed && effectiveQrPayload && (
+            {isDynamicCapable && !isOffline && !isUsed && effectiveQrPayload && (
               <View style={styles.dynamicRow}>
                 {refreshingDynamic ? (
                   <ActivityIndicator size="small" color="#6366F1" />
@@ -523,9 +601,9 @@ export default function CheckinQrScreen() {
                   <RotateCw size={14} color="#10B981" />
                 )}
                 <Text style={styles.dynamicText}>
-                  {refreshingDynamic
-                    ? 'Đang làm mới mã bảo mật...'
-                    : `Mã bảo mật tự động đổi sau ${remainingTtl}s`}
+                  {refreshingDynamic || remainingTtl <= 0
+                    ? 'Đang đổi mã QR...'
+                    : `Mã QR tự động đổi sau ${remainingTtl}s`}
                 </Text>
               </View>
             )}
@@ -670,29 +748,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#FFFFFF',
   },
-  offlineBanner: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    backgroundColor: '#FEF3C7',
-    borderColor: '#F59E0B',
-    borderWidth: 1,
-    borderRadius: 12,
-    padding: 14,
-    gap: 12,
-    width: '100%',
-  },
-  offlineBannerTitle: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#92400E',
-    lineHeight: 18,
-  },
-  offlineBannerSubtitle: {
-    fontSize: 12,
-    color: '#B45309',
-    lineHeight: 16,
-    marginTop: 2,
-  },
   dynamicOfflineNotice: {
     backgroundColor: '#FFFBEB',
     borderColor: '#FDE68A',
@@ -714,6 +769,16 @@ const styles = StyleSheet.create({
     color: '#B45309',
     textAlign: 'center',
     lineHeight: 18,
+  },
+  offlineRetryBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#D97706',
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    gap: 6,
+    marginTop: 4,
   },
   qrCard: {
     backgroundColor: '#FFFFFF',

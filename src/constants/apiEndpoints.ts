@@ -42,6 +42,8 @@ export const API_ENDPOINTS = {
     ORDERS: '/orders',
     PAY: (id: string) => `/orders/${id}/pay`,
     DYNAMIC_QR: (ticketId: string) => `/tickets/${ticketId}/dynamic-qr`,
+    TRANSFER: (code: string) => `/tickets/${encodeURIComponent(code)}/transfer`,
+    REVOKE_TRANSFER: (code: string) => `/tickets/${encodeURIComponent(code)}/revoke-transfer`,
   },
 
   // Attendee Reviews
@@ -68,6 +70,14 @@ export const API_ENDPOINTS = {
   INVITATIONS: {
     PREVIEW: (token: string) => `/invitations/${token}`,
     ACCEPT: (token: string) => `/invitations/${token}/accept`,
+  },
+
+  // Organizer Check-in
+  CHECKIN: {
+    ORGANIZER_EVENTS: '/organizer/events',
+    POLICY: '/tickets/check-in-policy',
+    METRICS: (eventId: string) => `/organizer/events/${eventId}/ticket-metrics`,
+    SUBMIT: '/tickets/check-in',
   },
 
   // Real-time Chat Service (Organizer <-> Attendee via Gateway /chat)
