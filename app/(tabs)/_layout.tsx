@@ -10,12 +10,13 @@
 
 import React from 'react';
 import { StyleSheet, View, ActivityIndicator } from 'react-native';
-import { Tabs, Redirect } from 'expo-router';
+import { Tabs, Redirect, type Href } from 'expo-router';
 import { Compass, Ticket, Heart, User } from 'lucide-react-native';
 import { useAuth } from '../../src/features/auth/useAuth';
+import { getHomeRouteForRole } from '../../src/features/auth/roleRoute';
 
 export default function TabsLayout() {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated, isLoading, user } = useAuth();
 
   // Wait for session bootstrap
   if (isLoading) {
@@ -29,6 +30,11 @@ export default function TabsLayout() {
   // Auth Guard: Redirect unauthenticated sessions back to login
   if (!isAuthenticated) {
     return <Redirect href="/(auth)/login" />;
+  }
+
+  // Role Guard: Redirect non-ATTENDEE users away from attendee tabs
+  if (user?.role !== 'ATTENDEE') {
+    return <Redirect href={getHomeRouteForRole(user?.role) as Href} />;
   }
 
   return (

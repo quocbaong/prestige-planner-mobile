@@ -10,17 +10,30 @@ import {
   getCurrentSessionGeneration,
 } from './apiClient';
 import { API_ENDPOINTS } from '../constants/apiEndpoints';
-import { LoginRequest, GoogleAuthRequest, AuthResponse, RegisterRequest } from '../types/auth';
+import { LoginRequest, GoogleAuthRequest, AuthResponse, RegisterRequest, UserProfile } from '../types/auth';
 import {
   saveAuthenticatedSession,
   clearAuthenticatedSession,
 } from './storage/sessionStorage';
 
+const UNSUPPORTED_ROLE_MESSAGE = 'Ứng dụng chưa hỗ trợ vai trò này';
+
+function isSupportedMobileRole(role: unknown): role is 'ATTENDEE' | 'ORGANIZER' {
+  return role === 'ATTENDEE' || role === 'ORGANIZER';
+}
+
+async function ensureSupportedRole(user?: UserProfile | null): Promise<void> {
+  if (!user || !isSupportedMobileRole(user.role)) {
+    await authService.logout(user?.id);
+    throw new Error(UNSUPPORTED_ROLE_MESSAGE);
+  }
+}
+
 export const authService = {
   /**
    * Logs in with Email and Password.
-   * Strictly enforces that ONLY users with role: 'ATTENDEE' can log in on Mobile.
-   * Organizers and Admins are rejected and no tokens/cache are stored.
+   * Accepts ATTENDEE and ORGANIZER roles on Mobile.
+   * Any other role (VENDOR, ADMIN, unknown) is rejected, logged out, and no tokens/cache are kept.
    */
   async login(request: LoginRequest): Promise<AuthResponse> {
     const loginGeneration = getCurrentSessionGeneration();
@@ -37,12 +50,8 @@ export const authService = {
       throw new Error('Login cancelled: session invalidated by logout');
     }
 
-    // Enforce role boundary: Attendee Mobile exclusively serves role: ATTENDEE
-    if (data.user && data.user.role !== 'ATTENDEE') {
-      throw new Error(
-        `Tài khoản có vai trò ${data.user.role}. Ứng dụng di động Prestige Planner chỉ dành cho Người tham dự (ATTENDEE). Ban tổ chức và Quản trị viên vui lòng đăng nhập trên hệ thống Web.`
-      );
-    }
+    // Enforce role boundary: Mobile supports ATTENDEE and ORGANIZER only
+    await ensureSupportedRole(data.user);
 
     // Check session generation again right before writing tokens to SecureStore & cache!
     if (loginGeneration !== getCurrentSessionGeneration()) {
@@ -67,7 +76,7 @@ export const authService = {
   /**
    * Logs in or registers with Google OAuth token (ID token or Access token).
    * Backend POST /api/v1/auth/google automatically creates an ATTENDEE account if new.
-   * Strictly enforces role: ATTENDEE on Mobile.
+   * Accepts ATTENDEE and ORGANIZER roles on Mobile.
    */
   async googleLogin(idToken: string): Promise<AuthResponse> {
     const loginGeneration = getCurrentSessionGeneration();
@@ -87,11 +96,7 @@ export const authService = {
       throw new Error('Login cancelled: session invalidated by logout');
     }
 
-    if (data.user && data.user.role !== 'ATTENDEE') {
-      throw new Error(
-        `Tài khoản có vai trò ${data.user.role}. Ứng dụng di động Prestige Planner chỉ dành cho Người tham dự (ATTENDEE). Ban tổ chức và Quản trị viên vui lòng đăng nhập trên hệ thống Web.`
-      );
-    }
+    await ensureSupportedRole(data.user);
 
     if (loginGeneration !== getCurrentSessionGeneration()) {
       throw new Error('Login cancelled: session invalidated by logout');

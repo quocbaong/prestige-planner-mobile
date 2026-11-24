@@ -1,20 +1,26 @@
 /**
  * Root Application Entry Screen
  * Evaluates session authentication state and routes users dynamically:
- * - Authenticated users -> /(tabs)
+ * - Authenticated ORGANIZER -> /(organizer)
+ * - Authenticated ATTENDEE -> /(tabs)
  * - Guests / unauthenticated users -> /(auth)/login
  */
 
 import React from 'react';
-import { Redirect } from 'expo-router';
+import { Redirect, type Href } from 'expo-router';
 import { useAuth } from '../src/features/auth/useAuth';
+import { getHomeRouteForRole } from '../src/features/auth/roleRoute';
 
 export default function IndexScreen() {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated, isLoading, user } = useAuth();
 
   if (isLoading) {
     return null;
   }
 
-  return <Redirect href={isAuthenticated ? '/(tabs)' : '/(auth)/login'} />;
+  if (!isAuthenticated) {
+    return <Redirect href="/(auth)/login" />;
+  }
+
+  return <Redirect href={getHomeRouteForRole(user?.role) as Href} />;
 }

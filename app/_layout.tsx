@@ -1,13 +1,33 @@
-import React from 'react';
-import { Slot } from 'expo-router';
+import React, { useEffect } from 'react';
+import { Slot, useRouter, useSegments, type Href } from 'expo-router';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { AuthProvider } from '../src/features/auth/AuthContext';
+import { AuthProvider, useAuth } from '../src/features/auth/AuthContext';
+import { decideRedirect } from '../src/features/auth/roleRoute';
+
+function RootNavigator() {
+  const { user, isLoading } = useAuth();
+  const segments = useSegments();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (isLoading) {
+      return;
+    }
+
+    const target = decideRedirect(user?.role ?? null, segments);
+    if (target) {
+      router.replace(target as Href);
+    }
+  }, [isLoading, user?.role, segments, router]);
+
+  return <Slot />;
+}
 
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <AuthProvider>
-        <Slot />
+        <RootNavigator />
       </AuthProvider>
     </SafeAreaProvider>
   );
