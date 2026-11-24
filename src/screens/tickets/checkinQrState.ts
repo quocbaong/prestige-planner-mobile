@@ -45,6 +45,13 @@ interface ErrorLike {
 
 export const OFFLINE_RETRY_DELAY_MS = 10_000;
 
+/**
+ * How long a code may stay on screen past its expiresAt while the next one is fetched. The
+ * server still accepts the previous step for its first 10 s (D7), so 8 s keeps a margin; after
+ * that the code is cleared rather than shown when the scanner would reject it.
+ */
+export const STALE_QR_GRACE_MS = 8_000;
+
 export const TRANSFERRED_TICKET_MESSAGE =
   'Vé đã chuyển cho người khác — mã QR chỉ hiện trên máy người nhận';
 

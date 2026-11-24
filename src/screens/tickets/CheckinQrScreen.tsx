@@ -56,6 +56,7 @@ import {
   isNetworkFailureError,
   mapDynamicQrError,
   OFFLINE_RETRY_DELAY_MS,
+  STALE_QR_GRACE_MS,
   resolveEffectiveQrPayload,
   TicketCheckedInSocketEvent,
 } from './checkinQrState';
@@ -333,8 +334,12 @@ export default function CheckinQrScreen() {
       const remaining = Math.max(0, Math.ceil((expiresAtRef.current - now) / 1000));
       setRemainingTtl(remaining);
 
-      if (remaining <= 0) {
-        clearInterval(interval);
+      // At 0 the current code stays up: the scheduled fetch swaps in the next one a moment
+      // later, and the server still accepts this one meanwhile. Only if no new code arrived
+      // within the grace is it cleared, so a code the scanner would reject is never shown.
+      // The interval keeps running (it idles while expiresAtRef is null) so the countdown
+      // resumes even when the next code happens to carry the same ttl.
+      if (now >= expiresAtRef.current + STALE_QR_GRACE_MS) {
         expiresAtRef.current = null;
         setDynamicQrPayload(null);
         setIsDynamicExpired(true);
@@ -356,9 +361,10 @@ export default function CheckinQrScreen() {
         }
         const now = Date.now();
         if (!expiresAtRef.current || now >= expiresAtRef.current) {
+          // Back from the background with a lapsed code: fetch the next one straight away and
+          // show the loading state meanwhile, not the "expired" box.
           expiresAtRef.current = null;
           setDynamicQrPayload(null);
-          setIsDynamicExpired(true);
           setRemainingTtl(0);
           fetchDynamicQr();
         } else {
@@ -595,9 +601,9 @@ export default function CheckinQrScreen() {
                   <RotateCw size={14} color="#10B981" />
                 )}
                 <Text style={styles.dynamicText}>
-                  {refreshingDynamic
-                    ? 'Đang làm mới mã bảo mật...'
-                    : `Mã bảo mật tự động đổi sau ${remainingTtl}s`}
+                  {refreshingDynamic || remainingTtl <= 0
+                    ? 'Đang đổi mã QR...'
+                    : `Mã QR tự động đổi sau ${remainingTtl}s`}
                 </Text>
               </View>
             )}
