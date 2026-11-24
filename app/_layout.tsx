@@ -20,7 +20,7 @@ function RootNavigator() {
     }
   }, [isLoading, user?.role, segments, router]);
 
-  return <Stack screenOptions={{ headerShown: false }} />;
+  return <Stack screenOptions={{ headerShown: false, animation: 'none' }} />;
 }
 
 export default function RootLayout() {
