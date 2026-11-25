@@ -724,17 +724,7 @@ console.log('10. Testing AI Assistant Service...');
     return new Response(JSON.stringify({}), { status: 200 });
   };
 
-  // 10.1 Test Knowledge Base Answers
-  const payAnswer = aiService.generateKnowledgeAnswer('Làm sao thanh toán vé qua VietQR PayOS?');
-  assert.ok(payAnswer.includes('VietQR PayOS'), 'Must explain VietQR PayOS payment');
-
-  const qrAnswer = aiService.generateKnowledgeAnswer('Cách quét mã QR check-in tại cổng?');
-  assert.ok(qrAnswer.includes('Mã QR Check-in'), 'Must explain QR check-in');
-
-  const refundAnswer = aiService.generateKnowledgeAnswer('Chính sách hoàn tiền vé?');
-  assert.ok(refundAnswer.includes('hoàn tiền'), 'Must explain refund policy');
-
-  // 10.2 Test AI Conversation Start & Ask AI
+  // 10.1 Test AI Conversation Start & Ask AI
   const aiSession = await aiService.startAiConversation('e100');
   assert.ok(aiSession.id, 'Must produce valid AI conversation session ID');
 
@@ -747,6 +737,177 @@ console.log('10. Testing AI Assistant Service...');
   assert.strictEqual(userMessage.senderRole, 'ATTENDEE');
   assert.strictEqual(assistantMessage.senderRole, 'ASSISTANT');
   assert.ok(assistantMessage.body.length > 20, 'Assistant must provide helpful explanation');
+
+  // 10.2 Unreachable Gateway must fail instead of returning a canned fallback answer
+  const prevFetch = globalThis.fetch;
+  globalThis.fetch = async () => {
+    throw new TypeError('Network request failed');
+  };
+  try {
+    await assert.rejects(
+      () => aiService.askAi(aiSession.id, 'Chính sách hoàn tiền vé?', 'e100'),
+      /Network request failed/i,
+      'askAi must reject when Gateway is unreachable instead of returning a canned answer'
+    );
+
+    // 10.2b Failed POST /chat/ai/conversations must reject instead of inventing local ai_conv_ id
+    globalThis.fetch = async (url: any, opts: any) => {
+      const urlStr = String(url);
+      if (urlStr.includes('/chat/conversations') && (!opts?.method || opts.method === 'GET')) {
+        return new Response(JSON.stringify({ conversations: [] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (urlStr.includes('/chat/ai/conversations') && opts?.method === 'POST') {
+        return new Response(JSON.stringify({ message: 'Service Unavailable' }), {
+          status: 503,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response('{}', { status: 500 });
+    };
+
+    await assert.rejects(
+      () => aiService.startAiConversation('e100'),
+      (err: any) => err?.status === 503 || /Service Unavailable/i.test(String(err?.message)),
+      'startAiConversation must reject when POST /chat/ai/conversations fails'
+    );
+
+    // 10.2c RUNNING run that answers after 25s (before 90s server deadline) must succeed
+    const origDateNow = Date.now;
+    let fakeNow = origDateNow();
+    Date.now = () => fakeNow;
+    try {
+      const deadlineAt = new Date(fakeNow + 90_000).toISOString();
+      let messagePollCount = 0;
+
+      globalThis.fetch = async (url: any) => {
+        const urlStr = String(url);
+        if (urlStr.includes('/messages')) {
+          messagePollCount += 1;
+          if (messagePollCount >= 3) {
+            return new Response(
+              JSON.stringify({
+                messages: [
+                  {
+                    id: 'ai-msg-delayed',
+                    body: 'Câu trả lời sau 30 giây từ DELEGATED run',
+                    sender_role: 'ASSISTANT',
+                    created_at: new Date(fakeNow).toISOString(),
+                  },
+                ],
+              }),
+              { status: 200, headers: { 'Content-Type': 'application/json' } }
+            );
+          }
+          return new Response(JSON.stringify({ messages: [] }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+        if (urlStr.includes('/ai-runs/run-slow-1')) {
+          fakeNow += 15_000;
+          return new Response(
+            JSON.stringify({
+              id: 'run-slow-1',
+              turnId: 'turn-1',
+              attempt: 1,
+              status: 'RUNNING',
+              deliveryStatus: 'PENDING',
+              version: 1,
+              deadlineAt,
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+          );
+        }
+        return new Response('{}', { status: 200 });
+      };
+
+      const delayedMsg = await aiService.waitForAssistantResponse(
+        'ai-session-100',
+        'run-slow-1',
+        '1',
+        undefined,
+        { deadlineAt, pollIntervalMs: 1 }
+      );
+      assert.ok(delayedMsg, 'waitForAssistantResponse must keep waiting past 25s while RUNNING');
+      assert.strictEqual(delayedMsg?.id, 'ai-msg-delayed');
+      assert.ok(delayedMsg?.body.includes('30 giây'));
+
+      // 10.2d Terminal FAILED status stops waiting immediately
+      globalThis.fetch = async (url: any) => {
+        const urlStr = String(url);
+        if (urlStr.includes('/messages')) {
+          return new Response(JSON.stringify({ messages: [] }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+        if (urlStr.includes('/ai-runs/run-failed-1')) {
+          return new Response(
+            JSON.stringify({
+              id: 'run-failed-1',
+              turnId: 'turn-2',
+              attempt: 1,
+              status: 'FAILED',
+              deliveryStatus: 'FAILED',
+              version: 1,
+              deadlineAt,
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+          );
+        }
+        return new Response('{}', { status: 200 });
+      };
+
+      const failedRes = await aiService.waitForAssistantResponse(
+        'ai-session-100',
+        'run-failed-1',
+        '2',
+        undefined,
+        { deadlineAt, pollIntervalMs: 1 }
+      );
+      assert.strictEqual(failedRes, null, 'Terminal FAILED run must stop waiting and return null');
+
+      // 10.2e Device clock 60s ahead of the server: the server deadline looks only 30s away on the
+      // device, but the run is still RUNNING and answers at ~30s; the wait must not end early.
+      const skewedDeadline = new Date(fakeNow + 30_000).toISOString();
+      let skewPolls = 0;
+      globalThis.fetch = async (url: any) => {
+        const urlStr = String(url);
+        if (urlStr.includes('/messages')) {
+          skewPolls += 1;
+          const messages = skewPolls >= 3
+            ? [{ id: 'ai-msg-skew', body: 'Trả lời khi đồng hồ máy lệch', sender_role: 'ASSISTANT',
+                 created_at: new Date(fakeNow).toISOString() }]
+            : [];
+          return new Response(JSON.stringify({ messages }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+        if (urlStr.includes('/ai-runs/run-skew-1')) {
+          fakeNow += 15_000;
+          return new Response(
+            JSON.stringify({ id: 'run-skew-1', turnId: 'turn-3', attempt: 1, status: 'RUNNING',
+                             deliveryStatus: 'PENDING', version: 1, deadlineAt: skewedDeadline }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+          );
+        }
+        return new Response('{}', { status: 200 });
+      };
+      const skewed = await aiService.waitForAssistantResponse(
+        'ai-session-100', 'run-skew-1', '3', undefined,
+        { deadlineAt: skewedDeadline, pollIntervalMs: 1 }
+      );
+      assert.strictEqual(skewed?.id, 'ai-msg-skew', 'A fast device clock must not cut the wait short');
+    } finally {
+      Date.now = origDateNow;
+    }
+  } finally {
+    globalThis.fetch = prevFetch;
+  }
 
   // 10.3 Test Handover to Human Organizer
   const handoverResult = await aiService.handoverToHuman(aiSession.id, {

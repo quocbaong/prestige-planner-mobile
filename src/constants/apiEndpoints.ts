@@ -99,6 +99,8 @@ export const API_ENDPOINTS = {
     RETRY_RUN: (conversationId: string, runId: string) => `/chat/conversations/${conversationId}/ai-runs/${runId}/retry`,
     CANCEL_RUN: (conversationId: string, runId: string) => `/chat/conversations/${conversationId}/ai-runs/${runId}/cancel`,
     HANDOVER: (conversationId: string) => `/chat/conversations/${conversationId}/handover`,
+    HANDOVER_DETAIL: (conversationId: string, operationId: string) =>
+      `/chat/conversations/${conversationId}/handovers/${operationId}`,
     CAPABILITIES: '/ai/capabilities',
     USAGE_ME: (period: 'DAY' | 'MONTH' = 'DAY') => `/ai/usage/me?period=${period}`,
     FEEDBACK: '/ai/feedback',

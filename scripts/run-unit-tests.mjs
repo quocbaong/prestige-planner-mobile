@@ -28,6 +28,9 @@ const testEntries = [
   resolve(__dirname, '../__tests__/unit/checkin-organizer.test.ts'),
   resolve(__dirname, '../__tests__/unit/checkin-scan.test.ts'),
   resolve(__dirname, '../__tests__/unit/checkin-retry.test.ts'),
+  resolve(__dirname, '../__tests__/unit/ai-cards.test.ts'),
+  resolve(__dirname, '../__tests__/unit/ai-handover.test.ts'),
+  resolve(__dirname, '../__tests__/unit/order-detail.test.ts'),
 ];
 
 // In-memory mocks plugin for React Native & Expo modules
