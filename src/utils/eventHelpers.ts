@@ -138,16 +138,18 @@ export function checkEventBookingFeasibility(
   event: EventDetailDTO,
   now = Date.now()
 ): { canBuy: boolean; label: string } {
-  if (!event.isSalesActive) {
-    return { canBuy: false, label: 'Tạm dừng bán vé' };
-  }
-
+  // Terminal statuses first: a finished or cancelled Event also has sales off, and "paused" would
+  // wrongly suggest it may reopen.
   if (event.status === 'COMPLETED') {
     return { canBuy: false, label: 'Sự kiện đã kết thúc' };
   }
 
   if (event.status === 'CANCELLED') {
     return { canBuy: false, label: 'Sự kiện đã hủy' };
+  }
+
+  if (!event.isSalesActive) {
+    return { canBuy: false, label: 'Tạm dừng bán vé' };
   }
 
   if (event.status === 'SOLD_OUT') {
