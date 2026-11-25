@@ -270,7 +270,11 @@ export default function EventDetailScreen() {
             </View>
             <View style={[styles.statusBadge, event.isSalesActive ? styles.statusActive : styles.statusClosed]}>
               <Text style={styles.statusBadgeText}>
-                {event.isSalesActive ? 'Đang mở bán vé' : 'Đã dừng bán vé'}
+                {event.status === 'COMPLETED'
+                  ? 'Sự kiện đã kết thúc'
+                  : event.isSalesActive
+                    ? 'Đang mở bán vé'
+                    : 'Đã dừng bán vé'}
               </Text>
             </View>
           </View>

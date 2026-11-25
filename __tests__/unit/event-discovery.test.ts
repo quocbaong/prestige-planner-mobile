@@ -692,6 +692,23 @@ console.log('\n12. Testing [Round 2 P2 #3 Fix] Featured Events Banner Preservati
   console.log('   ✓ [Round 2 P2 #3 Fix] Featured events banners safely preserved with error tracking on network failure.');
 }
 
+// Live 2026-11-26: an order opened its COMPLETED Event (now readable by id). Completed Events
+// also have sales off, and that check ran first, so the screen said "paused" instead of "ended".
+{
+  const ended = checkEventBookingFeasibility(
+    { ...mockEventDetail, status: 'COMPLETED', isSalesActive: false } as EventDetailDTO
+  );
+  assert.deepEqual(ended, { canBuy: false, label: 'Sự kiện đã kết thúc' });
+  const cancelled = checkEventBookingFeasibility(
+    { ...mockEventDetail, status: 'CANCELLED', isSalesActive: false } as EventDetailDTO
+  );
+  assert.deepEqual(cancelled, { canBuy: false, label: 'Sự kiện đã hủy' });
+  const paused = checkEventBookingFeasibility(
+    { ...mockEventDetail, status: 'PUBLISHED', isSalesActive: false } as EventDetailDTO
+  );
+  assert.deepEqual(paused, { canBuy: false, label: 'Tạm dừng bán vé' });
+}
+
 // Restore global fetch
 globalThis.fetch = originalFetch;
 

@@ -23,6 +23,11 @@ export interface OrderTicketItemResponse {
   qrCodeToken?: string;
   qrImageUrl?: string;
   checkedInAt?: string;
+  transferredAt?: string | null;
+  holderName?: string | null;
+  holderEmail?: string | null;
+  recipientName?: string | null;
+  recipientEmailMasked?: string | null;
 }
 
 export interface RegistrationDetailResponse {
@@ -42,6 +47,7 @@ export interface RegistrationDetailResponse {
   totalAmount: number;
   discountAmount?: number;
   finalAmount: number;
+  currency?: string;
   couponCode?: string;
   notes?: string;
   confirmedAt?: string;
@@ -158,6 +164,24 @@ export interface InvitationResponse {
   createdAt?: string;
 }
 
+export type AiCardType = 'EVENT' | 'ORDER' | 'TICKET';
+
+export type AiCardRouteKey = 'EVENT_DETAILS' | 'MY_TICKETS' | 'ORDER_DETAILS';
+
+export interface AiAnswerCard {
+  type: AiCardType;
+  resourceId: string;
+  title: string;
+  status: string;
+  asOf: string;
+  routeKey: AiCardRouteKey;
+  routeParams: {
+    eventId?: string;
+    registrationId?: string;
+    ticketId?: string;
+  };
+}
+
 export interface ChatMessage {
   id: string;
   clientMessageId?: string;
@@ -170,6 +194,8 @@ export interface ChatMessage {
   createdAt: string;
   seq?: string | number;
   status?: 'sending' | 'sent' | 'error';
+  contentStatus?: 'AVAILABLE' | 'REDACTED' | string;
+  errorCode?: string;
   runId?: string;
   payload?: {
     schemaVersion?: number;
@@ -182,12 +208,7 @@ export interface ChatMessage {
       sourceType?: string;
       excerpt?: string;
     }[];
-    cards?: {
-      type?: 'EVENT' | 'ORDER' | 'TICKET';
-      resourceId?: string;
-      title?: string;
-      status?: string;
-    }[];
+    cards?: AiAnswerCard[];
   };
   rating?: 'HELPFUL' | 'NOT_HELPFUL';
 }
@@ -217,19 +238,24 @@ export interface ChatConversation {
   updatedAt?: string;
 }
 
+export type AiHandoverTopic = 'TICKET_INFO' | 'EVENT_PROGRAM' | 'REFUND_SUPPORT' | 'OTHER';
+
 export interface AiHandoverRequest {
   eventId: string;
-  topic: 'TICKET_INFO' | 'EVENT_PROGRAM' | 'REFUND_SUPPORT' | 'OTHER';
+  topic: AiHandoverTopic;
   summary: string;
   shareSummary: true;
 }
 
 export interface AiHandoverResponse {
   operationId: string;
-  targetConversationId: string;
+  sourceConversationId?: string;
+  targetConversationId: string | null;
+  targetMessageId?: string | null;
   messageSent: boolean;
-  targetMessageId?: string;
   status: 'PENDING' | 'CONVERSATION_CREATED' | 'DELIVERED' | 'FAILED';
+  version?: number;
+  errorCode?: string | null;
 }
 
 export interface AiRunProjection {
