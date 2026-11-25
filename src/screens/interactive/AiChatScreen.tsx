@@ -23,6 +23,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   ActivityIndicator,
+  Alert,
   ScrollView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -37,11 +38,31 @@ import {
   ThumbsUp,
   ThumbsDown,
   RotateCcw,
-  BookOpen,
 } from 'lucide-react-native';
-import { aiService, AI_DEFAULT_SUGGESTIONS } from '../../services/aiService';
+import {
+  aiService,
+  AI_DEFAULT_SUGGESTIONS,
+  getAiErrorMessage,
+  getHandoverErrorMessage,
+  normalizeAiMessage,
+} from '../../services/aiService';
+import {
+  HANDOVER_PARTIAL_MESSAGE,
+  HANDOVER_SUMMARY_MAX_CHARS,
+  handoverKeyFor,
+  offersHandover,
+  questionBefore,
+} from '../../services/aiHandoverState';
+import {
+  answerSegments,
+  cardLabels,
+  formatCardAsOfVi,
+  toRoute,
+  validateCards,
+} from '../../services/aiCards';
+import { HttpError } from '../../services/apiClient';
 import { chatSocket } from '../../services/chatSocket';
-import { ChatMessage, AiUsageResponse } from '../../types/backendDtos';
+import { ChatMessage, AiUsageResponse, AiCapabilitiesResponse } from '../../types/backendDtos';
 import { useAuth } from '../../features/auth/useAuth';
 
 export default function AiChatScreen() {
@@ -57,17 +78,30 @@ export default function AiChatScreen() {
   const [loading, setLoading] = useState<boolean>(true);
   const [sending, setSending] = useState<boolean>(false);
   const [usage, setUsage] = useState<AiUsageResponse | null>(null);
+  const [capabilities, setCapabilities] = useState<AiCapabilitiesResponse | null>(null);
   const [ratedMessages, setRatedMessages] = useState<Record<string, 'HELPFUL' | 'NOT_HELPFUL'>>({});
   const [feedbackErrorId, setFeedbackErrorId] = useState<string | null>(null);
+  const [sendError, setSendError] = useState<string | null>(null);
+  const [forwarding, setForwarding] = useState<boolean>(false);
+
+  const isAttendee = user?.role === 'ATTENDEE';
+  const handoverEnabled = isAttendee && Boolean(capabilities?.features?.handover?.enabled);
 
   const flatListRef = useRef<FlatList<ChatMessage>>(null);
+  const isMountedRef = useRef<boolean>(true);
 
-  // Fetch user daily quota and usage statistics
+  // Fetch user daily quota, usage statistics, and AI capabilities
   const fetchUsage = useCallback(async () => {
     try {
-      const data = await aiService.getAiUsage();
-      if (data) {
-        setUsage(data);
+      const [usageData, capsData] = await Promise.all([
+        aiService.getAiUsage(),
+        aiService.getAiCapabilities(),
+      ]);
+      if (usageData) {
+        setUsage(usageData);
+      }
+      if (capsData) {
+        setCapabilities(capsData);
       }
     } catch {
       // Non-blocking
@@ -81,6 +115,7 @@ export default function AiChatScreen() {
 
       if (!text || !activeConvId || sending) return;
 
+      setSendError(null);
       setInputText('');
       setSending(true);
 
@@ -103,29 +138,51 @@ export default function AiChatScreen() {
           return [...filtered, result.userMessage, result.assistantMessage];
         });
 
-        // Decrement local quota count
-        setUsage((prev) =>
-          prev
-            ? {
-                ...prev,
-                remainingRuns: Math.max(0, prev.remainingRuns - 1),
-                requestCount: prev.requestCount + 1,
-              }
-            : null
-        );
-      } catch {
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: `ai_err_${Date.now()}`,
-            conversationId: activeConvId,
-            body: 'Rất tiếc, đã có lỗi khi kết nối tới trợ lý AI. Vui lòng bấm thử lại hoặc liên hệ Ban tổ chức.',
-            createdAt: new Date().toISOString(),
-            status: 'error',
-            senderRole: 'ASSISTANT',
-            senderName: 'Prestige Planner AI Assistant',
-          },
-        ]);
+        if (result.assistantMessage.status !== 'error') {
+          // Decrement local quota count
+          setUsage((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  remainingRuns: Math.max(0, prev.remainingRuns - 1),
+                  requestCount: prev.requestCount + 1,
+                }
+              : null
+          );
+        }
+      } catch (err) {
+        if (err instanceof HttpError && err.code === 'AI_AUTHORIZATION_UNAVAILABLE') {
+          setMessages((prev) => prev.filter((m) => m.id !== tempUserMsg.id));
+          setInputText(text);
+          setSendError(getAiErrorMessage('AI_AUTHORIZATION_UNAVAILABLE'));
+        } else if (err instanceof HttpError && err.code === 'AI_CONTEXT_REVOKED') {
+          setMessages((prev) => [
+            ...prev.filter((m) => m.id !== tempUserMsg.id),
+            {
+              id: `ai_err_${Date.now()}`,
+              conversationId: activeConvId,
+              body: getAiErrorMessage('AI_CONTEXT_REVOKED') || '',
+              createdAt: new Date().toISOString(),
+              status: 'error',
+              errorCode: 'AI_CONTEXT_REVOKED',
+              senderRole: 'ASSISTANT',
+              senderName: 'Prestige Planner AI Assistant',
+            },
+          ]);
+        } else {
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: `ai_err_${Date.now()}`,
+              conversationId: activeConvId,
+              body: 'Rất tiếc, đã có lỗi khi kết nối tới trợ lý AI. Vui lòng bấm thử lại hoặc liên hệ Ban tổ chức.',
+              createdAt: new Date().toISOString(),
+              status: 'error',
+              senderRole: 'ASSISTANT',
+              senderName: 'Prestige Planner AI Assistant',
+            },
+          ]);
+        }
       } finally {
         setSending(false);
       }
@@ -158,94 +215,110 @@ export default function AiChatScreen() {
       ) {
         setMessages((prev) => {
           if (prev.some((m) => m.id === msg.id)) return prev;
-          const newAiMsg: ChatMessage = {
-            id: msg.id,
+          const newAiMsg = normalizeAiMessage(
+            {
+              ...msg,
+              senderRole: 'ASSISTANT',
+            },
             conversationId,
-            body: msg.body,
-            senderRole: 'ASSISTANT',
-            senderName: 'Prestige Planner AI Assistant',
-            createdAt: msg.created_at || msg.createdAt || new Date().toISOString(),
-            status: 'sent',
-            seq: msg.seq,
-            payload: msg.payload,
-            runId: msg.payload?.runId,
-          };
+            msg.payload?.runId
+          );
           return [...prev, newAiMsg];
         });
         setSending(false);
       }
     });
 
+    const unsubRedacted = chatSocket.on('message:redacted', (data: any) => {
+      const targetId = data?.messageId;
+      const targetConvId = data?.conversationId ?? data?.conversation_id;
+      if (!targetId || (targetConvId && targetConvId !== conversationId)) return;
+
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === targetId
+            ? {
+                ...m,
+                contentStatus: 'REDACTED',
+                body: '',
+                payload: undefined,
+              }
+            : m
+        )
+      );
+    });
+
     return () => {
       unsubMsg();
+      unsubRedacted();
     };
   }, [conversationId]);
 
-  // Initialize AI session, load message history & capabilities
-  useEffect(() => {
-    let isMounted = true;
+  const initSession = useCallback(async () => {
     const userName = user?.fullName || 'bạn';
+    if (!user) {
+      setLoading(false);
+      return;
+    }
 
-    const initSession = async () => {
-      if (!user) {
-        setLoading(false);
-        return;
+    try {
+      setLoading(true);
+      const conv = await aiService.startAiConversation(eventId);
+      if (!isMountedRef.current) return;
+      setConversationId(conv.id);
+
+      // Load existing conversation message history from backend
+      const history = await aiService.getConversationHistory(conv.id, 50);
+      if (!isMountedRef.current) return;
+
+      if (history.length > 0) {
+        setMessages(history);
+      } else {
+        const welcomeMsg: ChatMessage = {
+          id: 'ai_welcome',
+          conversationId: conv.id,
+          body:
+            'Xin chào **' +
+            userName +
+            '**! 👋 Tôi là trợ lý ảo **Prestige Planner AI**.\n\n' +
+            'Tôi có thể giải đáp thắc mắc về sự kiện, hướng dẫn đặt vé, thanh toán VietQR và hướng dẫn check-in tại cổng.',
+          createdAt: new Date().toISOString(),
+          status: 'sent',
+          senderRole: 'ASSISTANT',
+          senderName: 'Prestige Planner AI Assistant',
+        };
+        setMessages([welcomeMsg]);
       }
-
-      try {
-        setLoading(true);
-        const conv = await aiService.startAiConversation(eventId);
-        if (!isMounted) return;
-        setConversationId(conv.id);
-
-        // Load existing conversation message history from backend
-        const history = await aiService.getConversationHistory(conv.id, 50);
-        if (!isMounted) return;
-
-        if (history.length > 0) {
-          setMessages(history);
-        } else {
-          const welcomeMsg: ChatMessage = {
-            id: 'ai_welcome',
-            conversationId: conv.id,
-            body:
-              'Xin chào **' +
-              userName +
-              '**! 👋 Tôi là trợ lý ảo **Prestige Planner AI**.\n\n' +
-              'Tôi có thể giải đáp thắc mắc về sự kiện, hướng dẫn đặt vé, thanh toán VietQR và hướng dẫn check-in tại cổng.',
+    } catch {
+      if (isMountedRef.current) {
+        setConversationId(null);
+        setMessages([
+          {
+            id: 'ai_init_err',
+            conversationId: '',
+            body: 'Không thể kết nối đến Trợ lý AI. Vui lòng kiểm tra kết nối mạng và thử lại.',
             createdAt: new Date().toISOString(),
-            status: 'sent',
+            status: 'error',
             senderRole: 'ASSISTANT',
             senderName: 'Prestige Planner AI Assistant',
-          };
-          setMessages([welcomeMsg]);
-        }
-      } catch {
-        if (isMounted) {
-          setMessages([
-            {
-              id: 'ai_init_err',
-              conversationId: '',
-              body: 'Không thể kết nối đến Trợ lý AI. Vui lòng kiểm tra kết nối mạng và thử lại.',
-              createdAt: new Date().toISOString(),
-              status: 'error',
-              senderRole: 'ASSISTANT',
-              senderName: 'Prestige Planner AI Assistant',
-            },
-          ]);
-        }
-      } finally {
-        if (isMounted) setLoading(false);
+          },
+        ]);
       }
-    };
+    } finally {
+      if (isMountedRef.current) setLoading(false);
+    }
+  }, [eventId, user]);
 
-    initSession();
-    fetchUsage();
+  // Initialize AI session, load message history & capabilities
+  useEffect(() => {
+    isMountedRef.current = true;
+    void initSession();
+    void fetchUsage();
 
     return () => {
-      isMounted = false;
+      isMountedRef.current = false;
     };
-  }, [eventId, user, user?.fullName, fetchUsage]);
+  }, [initSession, fetchUsage]);
 
   // Submit feedback rating to backend; only mark rated if backend confirms success
   const handleFeedback = async (msgId: string, runId: string | undefined, rating: 'HELPFUL' | 'NOT_HELPFUL') => {
@@ -263,16 +336,37 @@ export default function AiChatScreen() {
     }
   };
 
-  const handleHandover = () => {
-    if (eventId) {
-      router.push({
-        pathname: '/chat/[eventId]',
-        params: { eventId },
-      });
-    } else {
-      router.push('/chat' as any);
-    }
-  };
+  // Decision 2026-11-26 (same as web): no dialog. Tapping "send this question to the organizer"
+  // under an answer the AI could not give sends that question at once (the tap is the consent)
+  // and opens the organizer chat of this Event.
+  const forwardToOrganizer = useCallback(
+    async (question: string, answerId: string | undefined) => {
+      if (!conversationId || !eventId || !answerId || forwarding) return;
+      setForwarding(true);
+      try {
+        const result = await aiService.handoverToHuman(
+          conversationId,
+          {
+            eventId,
+            topic: 'OTHER',
+            summary: question.trim().slice(0, HANDOVER_SUMMARY_MAX_CHARS),
+            shareSummary: true,
+          },
+          handoverKeyFor(answerId)
+        );
+        if (result.messageSent === true) {
+          router.push({ pathname: '/chat/[eventId]', params: { eventId } });
+        } else {
+          Alert.alert('Chưa gửi được', HANDOVER_PARTIAL_MESSAGE);
+        }
+      } catch (err: unknown) {
+        Alert.alert('Chưa gửi được', getHandoverErrorMessage(err));
+      } finally {
+        if (isMountedRef.current) setForwarding(false);
+      }
+    },
+    [conversationId, eventId, forwarding, router]
+  );
 
   if (!user) {
     return (
@@ -341,16 +435,6 @@ export default function AiChatScreen() {
           <Text style={styles.headerSubtitle}>Trợ lý sự kiện thông minh</Text>
         </View>
 
-        {Boolean(eventId) && (
-          <TouchableOpacity
-            style={styles.organizerButton}
-            onPress={handleHandover}
-            activeOpacity={0.8}
-          >
-            <MessageSquare size={16} color="#4F46E5" />
-            <Text style={styles.organizerButtonText}>Gặp BTC</Text>
-          </TouchableOpacity>
-        )}
       </View>
 
       <KeyboardAvoidingView
@@ -373,7 +457,8 @@ export default function AiChatScreen() {
             renderItem={({ item }) => {
               const isUser = item.senderRole === 'ATTENDEE';
               const rating = ratedMessages[item.id];
-              const citations = item.payload?.citations || [];
+              const isRedacted = item.contentStatus === 'REDACTED';
+              const cards = isRedacted ? [] : validateCards(item.payload?.cards);
 
               return (
                 <View style={[styles.messageRow, isUser ? styles.userRow : styles.assistantRow]}>
@@ -384,17 +469,60 @@ export default function AiChatScreen() {
                   )}
 
                   <View style={[styles.bubble, isUser ? styles.userBubble : styles.assistantBubble]}>
-                    <Text style={[styles.messageText, isUser ? styles.userText : styles.assistantText]}>
-                      {item.body}
-                    </Text>
+                    {isRedacted ? (
+                      <Text style={styles.redactedText}>
+                        Nội dung câu trả lời đã bị thu hồi.
+                      </Text>
+                    ) : (
+                      <Text style={[styles.messageText, isUser ? styles.userText : styles.assistantText]}>
+                        {isUser
+                          ? item.body
+                          : answerSegments(item.body ?? '').map((part, partIdx) => (
+                              <Text
+                                key={partIdx}
+                                style={[part.bold && styles.boldText, part.italic && styles.italicText]}
+                              >
+                                {part.text}
+                              </Text>
+                            ))}
+                      </Text>
+                    )}
 
-                    {/* Citations / Evidence Tags */}
-                    {citations.length > 0 && (
-                      <View style={styles.citationBox}>
-                        <BookOpen size={12} color="#6B7280" />
-                        <Text style={styles.citationText} numberOfLines={1}>
-                          Nguồn: {citations.map((c) => c.title || 'Cơ sở tri thức').join(', ')}
-                        </Text>
+                    {/* Server-built Resource Cards */}
+                    {cards.length > 0 && (
+                      <View style={styles.cardsContainer}>
+                        {cards.map((card, idx) => {
+                          const route = toRoute(card);
+                          const labels = cardLabels(card);
+                          return (
+                            <TouchableOpacity
+                              key={`${card.type}-${card.resourceId}-${idx}`}
+                              style={styles.resourceCard}
+                              onPress={() => {
+                                if (route) {
+                                  router.push(route as any);
+                                }
+                              }}
+                              disabled={!route}
+                              activeOpacity={0.75}
+                              accessibilityRole="button"
+                              accessibilityLabel={`${labels.kind}: ${card.title}, trạng thái ${labels.status}`}
+                            >
+                              <Text style={styles.resourceCardTitle} numberOfLines={2}>
+                                {card.title}
+                              </Text>
+                              <View style={styles.resourceCardMeta}>
+                                <Text style={styles.resourceCardKind}>{labels.kind}</Text>
+                                <View style={styles.resourceCardStatusBadge}>
+                                  <Text style={styles.resourceCardStatusText}>{labels.status}</Text>
+                                </View>
+                              </View>
+                              <Text style={styles.resourceCardAsOf}>
+                                Cập nhật lúc {formatCardAsOfVi(card.asOf)}
+                              </Text>
+                            </TouchableOpacity>
+                          );
+                        })}
                       </View>
                     )}
 
@@ -432,17 +560,20 @@ export default function AiChatScreen() {
                           </View>
                         )}
 
-                        <View style={styles.handoverPrompt}>
-                          <TouchableOpacity
-                            style={styles.handoverAction}
-                            onPress={handleHandover}
-                            activeOpacity={0.8}
-                          >
-                            <MessageSquare size={13} color="#7C3AED" />
-                            <Text style={styles.handoverActionText}>Cần hỗ trợ sâu hơn? Gặp BTC</Text>
-                            <ArrowRight size={13} color="#7C3AED" />
-                          </TouchableOpacity>
-                        </View>
+                        {handoverEnabled && offersHandover(item, Boolean(eventId)) && (
+                          <View style={styles.handoverPrompt}>
+                            <TouchableOpacity
+                              style={styles.handoverAction}
+                              onPress={() => forwardToOrganizer(questionBefore(messages, item.id), item.id)}
+                              disabled={forwarding}
+                              activeOpacity={0.8}
+                            >
+                              <MessageSquare size={13} color="#7C3AED" />
+                              <Text style={styles.handoverActionText}>Gửi câu hỏi này cho Ban Tổ Chức</Text>
+                              <ArrowRight size={13} color="#7C3AED" />
+                            </TouchableOpacity>
+                          </View>
+                        )}
                       </View>
                     )}
 
@@ -451,6 +582,11 @@ export default function AiChatScreen() {
                       <TouchableOpacity
                         style={styles.retryButton}
                         onPress={() => {
+                          if (item.id === 'ai_init_err' || !conversationId) {
+                            void initSession();
+                            void fetchUsage();
+                            return;
+                          }
                           const lastUser = [...messages].reverse().find((m) => m.senderRole === 'ATTENDEE');
                           if (lastUser) {
                             handleSend(lastUser.body);
@@ -459,7 +595,9 @@ export default function AiChatScreen() {
                         activeOpacity={0.8}
                       >
                         <RotateCcw size={13} color="#DC2626" />
-                        <Text style={styles.retryButtonText}>Thử lại lượt hỏi</Text>
+                        <Text style={styles.retryButtonText}>
+                          {item.id === 'ai_init_err' ? 'Thử lại' : 'Thử lại lượt hỏi'}
+                        </Text>
                       </TouchableOpacity>
                     )}
                   </View>
@@ -490,7 +628,7 @@ export default function AiChatScreen() {
         )}
 
         {/* Suggestion Chips */}
-        {messages.length <= 2 && (
+        {messages.length <= 2 && Boolean(conversationId) && (
           <View style={styles.suggestionsContainer}>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.suggestionsScroll}>
               {AI_DEFAULT_SUGGESTIONS.map((sug) => (
@@ -508,6 +646,13 @@ export default function AiChatScreen() {
           </View>
         )}
 
+        {/* Inline Send Error Banner (e.g. AI_AUTHORIZATION_UNAVAILABLE with draft kept) */}
+        {Boolean(sendError) && (
+          <View style={styles.sendErrorBanner}>
+            <Text style={styles.sendErrorText}>{sendError}</Text>
+          </View>
+        )}
+
         {/* Input Bar */}
         <View style={styles.inputContainer}>
           <TextInput
@@ -518,19 +663,23 @@ export default function AiChatScreen() {
             onChangeText={setInputText}
             multiline
             maxLength={1000}
-            editable={!sending}
+            editable={!sending && Boolean(conversationId)}
           />
 
           <TouchableOpacity
-            style={[styles.sendButton, (!inputText.trim() || sending) && styles.sendButtonDisabled]}
+            style={[
+              styles.sendButton,
+              (!inputText.trim() || sending || !conversationId) && styles.sendButtonDisabled,
+            ]}
             onPress={() => handleSend()}
-            disabled={!inputText.trim() || sending}
+            disabled={!inputText.trim() || sending || !conversationId}
             activeOpacity={0.8}
           >
             <Send size={18} color="#FFFFFF" />
           </TouchableOpacity>
         </View>
       </KeyboardAvoidingView>
+
     </SafeAreaView>
   );
 }
@@ -581,20 +730,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#64748B',
     marginTop: 1,
-  },
-  organizerButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
-    backgroundColor: '#EEF2FF',
-  },
-  organizerButtonText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#4F46E5',
   },
   chatArea: {
     flex: 1,
@@ -674,19 +809,74 @@ const styles = StyleSheet.create({
   assistantText: {
     color: '#1E293B',
   },
-  citationBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginTop: 8,
-    paddingTop: 8,
-    borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
-  },
-  citationText: {
-    fontSize: 11,
+  redactedText: {
+    fontSize: 13,
+    lineHeight: 19,
     color: '#64748B',
     fontStyle: 'italic',
+  },
+  cardsContainer: {
+    marginTop: 10,
+    gap: 8,
+  },
+  resourceCard: {
+    backgroundColor: '#F8FAFC',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    gap: 6,
+  },
+  resourceCardTitle: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  resourceCardMeta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  resourceCardStatusBadge: {
+    backgroundColor: '#EEF2FF',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  resourceCardStatusText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#4338CA',
+  },
+  resourceCardKind: {
+    fontSize: 11,
+    fontWeight: '500',
+    color: '#64748B',
+  },
+  boldText: {
+    fontWeight: '700',
+  },
+  italicText: {
+    fontStyle: 'italic',
+  },
+  resourceCardAsOf: {
+    fontSize: 11,
+    color: '#64748B',
+  },
+  sendErrorBanner: {
+    backgroundColor: '#FEF2F2',
+    borderTopWidth: 1,
+    borderTopColor: '#FECACA',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+  },
+  sendErrorText: {
+    fontSize: 12,
+    color: '#B91C1C',
+    lineHeight: 18,
   },
   feedbackFooter: {
     marginTop: 10,
