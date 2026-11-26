@@ -47,7 +47,7 @@ export interface PinnedEndpointDef {
  * Any property mutation in backend schemas will fail against this checksum.
  */
 export const PINNED_BACKEND_SCHEMA_CHECKSUM =
-  'c18448a56bad72bb6964e1e1c4cbe821bed15bbc47f9aba97df7f0a3d272cd18';
+  '06282877d676d6f8709e7c96f750516ed9ca6293df0b26b3b704f67c9c7d19cf';
 
 /**
  * Recursively canonicalizes JSON values by sorting all object keys alphabetically.

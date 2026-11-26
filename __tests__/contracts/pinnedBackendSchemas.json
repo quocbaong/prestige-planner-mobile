@@ -8,7 +8,7 @@
   },
   "_metadata": {
     "contractVersion": "1.0.0-R1-freeze",
-    "backendSourceCommit": "9670860e8288c2732a395777b79da20a721ca424",
+    "backendSourceCommit": "7a9bc2e2cf1b304fc7d1f8ef6d683879a6fddedf",
     "sourceFiles": {
       "TicketSelectionRequest": {
         "file": "TicketSelectionRequest.java",
@@ -20,7 +20,7 @@
       },
       "OrderTicketItemResponse": {
         "file": "OrderTicketItemResponse.java",
-        "sha256": "b5dd135c1aea1de3d7844105fe0440529d1c2129a7e960f2ef836d79fa9ab1c4"
+        "sha256": "4616395dd67446ff702340f37871d327c065ff7ef05146fa81b5fe793b8a79df"
       },
       "RegistrationDetailResponse": {
         "file": "RegistrationDetailResponse.java",
@@ -38,7 +38,7 @@
     "proposedSchemas": [
       "DynamicQrResponse"
     ],
-    "canonicalSchemaHash": "c18448a56bad72bb6964e1e1c4cbe821bed15bbc47f9aba97df7f0a3d272cd18",
+    "canonicalSchemaHash": "06282877d676d6f8709e7c96f750516ed9ca6293df0b26b3b704f67c9c7d19cf",
     "pinnedDate": "2026-11-10"
   },
   "endpoints": {
@@ -205,6 +205,12 @@
           "nullable": true,
           "type": "string",
           "format": "date-time"
+        },
+        "holderName": {
+          "type": "string"
+        },
+        "holderEmail": {
+          "type": "string"
         }
       }
     },
