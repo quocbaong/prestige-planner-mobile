@@ -59,6 +59,7 @@ import {
   shouldAcceptPaginationResponse,
   mergePaginationItems,
   resolveEventImageUrl,
+  formatEventLocation,
 } from '../../utils/eventHelpers';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -466,7 +467,7 @@ export default function DiscoveryHomeScreen() {
                         <Text style={styles.featuredMetaText}>{formatDate(item.startDate)}</Text>
                         <MapPin size={14} color="#CBD5E1" style={{ marginLeft: 8 }} />
                         <Text style={styles.featuredMetaText} numberOfLines={1}>
-                          {item.city || item.venue}
+                          {formatEventLocation(item)}
                         </Text>
                       </View>
                     </View>
@@ -650,7 +651,7 @@ export default function DiscoveryHomeScreen() {
                           <View style={styles.metaItem}>
                             <MapPin size={13} color="#94A3B8" />
                             <Text style={styles.metaItemText} numberOfLines={1}>
-                              {event.venue || event.city}
+                              {formatEventLocation(event)}
                             </Text>
                           </View>
                         </View>

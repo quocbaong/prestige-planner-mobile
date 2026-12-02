@@ -121,6 +121,7 @@ export function isOnlineEvent(event?: EventDetailDTO | null): boolean {
   const category = (event.category || '').toUpperCase();
 
   return (
+    anyEvent.isOnline === true ||
     format === 'ONLINE' ||
     category === 'ONLINE' ||
     venue.includes('trực tuyến') ||
@@ -128,6 +129,21 @@ export function isOnlineEvent(event?: EventDetailDTO | null): boolean {
     city === 'online' ||
     address.includes('trực tuyến')
   );
+}
+
+/**
+ * Formats an event's display location, falling back cleanly for ONLINE events
+ * whose venue/address/city columns are null.
+ */
+export function formatEventLocation(
+  event?: Pick<EventDetailDTO, 'venue' | 'city' | 'address' | 'category'> | null,
+  fallback = 'Đang cập nhật địa điểm'
+): string {
+  if (!event) return fallback;
+  if (isOnlineEvent(event as EventDetailDTO)) {
+    return 'Trực tuyến (Online)';
+  }
+  return event.venue || event.city || event.address || fallback;
 }
 
 /**

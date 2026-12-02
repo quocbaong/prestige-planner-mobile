@@ -699,7 +699,10 @@ export default function SeatSelectionModal({
   const bannerUrl = resolveEventImageUrl(event?.bannerUrl || event?.thumbnailUrl);
   const formattedDate = formatDateWithTimezone(event?.startDate, event?.timezone);
   const formattedTime = formatTimeWithTimezone(event?.startDate, event?.timezone);
-  const locationString = [event?.venue, event?.city].filter(Boolean).join(', ');
+  const locationString = (event as { isOnline?: boolean; eventFormat?: string })?.isOnline ||
+    (event as { eventFormat?: string })?.eventFormat === 'ONLINE'
+    ? 'Trực tuyến (Online)'
+    : [event?.venue, event?.city].filter(Boolean).join(', ');
 
   // Compute SVG dimensions based on viewport
   const baseSvgWidth = SCREEN_WIDTH - 48;

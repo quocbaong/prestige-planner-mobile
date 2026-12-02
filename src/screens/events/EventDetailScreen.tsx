@@ -305,15 +305,21 @@ export default function EventDetailScreen() {
                 <MapPin size={18} color="#818CF8" />
               </View>
               <View style={styles.metaTextBox}>
-                <Text style={styles.metaPrimary}>{event.venue}</Text>
+                <Text style={styles.metaPrimary}>
+                  {isOnlineEvent(event) ? 'Trực tuyến (Online)' : (event.venue || 'Đang cập nhật địa điểm')}
+                </Text>
                 <Text style={styles.metaSecondary} numberOfLines={1}>
-                  {event.address ? `${event.address}, ${event.city}` : event.city}
+                  {isOnlineEvent(event)
+                    ? 'Tham gia qua phòng chờ trực tuyến'
+                    : (event.address ? `${event.address}${event.city ? `, ${event.city}` : ''}` : (event.city || ''))}
                 </Text>
               </View>
-              <TouchableOpacity style={styles.mapButton} onPress={handleOpenMap} activeOpacity={0.8}>
-                <ExternalLink size={14} color="#6366F1" />
-                <Text style={styles.mapButtonText}>Bản đồ</Text>
-              </TouchableOpacity>
+              {!isOnlineEvent(event) && (
+                <TouchableOpacity style={styles.mapButton} onPress={handleOpenMap} activeOpacity={0.8}>
+                  <ExternalLink size={14} color="#6366F1" />
+                  <Text style={styles.mapButtonText}>Bản đồ</Text>
+                </TouchableOpacity>
+              )}
             </View>
           </View>
 

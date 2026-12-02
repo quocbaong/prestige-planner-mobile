@@ -38,6 +38,7 @@ import {
   shouldAcceptPaginationResponse,
   mergePaginationItems,
   resolveEventImageUrl,
+  formatEventLocation,
 } from '../../utils/eventHelpers';
 
 const CITIES = ['ALL', 'Hồ Chí Minh', 'Hà Nội', 'Đà Nẵng'];
@@ -499,7 +500,7 @@ export default function SearchScreen() {
                       <View style={styles.metaRow}>
                         <MapPin size={13} color="#64748B" />
                         <Text style={styles.metaText} numberOfLines={1}>
-                          {event.venue || event.city}
+                          {formatEventLocation(event)}
                         </Text>
                       </View>
                     </View>

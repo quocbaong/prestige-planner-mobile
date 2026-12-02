@@ -296,7 +296,9 @@ export default function SelectTicketScreen() {
         <View style={styles.eventCard}>
           <Text style={styles.eventCardTitle}>{event.title}</Text>
           <Text style={styles.eventCardMeta}>
-            {event.venue} • {event.city}
+            {isOnlineEvent(event)
+              ? 'Trực tuyến (Online)'
+              : [event.venue, event.city].filter(Boolean).join(' • ') || 'Đang cập nhật địa điểm'}
           </Text>
         </View>
 
