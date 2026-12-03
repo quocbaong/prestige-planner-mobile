@@ -136,7 +136,8 @@ export function isOnlineEvent(event?: EventDetailDTO | null): boolean {
  * whose venue/address/city columns are null.
  */
 export function formatEventLocation(
-  event?: Pick<EventDetailDTO, 'venue' | 'city' | 'address' | 'category'> | null,
+  // List items (EventSummaryDTO) carry no address; only the detail view has one.
+  event?: (Pick<EventDetailDTO, 'venue' | 'city' | 'category'> & { address?: string | null }) | null,
   fallback = 'Đang cập nhật địa điểm'
 ): string {
   if (!event) return fallback;
