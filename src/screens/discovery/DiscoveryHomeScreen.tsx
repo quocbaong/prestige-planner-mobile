@@ -4,7 +4,7 @@
  * Features:
  * - Top Bar with location selector & notification bell
  * - Instant debounced search bar leading to advanced search
- * - Horizontal carousel of hot/featured events (GET /api/v1/events/featured)
+ * - Horizontal carousel banner of featured/newest events
  * - Category filter pills (MUSIC, TECH, SPORTS, FOOD, BUSINESS)
  * - Quick Ticket Widget (reminds attendee of upcoming event within 3 days)
  * - Paginated events feed with pull-to-refresh
@@ -18,7 +18,6 @@ import {
   TextInput,
   TouchableOpacity,
   StatusBar,
-  FlatList,
   ScrollView,
   RefreshControl,
   Image,
@@ -63,7 +62,6 @@ import {
 } from '../../utils/eventHelpers';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
-const BANNER_CARD_WIDTH = Math.min(SCREEN_WIDTH - 48, 320);
 const PROMO_BANNER_WIDTH = SCREEN_WIDTH - 40;
 
 const CATEGORIES = [
@@ -79,7 +77,6 @@ export default function DiscoveryHomeScreen() {
   const router = useRouter();
   const { user } = useAuth();
 
-  const [featuredEvents, setFeaturedEvents] = useState<EventSummaryDTO[]>([]);
   const [latestBannerEvents, setLatestBannerEvents] = useState<EventSummaryDTO[]>([]);
   const [activeBannerIndex, setActiveBannerIndex] = useState<number>(0);
   const [events, setEvents] = useState<EventSummaryDTO[]>([]);
@@ -92,7 +89,6 @@ export default function DiscoveryHomeScreen() {
   const [page, setPage] = useState<number>(0);
   const [totalPages, setTotalPages] = useState<number>(1);
   const [error, setError] = useState<string | null>(null);
-  const [featuredError, setFeaturedError] = useState<string | null>(null);
   const [upcomingTicket, setUpcomingTicket] = useState<TicketStub | null>(null);
   const [upcomingTicketDismissed, setUpcomingTicketDismissed] = useState<boolean>(false);
   const [unreadCount, setUnreadCount] = useState<number>(0);
@@ -170,37 +166,18 @@ export default function DiscoveryHomeScreen() {
     setLoadingMore(false);
     setPage(0);
     setError(null);
-    setFeaturedError(null);
 
     try {
-      let newFeatured: EventSummaryDTO[] | null = null;
-
-      const [pageRes] = await Promise.all([
-        eventService.getEvents({
-          category: cat !== 'ALL' ? cat : undefined,
-          search: search.trim() || undefined,
-          page: 0,
-          size: 20,
-          signal: controller.signal,
-        }),
-        // Fetch featured events but preserve previous banner if failed
-        eventService
-          .getFeaturedEvents(controller.signal)
-          .then((res) => {
-            newFeatured = res;
-            setFeaturedError(null);
-          })
-          .catch((fErr: unknown) => {
-            if (fErr instanceof Error && fErr.name === 'AbortError') return;
-            setFeaturedError('Không thể tải sự kiện nổi bật.');
-          }),
-      ]);
+      const pageRes = await eventService.getEvents({
+        category: cat !== 'ALL' ? cat : undefined,
+        search: search.trim() || undefined,
+        page: 0,
+        size: 20,
+        signal: controller.signal,
+      });
 
       if (currentReqId !== requestIdRef.current) return;
 
-      if (newFeatured !== null) {
-        setFeaturedEvents(newFeatured);
-      }
       setEvents(pageRes.content || []);
       if (cat === 'ALL' && !search.trim()) {
         setLatestBannerEvents((pageRes.content || []).slice(0, 3));
@@ -410,142 +387,70 @@ export default function DiscoveryHomeScreen() {
             </TouchableOpacity>
           </View>
 
-          {/* Featured Events Horizontal Carousel */}
-          {featuredEvents.length > 0 ? (
+          {/* Featured Events Banner (3 Newest Events Carousel from API) */}
+          {bannerSlides.length > 0 && (
             <View style={styles.sectionContainer}>
               <View style={styles.sectionHeader}>
                 <View style={styles.sectionTitleRow}>
                   <Sparkles size={18} color="#F59E0B" />
                   <Text style={styles.sectionTitle}>Sự kiện Nổi bật</Text>
                 </View>
-                {featuredError && (
-                  <TouchableOpacity
-                    style={styles.featuredWarningPill}
-                    onPress={() => loadData(selectedCategory, debouncedSearch)}
-                    activeOpacity={0.8}
-                  >
-                    <AlertCircle size={12} color="#F59E0B" />
-                    <Text style={styles.featuredWarningText}>Chưa cập nhật mới • Thử lại</Text>
-                  </TouchableOpacity>
-                )}
               </View>
 
-              <FlatList
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                data={featuredEvents}
-                keyExtractor={(item) => item.id}
-                contentContainerStyle={styles.featuredList}
-                snapToInterval={BANNER_CARD_WIDTH + 16}
-                decelerationRate="fast"
-                renderItem={({ item }) => (
-                  <TouchableOpacity
-                    style={[styles.featuredCard, { width: BANNER_CARD_WIDTH }]}
-                    onPress={() => router.push({ pathname: '/events/[id]', params: { id: item.id } })}
-                    activeOpacity={0.85}
-                  >
-                    {resolveEventImageUrl(item.bannerUrl || item.thumbnailUrl) ? (
+              <View style={styles.promoBanner}>
+                <ScrollView
+                  ref={bannerScrollRef}
+                  horizontal
+                  pagingEnabled
+                  showsHorizontalScrollIndicator={false}
+                  onMomentumScrollEnd={(e) => {
+                    const index = Math.round(
+                      e.nativeEvent.contentOffset.x / PROMO_BANNER_WIDTH
+                    );
+                    setActiveBannerIndex(
+                      Math.max(0, Math.min(index, bannerSlides.length - 1))
+                    );
+                  }}
+                >
+                  {bannerSlides.map(({ event, imageUrl }) => (
+                    <TouchableOpacity
+                      key={event.id}
+                      style={styles.promoBannerSlide}
+                      onPress={() =>
+                        router.push({ pathname: '/events/[id]', params: { id: event.id } })
+                      }
+                      activeOpacity={0.9}
+                    >
                       <Image
-                        source={{ uri: resolveEventImageUrl(item.bannerUrl || item.thumbnailUrl) }}
-                        style={styles.featuredImage}
+                        source={{ uri: imageUrl }}
+                        style={styles.promoBannerImage}
                         resizeMode="cover"
                       />
-                    ) : (
-                      <View style={styles.featuredImagePlaceholder}>
-                        <Sparkles size={36} color="#818CF8" />
-                      </View>
-                    )}
-                    <View style={styles.featuredOverlay}>
-                      <View style={styles.featuredCategoryBadge}>
-                        <Text style={styles.featuredCategoryText}>{item.category || 'SỰ KIỆN'}</Text>
-                      </View>
-                      <Text style={styles.featuredCardTitle} numberOfLines={2}>
-                        {item.title}
-                      </Text>
-                      <View style={styles.featuredMetaRow}>
-                        <Calendar size={14} color="#CBD5E1" />
-                        <Text style={styles.featuredMetaText}>{formatDate(item.startDate)}</Text>
-                        <MapPin size={14} color="#CBD5E1" style={{ marginLeft: 8 }} />
-                        <Text style={styles.featuredMetaText} numberOfLines={1}>
-                          {formatEventLocation(item)}
+                      <View style={styles.promoBannerOverlay}>
+                        <View style={styles.promoBannerTag}>
+                          <Text style={styles.promoBannerTagText}>MỚI NHẤT</Text>
+                        </View>
+                        <Text style={styles.promoBannerTitle} numberOfLines={1}>
+                          {event.title}
                         </Text>
                       </View>
-                    </View>
-                  </TouchableOpacity>
-                )}
-              />
-            </View>
-          ) : featuredError ? (
-            <View style={styles.sectionContainer}>
-              <View style={styles.featuredErrorCard}>
-                <AlertCircle size={18} color="#F59E0B" />
-                <Text style={styles.featuredErrorText}>{featuredError}</Text>
-                <TouchableOpacity
-                  style={styles.featuredRetryBtn}
-                  onPress={() => loadData(selectedCategory, debouncedSearch)}
-                  activeOpacity={0.8}
-                >
-                  <Text style={styles.featuredRetryBtnText}>Tải lại</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          ) : null}
-
-          {/* Discovery Banner (3 Newest Events Carousel from API) */}
-          {bannerSlides.length > 0 && (
-            <View style={styles.promoBanner}>
-              <ScrollView
-                ref={bannerScrollRef}
-                horizontal
-                pagingEnabled
-                showsHorizontalScrollIndicator={false}
-                onMomentumScrollEnd={(e) => {
-                  const index = Math.round(
-                    e.nativeEvent.contentOffset.x / PROMO_BANNER_WIDTH
-                  );
-                  setActiveBannerIndex(
-                    Math.max(0, Math.min(index, bannerSlides.length - 1))
-                  );
-                }}
-              >
-                {bannerSlides.map(({ event, imageUrl }) => (
-                  <TouchableOpacity
-                    key={event.id}
-                    style={styles.promoBannerSlide}
-                    onPress={() =>
-                      router.push({ pathname: '/events/[id]', params: { id: event.id } })
-                    }
-                    activeOpacity={0.9}
-                  >
-                    <Image
-                      source={{ uri: imageUrl }}
-                      style={styles.promoBannerImage}
-                      resizeMode="cover"
-                    />
-                    <View style={styles.promoBannerOverlay}>
-                      <View style={styles.promoBannerTag}>
-                        <Text style={styles.promoBannerTagText}>MỚI NHẤT</Text>
-                      </View>
-                      <Text style={styles.promoBannerTitle} numberOfLines={1}>
-                        {event.title}
-                      </Text>
-                    </View>
-                  </TouchableOpacity>
-                ))}
-              </ScrollView>
-              {bannerSlides.length > 1 && (
-                <View style={styles.promoBannerDots}>
-                  {bannerSlides.map(({ event }, idx) => (
-                    <View
-                      key={event.id}
-                      style={[
-                        styles.promoBannerDot,
-                        idx === activeBannerIndex && styles.promoBannerDotActive,
-                      ]}
-                    />
+                    </TouchableOpacity>
                   ))}
-                </View>
-              )}
+                </ScrollView>
+                {bannerSlides.length > 1 && (
+                  <View style={styles.promoBannerDots}>
+                    {bannerSlides.map(({ event }, idx) => (
+                      <View
+                        key={event.id}
+                        style={[
+                          styles.promoBannerDot,
+                          idx === activeBannerIndex && styles.promoBannerDotActive,
+                        ]}
+                      />
+                    ))}
+                  </View>
+                )}
+              </View>
             </View>
           )}
 
@@ -916,65 +821,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: '#64748B',
   },
-  featuredList: {
-    paddingHorizontal: 20,
-    gap: 16,
-  },
-  featuredCard: {
-    height: 180,
-    borderRadius: 16,
-    overflow: 'hidden',
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-  },
-  featuredImage: {
-    width: '100%',
-    height: '100%',
-  },
-  featuredImagePlaceholder: {
-    width: '100%',
-    height: '100%',
-    backgroundColor: '#F1F5F9',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  featuredOverlay: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    padding: 14,
-    backgroundColor: 'rgba(15, 23, 42, 0.75)',
-    gap: 4,
-  },
-  featuredCategoryBadge: {
-    alignSelf: 'flex-start',
-    backgroundColor: '#4F46E5',
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 4,
-  },
-  featuredCategoryText: {
-    color: '#FFFFFF',
-    fontSize: 10,
-    fontWeight: '700',
-  },
-  featuredCardTitle: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  featuredMetaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    marginTop: 2,
-  },
-  featuredMetaText: {
-    color: '#CBD5E1',
-    fontSize: 12,
-  },
   categoryScroll: {
     paddingHorizontal: 20,
     gap: 8,
@@ -1158,48 +1004,6 @@ const styles = StyleSheet.create({
     color: '#94A3B8',
     fontSize: 12,
     marginTop: 16,
-  },
-  featuredErrorCard: {
-    marginHorizontal: 20,
-    padding: 16,
-    borderRadius: 12,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-  },
-  featuredErrorText: {
-    flex: 1,
-    color: '#475569',
-    fontSize: 13,
-  },
-  featuredRetryBtn: {
-    backgroundColor: '#F1F5F9',
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    borderRadius: 6,
-  },
-  featuredRetryBtnText: {
-    color: '#4F46E5',
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  featuredWarningPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#FEF3C7',
-    paddingVertical: 4,
-    paddingHorizontal: 8,
-    borderRadius: 12,
-    gap: 4,
-  },
-  featuredWarningText: {
-    color: '#92400E',
-    fontSize: 11,
-    fontWeight: '600',
   },
   aiFab: {
     position: 'absolute',
