@@ -14,6 +14,18 @@ const approvedAdvisories = new Map([
   // given untrusted input.
   ['GHSA-3g3m-2fjr-6pw4', 'glob'],
   ['GHSA-g3hv-75wg-m249', 'minimatch'],
+  ['GHSA-qxr8-q827-836c', 'glob'],
+  ['GHSA-c859-jr93-m5j4', 'minimatch'],
+  // tar comes only from @expo/cli (tar@^7.5.2), which unpacks templates and prebuild archives
+  // on the developer or CI machine; the app never ships it. Every fix is in tar 8, outside the
+  // range @expo/cli@54 accepts, so these wait for the SDK 58 upgrade with the others.
+  ...[
+    'GHSA-25mm-r35j-6hgm', 'GHSA-3wwj-8j6r-q339', 'GHSA-4pf9-5fpx-xmr6', 'GHSA-6wwr-g865-f46r',
+    'GHSA-72fp-85cc-g945', 'GHSA-7c32-79xj-j3jp', 'GHSA-98v3-7xjr-fg83', 'GHSA-9hmx-4f52-v64x',
+    'GHSA-ffhw-4r4q-5cwv', 'GHSA-gvrf-jx37-rjv5', 'GHSA-hqgx-p3r3-2cfg', 'GHSA-jmj2-9c5q-vw73',
+    'GHSA-mhqm-9wj8-w7r4', 'GHSA-mpg7-vg3p-wc3m', 'GHSA-p96f-8xj2-g85p', 'GHSA-ph3c-p786-j4rp',
+    'GHSA-qv2w-fc3h-pm27', 'GHSA-rgjp-p5j7-w36x', 'GHSA-wpwg-r92p-fjjh', 'GHSA-xm6h-2993-3ch9',
+  ].map((id) => [id, 'tar']),
 ]);
 
 // Windows cannot spawn npm.cmd without a shell (Node rejects it with EINVAL); the command is a
