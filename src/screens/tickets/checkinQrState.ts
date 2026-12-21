@@ -165,6 +165,9 @@ export function mapDynamicQrError(error: unknown): DynamicQrErrorResolution {
   };
 }
 
+export const AFTER_EXPIRY_MARGIN_MS = 1_000;
+export const REFRESH_JITTER_MAX_MS = 3_500;
+
 /**
  * Computes expiry timestamp, TTL seconds, and next refresh delay from server-provided expiresAt/ttlSeconds.
  * Never uses a hardcoded refresh interval constant.
@@ -172,21 +175,23 @@ export function mapDynamicQrError(error: unknown): DynamicQrErrorResolution {
 export function computeRefreshDelayMs(
   expiresAt?: string,
   ttlSeconds?: number,
-  nowMs: number = Date.now()
+  nowMs: number = Date.now(),
+  random: () => number = Math.random
 ): RefreshSchedule | null {
   // Anchor the server TTL to the phone clock so countdown and refresh share one deadline.
   if (typeof ttlSeconds === 'number' && Number.isFinite(ttlSeconds) && ttlSeconds > 0) {
-    return computeResumeRefreshSchedule(nowMs + ttlSeconds * 1000, nowMs);
+    return computeResumeRefreshSchedule(nowMs + ttlSeconds * 1000, nowMs, random);
   }
 
   const parsedExpiresMs = expiresAt ? Date.parse(expiresAt) : Number.NaN;
-  return computeResumeRefreshSchedule(parsedExpiresMs, nowMs);
+  return computeResumeRefreshSchedule(parsedExpiresMs, nowMs, random);
 }
 
 /** Recompute the remaining time without restarting the original TTL. */
 export function computeResumeRefreshSchedule(
   expiresAtMs: number | null | undefined,
-  nowMs: number = Date.now()
+  nowMs: number = Date.now(),
+  random: () => number = Math.random
 ): RefreshSchedule | null {
   if (!expiresAtMs || !Number.isFinite(expiresAtMs) || nowMs >= expiresAtMs) {
     return null;
@@ -199,7 +204,10 @@ export function computeResumeRefreshSchedule(
   }
 
   // The server can issue the next code only after the current step ends.
-  const delayMs = Math.max(1000, Math.round(remainingMs + 1000));
+  // Spread requests across the grace window without changing the displayed countdown.
+  const unit = Math.min(1, Math.max(0, random() || 0));
+  const jitterMs = Math.round(unit * REFRESH_JITTER_MAX_MS);
+  const delayMs = Math.max(1000, Math.round(remainingMs + AFTER_EXPIRY_MARGIN_MS + jitterMs));
   return { expiresAtMs, ttlSec, delayMs };
 }
 

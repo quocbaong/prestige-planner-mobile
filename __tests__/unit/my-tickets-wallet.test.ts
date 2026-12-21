@@ -736,17 +736,17 @@ console.log('\n13. Testing [MB-04] Live Dynamic QR, 409 Mappings & Realtime tick
 
   // 13C: computeRefreshDelayMs derives from server expiresAt/ttlSeconds (not hardcoded)
   const baseNow = Date.parse('2026-11-24T10:00:00.000Z');
-  const schedule = computeRefreshDelayMs('2026-11-24T10:00:45.000Z', 45, baseNow);
+  const schedule = computeRefreshDelayMs('2026-11-24T10:00:45.000Z', 45, baseNow, () => 0);
   assert.ok(schedule, 'Schedule must be computed from server expiresAt');
   assert.strictEqual(schedule!.ttlSec, 45);
   assert.strictEqual(schedule!.delayMs, 46_000, 'Refresh must schedule 1s after the server step ends');
   // A phone clock 2 s ahead of the server must not make the app ask before the server has a new code.
-  const skewed = computeRefreshDelayMs('2026-11-24T10:00:02.000Z', 4, baseNow);
+  const skewed = computeRefreshDelayMs('2026-11-24T10:00:02.000Z', 4, baseNow, () => 0);
   assert.strictEqual(skewed!.delayMs, 5_000, 'Server ttlSeconds must win over a skewed expiresAt');
 
-  const initial = computeRefreshDelayMs(undefined, 60, baseNow)!;
+  const initial = computeRefreshDelayMs(undefined, 60, baseNow, () => 0)!;
   const resumeNow = baseNow + 40_000;
-  const resumed = computeResumeRefreshSchedule(initial.expiresAtMs, resumeNow)!;
+  const resumed = computeResumeRefreshSchedule(initial.expiresAtMs, resumeNow, () => 0)!;
   assert.strictEqual(resumed.expiresAtMs, initial.expiresAtMs);
   assert.strictEqual(resumed.ttlSec, 20);
   assert.strictEqual(resumed.delayMs, 21_000);
@@ -756,12 +756,34 @@ console.log('\n13. Testing [MB-04] Live Dynamic QR, 409 Mappings & Realtime tick
 
   // The phone is 15 seconds ahead, so the absolute server expiry appears too early.
   const serverExpiry = new Date(baseNow + 45_000).toISOString();
-  const ahead = computeRefreshDelayMs(serverExpiry, 60, baseNow)!;
+  const ahead = computeRefreshDelayMs(serverExpiry, 60, baseNow, () => 0)!;
   assert.strictEqual(ahead.expiresAtMs, baseNow + 60_000);
   assert.strictEqual(ahead.ttlSec, 60);
   assert.strictEqual(ahead.delayMs, 61_000);
   assert.ok(ahead.expiresAtMs + STALE_QR_GRACE_MS > baseNow + ahead.delayMs);
-  assert.deepStrictEqual(computeRefreshDelayMs(serverExpiry, Infinity, baseNow), schedule);
+  assert.deepStrictEqual(computeRefreshDelayMs(serverExpiry, Infinity, baseNow, () => 0), schedule);
+
+  // Jitter affects only the fetch timer, including when the app resumes mid-step.
+  const jitterCases = [
+    [0, 1_000],
+    [0.5, 2_750],
+    [1, 4_500],
+    [-1, 1_000],
+    [NaN, 1_000],
+    [2, 4_500],
+  ] as const;
+  for (const [sample, offset] of jitterCases) {
+    const fresh = computeRefreshDelayMs(serverExpiry, 60, baseNow, () => sample)!;
+    assert.deepStrictEqual(fresh, { ...ahead, delayMs: 60_000 + offset });
+    const onResume = computeResumeRefreshSchedule(fresh.expiresAtMs, resumeNow, () => sample)!;
+    assert.deepStrictEqual(onResume, { ...resumed, delayMs: 20_000 + offset });
+    const staleAt = fresh.expiresAtMs + STALE_QR_GRACE_MS;
+    assert.ok(baseNow + fresh.delayMs < staleAt);
+    assert.ok(resumeNow + onResume.delayMs < staleAt);
+    if (sample === 1) {
+      assert.strictEqual(staleAt - (baseNow + fresh.delayMs), 3_500);
+    }
+  }
 
   // 13D: 409 mappings from getDynamicQr & mapDynamicQrError
   globalThis.fetch = async () =>
