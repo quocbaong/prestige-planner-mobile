@@ -477,7 +477,7 @@ console.log('\n9. Testing [Round 2 P2 #2 Fix] Ticket Tier Availability with Sale
 // ==========================================
 console.log('\n10. Testing [Round 2 P2 #2 Fix] checkEventBookingFeasibility (Future Sale Windows)...');
 {
-  const now = Date.now();
+  const now = Date.parse('2026-12-01T00:00:00Z'); // Before mockEventDetail's registration deadline.
   const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 
   // Case A: Event whose ONLY active tier starts in year 2099

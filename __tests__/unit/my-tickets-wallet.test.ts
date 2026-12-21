@@ -21,10 +21,12 @@ import { chatSocket } from '../../src/services/chatSocket';
 import {
   applyTicketCheckedInEvent,
   computeRefreshDelayMs,
+  computeResumeRefreshSchedule,
   formatTransferLockedMessage,
   isNetworkFailureError,
   mapDynamicQrError,
   resolveEffectiveQrPayload,
+  STALE_QR_GRACE_MS,
 } from '../../src/screens/tickets/checkinQrState';
 import {
   mapRegistrationToUIOrder,
@@ -741,6 +743,25 @@ console.log('\n13. Testing [MB-04] Live Dynamic QR, 409 Mappings & Realtime tick
   // A phone clock 2 s ahead of the server must not make the app ask before the server has a new code.
   const skewed = computeRefreshDelayMs('2026-11-24T10:00:02.000Z', 4, baseNow);
   assert.strictEqual(skewed!.delayMs, 5_000, 'Server ttlSeconds must win over a skewed expiresAt');
+
+  const initial = computeRefreshDelayMs(undefined, 60, baseNow)!;
+  const resumeNow = baseNow + 40_000;
+  const resumed = computeResumeRefreshSchedule(initial.expiresAtMs, resumeNow)!;
+  assert.strictEqual(resumed.expiresAtMs, initial.expiresAtMs);
+  assert.strictEqual(resumed.ttlSec, 20);
+  assert.strictEqual(resumed.delayMs, 21_000);
+  assert.ok(resumed.delayMs < initial.expiresAtMs - resumeNow + STALE_QR_GRACE_MS);
+  assert.strictEqual(computeResumeRefreshSchedule(initial.expiresAtMs, baseNow + 60_000), null);
+  assert.strictEqual(computeResumeRefreshSchedule(initial.expiresAtMs, baseNow + 65_000), null);
+
+  // The phone is 15 seconds ahead, so the absolute server expiry appears too early.
+  const serverExpiry = new Date(baseNow + 45_000).toISOString();
+  const ahead = computeRefreshDelayMs(serverExpiry, 60, baseNow)!;
+  assert.strictEqual(ahead.expiresAtMs, baseNow + 60_000);
+  assert.strictEqual(ahead.ttlSec, 60);
+  assert.strictEqual(ahead.delayMs, 61_000);
+  assert.ok(ahead.expiresAtMs + STALE_QR_GRACE_MS > baseNow + ahead.delayMs);
+  assert.deepStrictEqual(computeRefreshDelayMs(serverExpiry, Infinity, baseNow), schedule);
 
   // 13D: 409 mappings from getDynamicQr & mapDynamicQrError
   globalThis.fetch = async () =>

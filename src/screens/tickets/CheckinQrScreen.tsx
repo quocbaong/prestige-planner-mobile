@@ -52,6 +52,7 @@ import { TicketStub } from '../../types/domain';
 import {
   applyTicketCheckedInEvent,
   computeRefreshDelayMs,
+  computeResumeRefreshSchedule,
   formatCheckedInLabel,
   isNetworkFailureError,
   mapDynamicQrError,
@@ -360,7 +361,8 @@ export default function CheckinQrScreen() {
           return;
         }
         const now = Date.now();
-        if (!expiresAtRef.current || now >= expiresAtRef.current) {
+        const schedule = computeResumeRefreshSchedule(expiresAtRef.current, now);
+        if (!schedule) {
           // Back from the background with a lapsed code: fetch the next one straight away and
           // show the loading state meanwhile, not the "expired" box.
           expiresAtRef.current = null;
@@ -368,15 +370,8 @@ export default function CheckinQrScreen() {
           setRemainingTtl(0);
           fetchDynamicQr();
         } else {
-          const schedule = computeRefreshDelayMs(
-            new Date(expiresAtRef.current).toISOString(),
-            dynamicTtl ?? undefined,
-            now
-          );
-          if (schedule) {
-            setRemainingTtl(schedule.ttlSec);
-            scheduleRefresh(schedule.delayMs, fetchDynamicQr);
-          }
+          setRemainingTtl(schedule.ttlSec);
+          scheduleRefresh(schedule.delayMs, fetchDynamicQr);
         }
       }
     });
@@ -384,7 +379,7 @@ export default function CheckinQrScreen() {
     return () => {
       subscription.remove();
     };
-  }, [isDynamicCapable, isTicketActive, dynamicTtl, fetchDynamicQr, scheduleRefresh]);
+  }, [isDynamicCapable, isTicketActive, fetchDynamicQr, scheduleRefresh]);
 
   const handleCopyCode = async () => {
     const code = verifiedTicket?.ticketCode || params.ticketCode;

@@ -174,28 +174,31 @@ export function computeRefreshDelayMs(
   ttlSeconds?: number,
   nowMs: number = Date.now()
 ): RefreshSchedule | null {
-  const parsedExpiresMs = expiresAt ? Date.parse(expiresAt) : Number.NaN;
-  const hasValidExpiresAt = !Number.isNaN(parsedExpiresMs) && parsedExpiresMs > nowMs;
+  // Anchor the server TTL to the phone clock so countdown and refresh share one deadline.
+  if (typeof ttlSeconds === 'number' && Number.isFinite(ttlSeconds) && ttlSeconds > 0) {
+    return computeResumeRefreshSchedule(nowMs + ttlSeconds * 1000, nowMs);
+  }
 
-  let expiresAtMs: number;
-  if (hasValidExpiresAt) {
-    expiresAtMs = parsedExpiresMs;
-  } else if (typeof ttlSeconds === 'number' && ttlSeconds > 0) {
-    expiresAtMs = nowMs + ttlSeconds * 1000;
-  } else {
+  const parsedExpiresMs = expiresAt ? Date.parse(expiresAt) : Number.NaN;
+  return computeResumeRefreshSchedule(parsedExpiresMs, nowMs);
+}
+
+/** Recompute the remaining time without restarting the original TTL. */
+export function computeResumeRefreshSchedule(
+  expiresAtMs: number | null | undefined,
+  nowMs: number = Date.now()
+): RefreshSchedule | null {
+  if (!expiresAtMs || !Number.isFinite(expiresAtMs) || nowMs >= expiresAtMs) {
     return null;
   }
 
-  const ttlSec = Math.max(0, Math.ceil((expiresAtMs - nowMs) / 1000));
+  const remainingMs = expiresAtMs - nowMs;
+  const ttlSec = Math.max(0, Math.ceil(remainingMs / 1000));
   if (ttlSec <= 0) {
     return null;
   }
 
-  // Ask again just after the step ends, never before: the server cannot issue the next code early, and the
-  // scanner still accepts the previous one for the first 10 s of the new step. ttlSeconds is measured on the
-  // server clock, so it wins over expiresAt when the phone clock is skewed.
-  const remainingMs =
-    typeof ttlSeconds === 'number' && ttlSeconds > 0 ? ttlSeconds * 1000 : expiresAtMs - nowMs;
+  // The server can issue the next code only after the current step ends.
   const delayMs = Math.max(1000, Math.round(remainingMs + 1000));
   return { expiresAtMs, ttlSec, delayMs };
 }
