@@ -47,6 +47,7 @@ import { useAuth } from '../../features/auth/useAuth';
 import { formatDateWithTimezone } from '../../utils/eventHelpers';
 import { copyToClipboard } from '../../utils/idempotency';
 import { activateMaxBrightness, BrightnessController } from '../../utils/screenBrightness';
+import { activateScreenCaptureProtection, ScreenCaptureController } from '../../utils/screenCapture';
 import { isDynamicQrSupported } from '../../config/capabilities';
 import { TicketStub } from '../../types/domain';
 import {
@@ -98,6 +99,7 @@ export default function CheckinQrScreen() {
 
   const refreshTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const brightnessCtrlRef = useRef<BrightnessController | null>(null);
+  const screenCaptureCtrlRef = useRef<ScreenCaptureController | null>(null);
   const isMountedRef = useRef<boolean>(true);
   const expiresAtRef = useRef<number | null>(null);
   const isOfflineRef = useRef<boolean>(false);
@@ -137,12 +139,26 @@ export default function CheckinQrScreen() {
       })
       .catch(() => {});
 
+    activateScreenCaptureProtection()
+      .then((ctrl) => {
+        if (didUnmount) {
+          ctrl.restore();
+          return;
+        }
+        screenCaptureCtrlRef.current = ctrl;
+      })
+      .catch(() => {});
+
     return () => {
       didUnmount = true;
       isMountedRef.current = false;
       if (brightnessCtrlRef.current) {
         brightnessCtrlRef.current.restore();
         brightnessCtrlRef.current = null;
+      }
+      if (screenCaptureCtrlRef.current) {
+        screenCaptureCtrlRef.current.restore();
+        screenCaptureCtrlRef.current = null;
       }
       if (refreshTimeoutRef.current) {
         clearTimeout(refreshTimeoutRef.current);

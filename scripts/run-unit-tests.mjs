@@ -125,6 +125,20 @@ const reactNativeMockPlugin = {
       loader: 'js',
     }));
 
+    build.onResolve({ filter: /^expo-screen-capture$/ }, () => ({
+      path: 'expo-screen-capture',
+      namespace: 'expo-screen-capture-mock',
+    }));
+    build.onLoad({ filter: /.*/, namespace: 'expo-screen-capture-mock' }, () => ({
+      contents: `
+        export const activeKeys = new Set();
+        export const isAvailableAsync = async () => true;
+        export const preventScreenCaptureAsync = async (key) => { activeKeys.add(key); };
+        export const allowScreenCaptureAsync = async (key) => { activeKeys.delete(key); };
+      `,
+      loader: 'js',
+    }));
+
     build.onResolve({ filter: /^expo-secure-store$/ }, () => ({
       path: 'expo-secure-store',
       namespace: 'secure-store-mock',

@@ -55,6 +55,8 @@ import {
   HttpError,
 } from '../../src/services/apiClient';
 import { activateMaxBrightness } from '../../src/utils/screenBrightness';
+import * as ScreenCapture from 'expo-screen-capture';
+import { activateScreenCaptureProtection } from '../../src/utils/screenCapture';
 import { isDynamicQrSupported, setDynamicQrCapability } from '../../src/config/capabilities';
 import { RegistrationDetailResponse } from '../../src/types/backendDtos';
 import { UIOrder, TicketStub } from '../../src/types/domain';
@@ -935,9 +937,29 @@ console.log('\n13. Testing [MB-04] Live Dynamic QR, 409 Mappings & Realtime tick
   console.log('   ✓ [MB-04] Live PPQ1 payload, no static/offline QR, 409 mappings, offline detection & realtime socket transition verified.');
 }
 
+// TEST 14: Screen capture protection and early unmount
+{
+  const { activeKeys } = ScreenCapture as typeof ScreenCapture & { activeKeys: Set<string> };
+  const ctrl = await activateScreenCaptureProtection();
+  assert.strictEqual(ctrl.active, true);
+  assert.ok(activeKeys.has('checkin-qr'));
+  await ctrl.restore();
+  assert.strictEqual(activeKeys.size, 0);
+
+  let didUnmount = false;
+  const pending = activateScreenCaptureProtection('early-unmount').then(async (lateCtrl) => {
+    assert.ok(activeKeys.has('early-unmount'));
+    if (didUnmount) await lateCtrl.restore();
+  });
+  didUnmount = true;
+  await pending;
+  assert.strictEqual(activeKeys.size, 0);
+  console.log('   ✓ Screen capture protection releases on normal and early unmount.');
+}
+
 // Restore global fetch
 globalThis.fetch = originalFetch;
 
 console.log('\n============================================================');
-console.log('✓ ALL 13 ENHANCED MILESTONE 4 WALLET & SECURITY TESTS PASSED (100%)');
+console.log('✓ ALL 14 ENHANCED MILESTONE 4 WALLET & SECURITY TESTS PASSED (100%)');
 console.log('============================================================\n');
