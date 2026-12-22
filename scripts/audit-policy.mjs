@@ -10,12 +10,18 @@ const approvedAdvisories = new Map([
   // device that opened it.
   ['GHSA-qr28-fpjm-wq7f', 'decode-uri-component'],
   ['GHSA-vcc3-ghjq-m6fr', 'decode-uri-component'],
+  // Reached through react-native-svg -> css-select@5 -> css-what@6. The fix is 8.1.0, which is
+  // ESM-only while css-select@5 uses require(); the app renders only trusted icons and QR SVGs.
+  ['GHSA-2xp8-p559-r942', 'css-what'],
+  ['GHSA-4x64-245j-54h4', 'css-what'],
+  ['GHSA-9j36-46c5-8qff', 'css-what'],
   // Build-time Expo CLI and config-plugin tooling only; never bundled into the app and never
   // given untrusted input.
   ['GHSA-3g3m-2fjr-6pw4', 'glob'],
   ['GHSA-g3hv-75wg-m249', 'minimatch'],
   ['GHSA-qxr8-q827-836c', 'glob'],
   ['GHSA-c859-jr93-m5j4', 'minimatch'],
+  ['GHSA-rwwr-mcmf-whxp', 'plist'],
   // tar comes only from @expo/cli (tar@^7.5.2), which unpacks templates and prebuild archives
   // on the developer or CI machine; the app never ships it. Every fix is in tar 8, outside the
   // range @expo/cli@54 accepts, so these wait for the SDK 58 upgrade with the others.
@@ -25,6 +31,7 @@ const approvedAdvisories = new Map([
     'GHSA-ffhw-4r4q-5cwv', 'GHSA-gvrf-jx37-rjv5', 'GHSA-hqgx-p3r3-2cfg', 'GHSA-jmj2-9c5q-vw73',
     'GHSA-mhqm-9wj8-w7r4', 'GHSA-mpg7-vg3p-wc3m', 'GHSA-p96f-8xj2-g85p', 'GHSA-ph3c-p786-j4rp',
     'GHSA-qv2w-fc3h-pm27', 'GHSA-rgjp-p5j7-w36x', 'GHSA-wpwg-r92p-fjjh', 'GHSA-xm6h-2993-3ch9',
+    'GHSA-343g-5v7x-x325', 'GHSA-5qxq-cgm8-6j7r', 'GHSA-9239-v992-p74f',
   ].map((id) => [id, 'tar']),
 ]);
 
